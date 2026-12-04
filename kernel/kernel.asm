@@ -693,11 +693,11 @@ sys_putsi:
         ENTER
         SAVERET k_sp            ; the string starts at the return address
         CALL i_puts
-        MOVM K_RET, k_sp        ; continue after the NUL
-        MOVM K_RET+1, k_sp+1
-        LD K_SAVBANK
-        SBK
-        RETFROM K_RET
+        LD k_sp+1               ; return after the NUL, with X = K_A
+        PSH
+        LD k_sp
+        PSH
+        LEAVE
 
 sys_puthex:
         ENTER

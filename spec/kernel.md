@@ -59,7 +59,7 @@ reserves them so that `.var` and `.cvar` never allocate them.
 | `0x72`–`0x73` | `K_P` | Pointer argument, little-endian |
 | `0x74`–`0x75` | `K_N` | Number or second pointer, little-endian |
 | `0x76` | `K_SAVBANK` | Caller's bank during a call (kernel private) |
-| `0x77`–`0x78` | `K_RET` | Return address used by `k_putsi` (kernel private) |
+| `0x77`–`0x78` | `K_RET` | Reserved (kernel private) |
 | `0x79` | `K_RUN` | 1 while an application runs (kernel private) |
 | `0x7A`–`0x7B` | `K_MAGIC` | `0xA5 0x5A` once initialized (kernel private) |
 | `0x7C` | `K_EXITCODE` | Exit code of the last application |

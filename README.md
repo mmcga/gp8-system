@@ -118,11 +118,11 @@ before the fix: [#1](https://github.com/mmxdddd/gp8-system/issues/1),
 [#3](https://github.com/mmxdddd/gp8-system/issues/3). A later review found
 six more. [#4](https://github.com/mmxdddd/gp8-system/issues/4),
 [#5](https://github.com/mmxdddd/gp8-system/issues/5),
-[#6](https://github.com/mmxdddd/gp8-system/issues/6) and
-[#7](https://github.com/mmxdddd/gp8-system/issues/7) are fixed too, each
+[#6](https://github.com/mmxdddd/gp8-system/issues/6),
+[#7](https://github.com/mmxdddd/gp8-system/issues/7) and
+[#8](https://github.com/mmxdddd/gp8-system/issues/8) are fixed too, each
 with a test that fails before the fix;
-[#8](https://github.com/mmxdddd/gp8-system/issues/8) and
-[#9](https://github.com/mmxdddd/gp8-system/issues/9) are open, and so is
+[#9](https://github.com/mmxdddd/gp8-system/issues/9) is open, and so is
 [#10](https://github.com/mmxdddd/gp8-system/issues/10), found while fixing
 [#6](https://github.com/mmxdddd/gp8-system/issues/6).
 [#9](https://github.com/mmxdddd/gp8-system/issues/9) also needs the

@@ -8,6 +8,6 @@
 |filler        327K              |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=42FF A=03 B=84 SEL=A DEPTH=2 instructions=517582
+state=EXECUTE/WAIT PC=42FF A=03 B=84 SEL=A DEPTH=2 instructions=517558
 waiting for input (INP) and no more input queued
 exit 3

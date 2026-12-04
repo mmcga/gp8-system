@@ -83,9 +83,10 @@ be unchanged except where the change means them to be; the counts may move.
 ## The core is full
 
 The core must end by `0x1000` (`kernel.asm` asserts it), and it now ends
-there exactly. The only slack is the alignment gap before its tables, 3
-bytes. A change that adds to the core must first make room, for example by
-moving code that the monitor does not need into the system area.
+there exactly. The only slack is the alignment gap before its tables, 12
+bytes. A change that needs more must first make room, for example by
+moving code that the monitor does not need into the system area:
+`sys_script`, the body of the OS call `k_script`, is one candidate.
 
 Because the tables are aligned to 16 bytes, the code before them can grow by
 up to 15 bytes without moving `kernel_end`, and a single byte more can move

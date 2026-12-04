@@ -8,6 +8,6 @@
 |w             34                |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=42FF A=03 B=84 SEL=A DEPTH=2 instructions=734407
+state=EXECUTE/WAIT PC=42FF A=03 B=84 SEL=A DEPTH=2 instructions=734383
 waiting for input (INP) and no more input queued
 exit 3
