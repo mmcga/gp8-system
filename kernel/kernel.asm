@@ -1184,7 +1184,7 @@ cmd_load:
         J .next
 .badpage:
         MSGLN "\nbad page"
-        JP shell
+        J .skipline
 
 .data:
         STI k_ptr, k_line
@@ -1270,18 +1270,32 @@ cmd_load:
         JP shell
 .abort:
         MSGLN "\naborted"
-        JP shell
+        J .flush
 .toolong:
         MSGLN "\nrecord too long"
-        JP shell
+        J .skipline
 .badsum:
         MSGLN "\nchecksum error"
-        JP shell
+        J .skipline
 .protected:
         MSGLN "\nprotected address"
-        JP shell
+        J .skipline
 .verify:
         MSGLN "\nverify error"
+; After an error, the rest of the record must not reach the shell: it can
+; spell a command (D and E are hex digits). Discard input up to the end of
+; the line, which may still be arriving, then whatever else is queued.
+; k_ch is the last byte read; a byte below $10 (such as CR or LF) ends the
+; line.
+.skipline:
+        LD k_ch
+.skip:
+        LTI $10
+        BNZ .flush
+        INP
+        BNZ .skip               ; keeps X; a NUL ends the line too
+.flush:
+        CLI
         JP shell
 
 ; X <- byte from two hex characters of input; adds it to k_sum.
@@ -1315,7 +1329,7 @@ i_gethex:
         RET
 .bad:
         MSGLN "\nbad hex digit"
-        JP shell
+        J cmd_load.skipline
 
 ; ---- tables ------------------------------------------------------------------
         .align 16

@@ -62,9 +62,14 @@ pointer increment.
 ## The core is full
 
 The core must end by `0x1000` (`kernel.asm` asserts it), and it now ends
-there exactly. The only slack is the alignment gap before its tables, about
-11 bytes. A change that adds to the core must first make room, for example
-by moving code that the monitor does not need into the system area.
+there exactly. The only slack is the alignment gap before its tables, 2
+bytes. A change that adds to the core must first make room, for example by
+moving code that the monitor does not need into the system area.
+
+Because the tables are aligned to 16 bytes, the code before them can grow by
+up to 15 bytes without moving `kernel_end`, and a single byte more can move
+it by 16. Assembling the core alone (stop the source at `kernel_end` with
+`.end`) shows exactly where it ends.
 
 Every buffer check, in the core and in the OS, goes through `u_chkbuf`, so
 the rule of spec/kernel.md §3.1 is implemented once.

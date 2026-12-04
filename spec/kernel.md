@@ -235,6 +235,14 @@ record touches it, then programs and verifies each byte. Page 0 below
 `0x1000` is refused, so the core cannot be overwritten; the system area can
 be rewritten to recover a damaged OS.
 
+After an error (a bad hex digit, a record over 47 bytes, a bad checksum, a
+bad page, a protected address or a failed verify) the loader discards the
+rest of the current line, waiting for it if it is still arriving, and then
+everything queued. The line ends at the first byte below `0x10`, such as CR
+or LF. The rest of a bad upload therefore never runs as monitor commands:
+commands are case-insensitive, and hex digits include `d` and `e`, the dump
+and erase commands. ESC aborts the load and discards what is queued.
+
 ## 6. Limits
 
 - One application runs at a time. The tick runs the kernel's handler and the

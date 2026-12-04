@@ -112,6 +112,7 @@ static const SimCase sim_cases[] = {
 static const SimCase kernel_cases[] = {
     {"readln_kb",   "--type \"mon\\rr\\rab\\r\""},
     {"readln_bank", "--type \"mon\\rr\\rab\\r\""},
+    {"load_err",    "--type \"mon\\rl\\r:30000000D1000\\ri\\r\" --show-output"},
 };
 
 static int checks, failures;

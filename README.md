@@ -91,19 +91,22 @@ This repository was written with AI assistance, under my direction.
 
 ## Roadmap
 
-1. **Kernel deviations from [spec/kernel.md](spec/kernel.md).** Fix each with
-   a test that fails before the fix:
-   - after a HEX load error, the rest of the input runs as monitor commands
-     ([#3](https://github.com/mmxdddd/gp8-system/issues/3)).
-2. **Kernel proofs.** Use the Lean CPU model to prove properties of the
+1. **Kernel proofs.** Use the Lean CPU model to prove properties of the
    kernel's own machine code against its specification, starting with the
-   buffer check: no system call can write the ABI cells or a kernel bank.
-3. **A flash image builder,** in C, to make a formatted file system with
+   buffer check `u_chkbuf`, which every system call uses: no call can write
+   the ABI cells or a kernel bank.
+2. **A flash image builder,** in C, to make a formatted file system with
    programs on it, for tests and for running the full system.
-4. **Applications and libraries:** the standard libraries (console output,
+3. **Applications and libraries:** the standard libraries (console output,
    arithmetic, decimal and floating-point conversion), BASIC, Forth, the
    shell utilities and games.
-5. **The rest of the kernel's tests:** the file system, shell, editors,
+4. **The rest of the kernel's tests:** the file system, shell, editors,
    native assembler, fault recovery and loader.
-6. **More of the toolchain:** the generator for the kernel's opcode tables,
+5. **More of the toolchain:** the generator for the kernel's opcode tables,
    uploading images through the monitor, and a scripted session driver.
+
+The three deviations from [spec/kernel.md](spec/kernel.md) found when the
+kernel was imported are fixed, each with a test that fails on the kernel
+before the fix: [#1](https://github.com/mmxdddd/gp8-system/issues/1),
+[#2](https://github.com/mmxdddd/gp8-system/issues/2) and
+[#3](https://github.com/mmxdddd/gp8-system/issues/3).
