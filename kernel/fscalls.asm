@@ -51,7 +51,7 @@
         .org k_edline
         JP sys_edline
         .org k_script
-        JP sys_script           ; (in the core)
+        JP sys_script
         .org k_uptime
         JP sys_uptime
 
@@ -89,6 +89,36 @@ sys_uptime:
         ; The disassembler's mnemonics need a 256-byte boundary: right here
         ; it costs 8 bytes, wherever the code around it grows.
         .include "dis_tables.inc"
+
+; k_script: K_P = path of a script in the caller's RAM (cut after PATH_MAX
+; characters).  The shell runs its lines, one before each prompt.  The
+; core's i_script starts it, as booting does for /autoexec.
+sys_script:
+        GBK
+        ST K_SAVBANK
+        STI K_T0, sc_path
+        DO
+            LD K_SAVBANK
+            SBK
+            LDP K_P
+            PSH
+            LDX OSX_BANK
+            SBK
+            POP
+            STP K_T0
+            BREAKZ
+            INCM K_P
+            INCM K_T0
+            EQI sc_path+PATH_MAX
+        WHILEZ
+        CLR
+        STP K_T0
+        CALL i_script
+        LD K_SAVBANK
+        SBK
+        CLR
+        ST K_A
+        RET
 
 ; ---- boot / return ---------------------------------------------------------------
 

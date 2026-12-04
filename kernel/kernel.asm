@@ -263,36 +263,6 @@ mon_boot:                       ; the monitor, with raw LCD output
         MSGLN "GP8K 2.1 monitor  h = help"
         JP shell
 
-; k_script (OS call $10A0): K_P = path of a script in the caller's RAM
-; (cut after PATH_MAX characters).  The shell runs its lines, one before
-; each prompt.  Here in the core because booting decides about scripts.
-sys_script:
-        GBK
-        ST K_SAVBANK
-        STI K_T0, sc_path
-        DO
-            LD K_SAVBANK
-            SBK
-            LDP K_P
-            PSH
-            LDX OSX_BANK
-            SBK
-            POP
-            STP K_T0
-            BREAKZ
-            INCM K_P
-            INCM K_T0
-            EQI sc_path+PATH_MAX
-        WHILEZ
-        CLR
-        STP K_T0
-        CALL i_script
-        LD K_SAVBANK
-        SBK
-        CLR
-        ST K_A
-        RET
-
 ; start the script sc_path from its first line (BANK = OSX_BANK); the
 ; kernel bank is selected afterwards
 i_script:
