@@ -1,13 +1,17 @@
 /* run_tests.c - GP-8 test runner.
  *
- * The suite has three parts:
+ * The suite has five parts:
  *   - golden output: assemble the sources under tests/golden and compare the
  *     .bin, .lst, .hex, standard output, standard error and exit status with
  *     the files recorded by the current build;
  *   - disassembler round trip: assemble, disassemble, reassemble, and require
  *     the same bytes (from both the raw image and the Intel HEX file);
  *   - simulator: assemble the programs under tests/sim, run them, and compare
- *     the final state, display output and exit status with the recorded output.
+ *     the final state, display output and exit status with the recorded output;
+ *   - kernel: compare bin/kernel.bin with its golden, boot it and enter the
+ *     monitor;
+ *   - kernel programs: run the programs under tests/kernel on the kernel, with
+ *     typed input, and compare as for the simulator.
  *
  * Run from the repository root; "make test" does. The tools are driven as
  * separate processes, so the suite needs only a C compiler.
@@ -41,6 +45,7 @@
 
 #define GOLDEN_DIR "tests/golden"
 #define SIM_DIR    "tests/sim"
+#define KERNEL_DIR "tests/kernel"
 #define TMP_DIR    "tests/tmp"
 #define KERNEL_BIN "bin/kernel.bin"
 #define PATHLEN    1024
@@ -99,6 +104,13 @@ static const SimCase sim_cases[] = {
     {"trace",   "--trace"},
     {"fault",   ""},
     {"wait",    ""},
+};
+
+/* Programs run on the kernel: each source under KERNEL_DIR includes
+ * bin/kernel.bin and puts a program in the application area; the arguments
+ * type the input that starts and drives it. */
+static const SimCase kernel_cases[] = {
+    {"readln_kb", "--type \"mon\\rr\\rab\\r\""},
 };
 
 static int checks, failures;
@@ -506,6 +518,45 @@ static void run_sim_case(const SimCase *c)
     printf("%s %s (simulator)\n", failures == before ? "PASS" : "FAIL", c->name);
 }
 
+/* A program on the kernel (kernel_cases): assemble it with the kernel's
+ * include file and image, run it with the typed input, and compare the
+ * display, final state and exit status with the recorded files. */
+static void run_kernel_case(const SimCase *c)
+{
+    char src[PATHLEN], bin[PATHLEN], out[PATHLEN], err[PATHLEN], exitf[PATHLEN];
+    char cmd[CMDBUF];
+    int before = failures, st;
+
+    snprintf(src, sizeof src, KERNEL_DIR "/%s.asm", c->name);
+    snprintf(bin, sizeof bin, TMP_DIR "/kernel_%s.bin", c->name);
+    snprintf(out, sizeof out, TMP_DIR "/kernel_%s.stdout", c->name);
+    snprintf(err, sizeof err, TMP_DIR "/kernel_%s.stderr", c->name);
+    snprintf(exitf, sizeof exitf, TMP_DIR "/kernel_%s.exit", c->name);
+
+    remove(bin);
+    remove(out);
+    remove(err);
+    st = assemble("assemble kernel program", src, bin, NULL, NULL,
+                  "-I kernel -I .", out, err);
+    if (st != 0) {
+        fail("%s: could not assemble the kernel program (status %d)", c->name, st);
+        return;
+    }
+    snprintf(cmd, sizeof cmd, "%s %s %s", sim_exe, bin, c->args);
+    st = run_cmd(c->name, cmd, out, err);
+    write_exit(exitf, st);
+    if (st < 0)
+        return;
+
+    snprintf(src, sizeof src, KERNEL_DIR "/%s.stdout", c->name);
+    check_file("kernel program output", out, src, true);
+    snprintf(src, sizeof src, KERNEL_DIR "/%s.stderr", c->name);
+    check_file("kernel program error", err, src, true);
+    snprintf(src, sizeof src, KERNEL_DIR "/%s.exit", c->name);
+    check_file("kernel program exit status", exitf, src, true);
+    printf("%s %s (kernel program)\n", failures == before ? "PASS" : "FAIL", c->name);
+}
+
 /* The kernel: the Makefile builds bin/kernel.bin; this test pins the image
  * with a golden file and checks that it boots and enters the monitor. */
 static void run_kernel_test(void)
@@ -567,11 +618,14 @@ int main(int argc, char **argv)
     for (size_t i = 0; i < sizeof sim_cases / sizeof sim_cases[0]; i++)
         run_sim_case(&sim_cases[i]);
     run_kernel_test();
+    for (size_t i = 0; i < sizeof kernel_cases / sizeof kernel_cases[0]; i++)
+        run_kernel_case(&kernel_cases[i]);
 
     printf("\n%u assembler case(s), %u simulator case(s), 1 kernel boot, "
-           "%d check(s), %d failure(s)\n",
+           "%u kernel program(s), %d check(s), %d failure(s)\n",
            (unsigned)(sizeof asm_cases / sizeof asm_cases[0]),
-           (unsigned)(sizeof sim_cases / sizeof sim_cases[0]), checks, failures);
+           (unsigned)(sizeof sim_cases / sizeof sim_cases[0]),
+           (unsigned)(sizeof kernel_cases / sizeof kernel_cases[0]), checks, failures);
     if (recording)
         puts("golden files recorded");
     return failures ? 1 : 0;

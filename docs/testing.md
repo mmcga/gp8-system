@@ -23,6 +23,8 @@ or scripting language is required.
 | `tests/sim/*.stdout`, `*.stderr`, `*.exit` | Recorded simulator output. |
 | `tests/golden/kernel.bin` | The kernel image. |
 | `tests/golden/kernel.stdout`, `.stderr`, `.exit` | Recorded kernel boot into the monitor. |
+| `tests/kernel/*.asm` | Programs that run on the kernel. |
+| `tests/kernel/*.stdout`, `*.stderr`, `*.exit` | Their recorded output. |
 | `tests/tmp/` | Per-run output (ignored by git). |
 
 ## What is checked
@@ -47,6 +49,14 @@ a fault and the waiting-for-input exit status.
 byte. The runner then boots it in the simulator, types `mon` and `i` to enter
 the monitor and show its status, and compares the display, final state and
 exit status with the recorded output.
+
+**Kernel programs.** Each `tests/kernel/NAME.asm` includes `kernel.inc` and
+the built `bin/kernel.bin`, and puts a program in the application area at
+`0xB000`. The runner assembles it (with `-I kernel -I .`), boots the image,
+types the input listed for the case (for example `mon`, `r` and a line to
+read), and compares the display, final state and exit status with the
+recorded output. A kernel fix adds a program here that fails before the fix
+and passes after it.
 
 Text products are recorded with LF line endings. The tools write listings,
 HEX files and messages in text mode, so the runner turns CR LF into LF before

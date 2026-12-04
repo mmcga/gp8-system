@@ -754,7 +754,8 @@ sys_readln:
         ENDIF
         POP
         IFNZ
-            STI K_A, 0
+            STI K_A, 0          ; rejected: nothing read
+            STI K_B, 0
             LEAVE
         ENDIF
         CALL i_readln
@@ -777,6 +778,7 @@ sys_readln:
             POP
         WHILENZ                 ; copied up to and including the NUL
         MOVM K_A, k_len
+        STI K_B, CR             ; the key that ended the line, as k_edline
         LEAVE
 
 ; X, K_A <- FLASH[(K_B & 7) : K_P]

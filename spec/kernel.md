@@ -97,9 +97,10 @@ through the ABI cells. Unless a call says otherwise, it:
 - returns with PAGE 0.
 
 Strings and buffers are in the caller's bank. A buffer argument is
-*rejected* with `E_RANGE` when it wraps past `0xFF`, when it reaches the ABI
-cells (directly, or through the bank 1 alias), or when the caller's bank is
-a kernel bank.
+*rejected* when it wraps past `0xFF`, when it reaches the ABI cells
+(directly, or through the bank 1 alias), or when the caller's bank is a
+kernel bank. A call that rejects a buffer returns `E_RANGE`, except
+`k_readln` and `k_edline`, which return length 0 with `K_B` = 0.
 
 ### 3.2 Core calls (`0x0010 + 8n`)
 
@@ -144,7 +145,7 @@ Paths are NUL-terminated strings of at most 39 characters; names have at most
 | `0x1080` | `k_exec` | `K_P` = program path, `K_N` = argument string (0 = none). Does not return on success |
 | `0x1088` | `f_puts` | `K_A` = handle, `K_P` = NUL-terminated string |
 | `0x1090` | `f_seek` | `K_A` = handle open for reading, position = `K_B ‖ K_N` (24 bits). Past the end: at the end |
-| `0x1098` | `k_edline` | Edit a line on the current row. `K_P` = buffer, `K_B` = maximum (at most 47), `K_A` bit 0 = no new line after, bit 1 = start with the buffer's text → X = `K_A` = length, `K_B` = CR or ESC |
+| `0x1098` | `k_edline` | Edit a line on the current row. `K_P` = buffer, `K_B` = maximum (at most 47), `K_A` bit 0 = no new line after, bit 1 = start with the buffer's text → X = `K_A` = length, `K_B` = CR or ESC; a rejected buffer gives length 0 and `K_B` = 0 |
 | `0x10A0` | `k_script` | `K_P` = path of a script; the shell runs one line before each prompt |
 | `0x10A8` | `k_uptime` | → X = `K_A` = hundredths of a second, `K_N` = seconds bits 15–0, `K_P` = seconds bits 31–16 |
 

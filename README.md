@@ -93,10 +93,11 @@ This repository was written with AI assistance, under my direction.
 
 1. **Kernel deviations from [spec/kernel.md](spec/kernel.md).** Fix each with
    a test that fails before the fix:
-   - in the monitor, `k_readln` does not set `K_B` as specified;
    - in the monitor, `k_readln` accepts buffers it must reject: in bank 1
-     they reach the ABI cells, and in kernel banks they reach kernel RAM;
-   - after a HEX load error, the rest of the input runs as monitor commands.
+     they reach the ABI cells, and in kernel banks they reach kernel RAM
+     ([#2](https://github.com/mmxdddd/gp8-system/issues/2));
+   - after a HEX load error, the rest of the input runs as monitor commands
+     ([#3](https://github.com/mmxdddd/gp8-system/issues/3)).
 2. **Kernel proofs.** Use the Lean CPU model to prove properties of the
    kernel's own machine code against its specification, starting with the
    buffer check: no system call can write the ABI cells or a kernel bank.
