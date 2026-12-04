@@ -88,6 +88,13 @@ The plan for the kernel on the protected CPU. Not implemented yet.
   disk without `/bin` has no editor or assembler; the monitor's HEX loader
   stays the recovery path. The viewer stays in the OS: it uses the
   console's internals.
+- **The shell's help text and some file utilities follow them**, about
+  2.1KiB more. `help` prints a text file instead of 851 bytes of built-in
+  text. `cp`, `recv`, `df`, `write`, `touch` and `mv` use only system calls
+  and become `/bin` programs. `ls`, `cd`, `pwd`, `rm`, `mkdir`, `rmdir` and
+  `cat` stay built in, so the system and its scripts still work when `/bin`
+  is missing or damaged. `format` (file-system internals), the `os`
+  inspector (it reads the kernel's code) and the viewer stay too.
 
 **Space.** The core (`0x0000`–`0x0FFF`) must keep working without the
 OS. Moving the monitor's help text to the OS (`OS_HELP`) left it 144 bytes
