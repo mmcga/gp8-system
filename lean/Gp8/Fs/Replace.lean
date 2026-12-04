@@ -163,7 +163,7 @@ theorem replace_atomic (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
         · have : holds f y i' := by
             simp only [holds] at hh ⊢; rw [n2 i' e, g1sl] at hh; exact hh
           rw [hinv.unique y i' i hi' hi this hx]; omega
-      simp only [view, hw2, Option.map_some, fileAt, n1, hfi]
+      simp only [view, hw2, Option.map_some, fileAt, n1]
       simp [contents, n3, ← g1d, ← hnew, hP, hN, hfile]
     · simp only [hy, ite_false]
       have hh : ∀ i', holds g2 y i' ↔ holds f y i' := by
@@ -177,7 +177,7 @@ theorem replace_atomic (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
       | none => rfl
       | some i' =>
         have e : i' ≠ j := by
-          intro e; subst e; have := (mem_of_winner hw).2.1; simp [live, hslot] at this
+          intro e; subst e; have := (mem_of_winner hw).2.1; simp [hslot] at this
         simp only [Option.map_some]
         rw [other_file g2 y i' n3 (by rw [n2 i' e, g1sl]) hw]
   -- 3. the old entry killed
@@ -430,7 +430,7 @@ theorem replace_repair (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
           | nil => simp at hs'
           | cons q l ih2 =>
             rw [this q (by simp)] at hs'
-            simp only [List.foldl_cons, Prim.onSec] at hs'
+            simp only [List.foldl_cons] at hs'
             exact ih2 hs' (fun q' hq' => this q' (by simp [hq']))
       · rw [← e2 s hm]; exact hs'
     have rslots : r.slots = h.slots := e1

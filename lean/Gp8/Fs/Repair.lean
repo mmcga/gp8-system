@@ -94,7 +94,7 @@ theorem winner_isSome {f : Flash} {x i : Nat} (hi : i < nSlots) (hh : holds f x 
     rw [List.getLast?_eq_none_iff, List.filter_eq_nil_iff] at h
     exact absurd (by simpa using hh) (h i (by simpa using hi))
 
-theorem superseded_false_of_live {f : Flash} {i : Nat} (hl : live f i)
+theorem superseded_false_of_live {f : Flash} {i : Nat} (_hl : live f i)
     (h : ∀ j, j < nSlots → i < j → live f j → (f.slots j).id ≠ (f.slots i).id) :
     superseded f i = false := by
   simp only [superseded, Bool.and_eq_false_iff]
@@ -175,7 +175,7 @@ theorem repair_ok (g : Flash) (hr : Repairable g) : Inv (repair g) ∧ view (rep
     cases winner g x with
     | none => rfl
     | some w =>
-      simp only [Option.map_some, fileAt, contents, k1, (sl1 w).1, (sl1 w).2.1, (sl1 w).2.2.1,
+      simp only [Option.map_some, fileAt, contents, k1, (sl1 w).2.1, (sl1 w).2.2.1,
         (sl1 w).2.2.2.1, (sl1 w).2.2.2.2]
   -- the erases
   have hrep : repair g = run f1 (eraseOps f1) := by
