@@ -180,6 +180,11 @@ static const ImageCase image_cases[] = {
     /* k_script: a program starts a script, which the shell then runs */
     {"script", "--file /s=" T "img_script.txt --file /bin/sc=" IMAGE_DIR "/script.asm",
      BOOT "\"sc\\r\"", NULL},
+    /* A key typed while a script's last line runs is kept when the script
+       ends: the first key ("l") arrives 100000 cycles in, during the
+       /autoexec line "ls /bin", and the shell then runs "ls" */
+    {"script_keys", "--file /autoexec=" T "img_autoexec.txt",
+     " --max 30000000 --type-delay 100000 --type \"ls\\r\"", NULL},
     {"fgets_reset",
      "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
@@ -691,6 +696,7 @@ static void make_image_inputs(void)
            crosses the end of the first sector (3580 bytes) */
         {"img_crossing.txt", 87 * 41 + 20, 5, "the last line, no LF"},
         {"img_script.txt", 0, 0, "ls /bin\nls\n"},
+        {"img_autoexec.txt", 0, 0, "ls /bin\n"},
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {
         const char *text = inputs[i].text;

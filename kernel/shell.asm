@@ -200,15 +200,15 @@ sc_next:
             RET
         ENDIF
         IEM                     ; a key typed?
-        BZ .stop
+        BZ .key
         STI sh_p, sh_line
         CALL sh_puts
         KPRINTLN ""
         CALL sh_closeall
         LDX 1
         RET
-.stop:
-        CLI
+.key:   CLI                     ; a key stopped the script: drop it
+.stop:                          ; (at the end, keys typed ahead are kept)
         LDX OSX_BANK
         SBK
         STI sc_on, 0
