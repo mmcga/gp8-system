@@ -196,8 +196,9 @@ any moment does not corrupt files already written.
    handler from their bytes, composed into one isolation theorem; the
    checksum; RESET at any point of every file-system update. Next: the
    tick interrupting a program (the hook path), the system calls after
-   their slots, and checking the crash model against the kernel's RESET
-   tests ([docs/proofs.md](docs/proofs.md)).
+   their slots, and the file system's crash model checked against the
+   kernel on more than the five runs it is now
+   ([docs/proofs.md](docs/proofs.md)).
 6. **The FPGA design and the circuit board.**
 7. **Toolchain, libraries and applications:** the standard libraries,
    BASIC, Forth, the shell utilities and games.

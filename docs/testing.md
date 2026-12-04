@@ -144,6 +144,16 @@ each copy, and the address it starts at, against `bin/kernel.bin` and
 `bin/kernel.lst` (`run_proof_code_check`). docs/proofs.md describes the
 proofs.
 
+**The file system's order of writes.** `lean/Gp8/Fs/Trace.lean` records,
+for five operations (a file replaced, a new file of one sector and one of
+two, a delete, a rename), the flash writes the crash model makes, as lines,
+and proves the model makes them. The runner boots a system image, types
+the operation, logs the kernel's flash writes (`gp8 --flash-log`), names
+each the way Trace.lean describes, and checks they are those lines
+(`run_trace_case`). A change to the order in which the kernel writes, or
+to where it allocates, shows up here: update the lines, and the model if
+the order changed.
+
 The images were checked byte for byte against the original toolchain's
 image builder when `gp8fs` was written.
 

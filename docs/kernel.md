@@ -43,7 +43,8 @@ repairs it, `gp8 --reset-after-writes N` presses RESET as soon as the Nth
 flash byte has been programmed, then carries on with the typed input after
 the warm boot. Counting programmed bytes, not instructions, keeps the
 moment fixed while the kernel's code changes around it. (`--reset-after N`
-counts instructions instead.)
+counts instructions instead.) `gp8 --flash-log FILE` writes every flash
+program and erase to FILE, in order: the writes those counts refer to.
 
 ## Sources
 
@@ -135,4 +136,5 @@ The file system's write order is modelled in `lean/Gp8/Fs/Ops.lean`
 (`createOps`, `replaceOps`, `deleteOps`, `renameOps`, and `compactOps` in
 `Fs/Compact.lean`), transcribed from `fs.asm` and `fscalls.asm` by hand. A
 change to the order in which the kernel programs or erases flash needs the
-model, and its proofs, changed with it; nothing checks this mechanically.
+model, and its proofs, changed with it. `make test` compares the kernel's
+writes with the model's on five operations (`lean/Gp8/Fs/Trace.lean`).

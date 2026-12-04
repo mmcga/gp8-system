@@ -42,7 +42,9 @@ static const char *usage =
     "  --reset-after N    press RESET once N instructions have run\n"
     "  --reset-after-writes N\n"
     "                     press RESET as soon as N flash bytes have been\n"
-    "                     programmed (SPM): partway through a write\n";
+    "                     programmed (SPM): partway through a write\n"
+    "  --flash-log FILE   write each flash program (P ADDR BYTE) and sector\n"
+    "                     erase (E ADDR) to FILE, in order\n";
 
 static void die(const char *fmt, const char *arg)
 {
@@ -287,7 +289,7 @@ static uint64_t run(gp8 *m, uint64_t max)
 int main(int argc, char **argv)
 {
     const char *program = NULL, *input = NULL, *text = NULL, *keys = NULL;
-    const char *type = NULL, *save_flash = NULL;
+    const char *type = NULL, *save_flash = NULL, *flash_log = NULL;
     uint64_t type_delay = 300000, max = 10000000;
     unsigned seed = (unsigned)time(NULL);
     bool trace = false, continue_halt = false, show_output = false;
@@ -308,6 +310,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--max")) max = parse_count(VALUE());
         else if (!strcmp(a, "--seed")) seed = (unsigned)parse_count(VALUE());
         else if (!strcmp(a, "--save-flash")) save_flash = VALUE();
+        else if (!strcmp(a, "--flash-log")) flash_log = VALUE();
         else if (!strcmp(a, "--reset-after")) {
             reset_instructions = parse_count(VALUE());
             reset_armed = true;
@@ -341,6 +344,8 @@ int main(int argc, char **argv)
     gp8_load(m, image, len);
     free(image);
     m->write_enable = !write_off;
+    if (flash_log && !(m->flash_log = fopen(flash_log, "w")))
+        die("cannot write %s", flash_log);
     if (random_ram) {
         srand(seed);
         gp8_power_on(m, random_byte, NULL);
@@ -452,6 +457,8 @@ int main(int argc, char **argv)
         if (!f || fwrite(m->flash, 1, GP8_FLASH_SIZE, f) != GP8_FLASH_SIZE || fclose(f))
             die("cannot write %s", save_flash);
     }
+    if (m->flash_log && fclose(m->flash_log))
+        die("cannot write %s", flash_log);
     gp8_free(m);
     return status;
 }

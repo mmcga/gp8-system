@@ -8,6 +8,7 @@ import Gp8.Fs.Delete
 import Gp8.Fs.Rename
 import Gp8.Fs.Create
 import Gp8.Fs.Compact
+import Gp8.Fs.Trace
 
 /-!
 # GPFS crash safety
@@ -28,6 +29,7 @@ the states the update is allowed to leave.
 | `Fs.Rename` | `rename_atomic`, `rename_repair`, `rename_crash`: renaming or moving a file |
 | `Fs.Create` | `create_atomic`, `create_done`, `create_repair`, `create_crash`: writing a new file |
 | `Fs.Compact` | The two table sectors (`Disk`); `runD_active`: updates go through the active table; `compact_atomic`, `compact_done`: compaction |
+| `Fs.Trace` | The model's writes for five operations, proved to be the lines `make test` checks the kernel's writes against |
 
 Each `*_crash` theorem has the same shape: from a well-formed file system
 (`Inv`), a RESET after any number of the update's writes, followed by the
@@ -37,5 +39,6 @@ update that is not atomic, as in the kernel: its entry is written at
 `f_open`, so a RESET leaves it reading as a prefix of what was written.
 
 The model is hand-transcribed from the assembly: the theorems are about the
-order of writes the kernel makes, not about its machine code.
+order of writes the kernel makes, not about its machine code. `Fs.Trace`
+checks that order against the kernel's on five runs.
 -/

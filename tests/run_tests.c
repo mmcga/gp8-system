@@ -1159,6 +1159,172 @@ static void run_proof_code_check(const char *file, const char *name, const char 
     free(lst);
 }
 
+/* ---- the file system's order of writes ----------------------------------- */
+
+/* lean/Gp8/Fs/Trace.lean records, as lines, the flash writes the crash
+ * model of the file system makes for these operations, and proves that the
+ * model makes them. Here the kernel runs each one with --flash-log, its
+ * writes are named the same way (see Trace.lean), and they must be those
+ * lines: so the order of writes the crash theorems are about is the
+ * kernel's. */
+typedef struct {
+    const char *name;       /* the case; <name>Lines in Trace.lean */
+    const char *files;      /* gp8fs image arguments */
+    const char *type;       /* typed at the shell */
+} TraceCase;
+
+static const TraceCase trace_cases[] = {
+    {"replace", SYS "--file /n=" TMP_DIR "/img_notes.txt", "write /n\\rZZ\\r.\\r"},
+    {"create", SYS "--file /n=" TMP_DIR "/img_notes.txt", "write /m\\rAB\\r.\\r"},
+    {"big", SYS "--file /n=" TMP_DIR "/img_notes.txt --file /a=" TMP_DIR "/img_3581.bin", "cp /a /m\\r"},
+    {"delete", SYS "--file /n=" TMP_DIR "/img_notes.txt", "rm /n\\r"},
+    {"rename", SYS "--file /n=" TMP_DIR "/img_notes.txt", "mv /n /m\\r"},
+};
+
+#define TRACE_LINES 256
+#define TRACE_LEN 48
+
+/* The kernel's flash writes in `log` (P ADDR BYTE, E ADDR), named as the
+ * model's writes are. Returns the number of lines, or -1. */
+static int fs_trace(const char *log, char out[][TRACE_LEN])
+{
+    FILE *f = fopen(log, "r");
+    if (!f)
+        return -1;
+    enum { OTHER, BYTES, COUNT } last = OTHER;
+    unsigned last_sec = 0, run = 0, lo = 0xFF, hi = 0xFF;
+    int n = 0;
+    char buf[64];
+    while (fgets(buf, sizeof buf, f) && n < TRACE_LINES - 1) {
+        char kind;
+        unsigned addr, v = 0;
+        if (sscanf(buf, "%c %x %x", &kind, &addr, &v) < 2)
+            continue;
+        if (kind == 'P' && v == 0xFF)
+            continue;               /* programs nothing */
+        unsigned sec = addr >> 12, off = addr & 0xFFF, slot = off >> 5, b = off & 31;
+        bool table = sec == 16 || sec == 17;
+        char s[TRACE_LEN];
+        if (kind == 'E') {
+            if (table)
+                snprintf(s, sizeof s, "taberase %u", sec - 16);
+            else
+                snprintf(s, sizeof s, "erase %u", sec);
+        } else if (table && slot == 0) {
+            snprintf(s, sizeof s, b < 4 ? "magic %u" : "gen %u", sec - 16);
+        } else if (table) {
+            static const char *const field[] = {"", "id", "parent", "type"};
+            if (b == 0)
+                snprintf(s, sizeof s, v == 0x55 ? "live %u" : v == 0 ? "kill %u" : "state %u",
+                         slot);
+            else if (b < 4)
+                snprintf(s, sizeof s, "field %u %s", slot, field[b]);
+            else if (b == 4)
+                snprintf(s, sizeof s, "field %u first %u", slot, v);
+            else if (b >= 8 && b < 20)
+                snprintf(s, sizeof s, "field %u name", slot);
+            else
+                snprintf(s, sizeof s, "slot %u byte %u", slot, b);
+        } else if (off == 2 || off == 3) {
+            if (last != COUNT || last_sec != sec) {
+                lo = hi = 0xFF;
+                n++;
+            }
+            if (off == 2)
+                lo = v;
+            else
+                hi = v;
+            snprintf(out[n - 1], TRACE_LEN, "count %u %u", sec, lo | hi << 8);
+            last = COUNT;
+            last_sec = sec;
+            continue;
+        } else if (off >= 4 && off != 0x1C4 && off != 0x1C5 && off != 0x1C6) {
+            if (last != BYTES || last_sec != sec) {
+                run = 0;
+                n++;
+            }
+            snprintf(out[n - 1], TRACE_LEN, "bytes %u %u", sec, ++run);
+            last = BYTES;
+            last_sec = sec;
+            continue;
+        } else if (off == 0) {
+            snprintf(s, sizeof s, "alloc %u", sec);
+        } else if (off == 1) {
+            snprintf(s, sizeof s, "link %u %u", sec, v);
+        } else {
+            snprintf(s, sizeof s, "seal %u", sec);    /* checksum, then the seal byte */
+        }
+        last = OTHER;
+        /* a name's bytes, and a checksum and its seal, are one write each */
+        if (n > 0 && !strcmp(out[n - 1], s) && (strstr(s, " name") || !strncmp(s, "seal", 4)))
+            continue;
+        snprintf(out[n++], TRACE_LEN, "%s", s);
+    }
+    fclose(f);
+    return n;
+}
+
+/* The lines of `def <name>Lines : List String := [...]` in Trace.lean. */
+static int trace_expected(const char *lean, const char *name, char out[][TRACE_LEN])
+{
+    char def[64];
+    snprintf(def, sizeof def, "def %sLines : List String :=", name);
+    const char *p = strstr(lean, def);
+    if (!p)
+        return -1;
+    p += strlen(def);
+    int n = 0;
+    while (*p && *p != ']' && n < TRACE_LINES) {
+        if (*p++ != '"')
+            continue;
+        const char *q = strchr(p, '"');
+        if (!q)
+            return -1;
+        snprintf(out[n++], TRACE_LEN, "%.*s", (int)(q - p), p);
+        p = q + 1;
+    }
+    return n;
+}
+
+static void run_trace_case(const TraceCase *c, const char *lean)
+{
+    static char got[TRACE_LINES][TRACE_LEN], want[TRACE_LINES][TRACE_LEN];
+    char img[PATHLEN], log[PATHLEN], out[PATHLEN], err[PATHLEN], cmd[CMDBUF];
+    int before = failures;
+
+    snprintf(img, sizeof img, TMP_DIR "/trace_%s.bin", c->name);
+    snprintf(log, sizeof log, TMP_DIR "/trace_%s.flash", c->name);
+    snprintf(out, sizeof out, TMP_DIR "/trace_%s.out", c->name);
+    snprintf(err, sizeof err, TMP_DIR "/trace_%s.err", c->name);
+    remove(log);
+    snprintf(cmd, sizeof cmd, "%s image -o %s %s", fs_exe, img, c->files);
+    if (run_cmd(c->name, cmd, out, err) != 0) {
+        fail("%s: gp8fs image failed", c->name);
+    } else {
+        snprintf(cmd, sizeof cmd, "%s %s --max 100000000 --flash-log %s --type \"%s\"", sim_exe,
+                 img, log, c->type);
+        run_cmd(c->name, cmd, out, err);
+        int ng = fs_trace(log, got);
+        int nw = lean ? trace_expected(lean, c->name, want) : -1;
+        checks++;
+        if (ng < 0) {
+            fail("%s: no flash log %s", c->name, log);
+        } else if (nw < 0) {
+            fail("%s: %sLines not found in lean/Gp8/Fs/Trace.lean", c->name, c->name);
+        } else {
+            int i = 0;
+            while (i < ng && i < nw && !strcmp(got[i], want[i]))
+                i++;
+            if (i < ng || i < nw)
+                fail("%s: write %d is \"%s\" in the kernel, \"%s\" in Trace.lean (%d and %d "
+                     "writes; the kernel's are in %s)", c->name, i + 1, i < ng ? got[i] : "",
+                     i < nw ? want[i] : "", ng, nw, log);
+        }
+    }
+    printf("%s %s (the writes lean/Gp8/Fs/Trace.lean models)\n",
+           failures == before ? "PASS" : "FAIL", c->name);
+}
+
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -1198,6 +1364,13 @@ int main(int argc, char **argv)
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);
+    {
+        size_t nl;
+        char *lean = read_all("lean/Gp8/Fs/Trace.lean", &nl);
+        for (size_t i = 0; i < sizeof trace_cases / sizeof trace_cases[0]; i++)
+            run_trace_case(&trace_cases[i], lean);
+        free(lean);
+    }
 
     printf("\n%u assembler case(s), %u simulator case(s), 1 kernel boot, "
            "%u kernel program(s), %u flash image(s), %d check(s), %d failure(s)\n",

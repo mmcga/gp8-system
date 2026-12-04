@@ -87,9 +87,13 @@ it misses, with examples.
   call then does is tested, not proved. The fault path after `uFault` is
   tested.
 - **The file system's machine code.** The crash theorems are about the
-  transcribed order of writes. The RESET tests (`--reset-after-writes`,
-  docs/testing.md) press RESET at chosen writes of the real kernel; they
-  and the model are not yet checked against each other mechanically.
+  transcribed order of writes, not about `fs.asm`. `Fs/Trace.lean` ties
+  the two together on examples: for a replace, a new file of one sector and
+  one of two, a delete and a rename, `make test` logs the kernel's flash
+  writes (`gp8 --flash-log`) and checks they are the lines recorded there,
+  and `decide` proves the model makes the same writes for the same slots
+  and sectors. That checks the order on those runs, not on every run;
+  compaction is not among them.
 - **The devices.** The reference devices (`Devices.lean`) are a model;
   `CommonRam`, `KfaultRam` and `TickRam` state exactly what the code proofs
   need of RAM, and the reference devices are proved to provide it.
@@ -105,4 +109,4 @@ it misses, with examples.
 | `Chkbuf`, `Entry`, `Ustart`, `Tick` | Kernel routines, from their bytes |
 | `Isolation` | The whole machine, from a program's start to its first kernel entry |
 | `Checksum` | The data-sector checksum |
-| `Fs` and `Fs/` | The file system's crash safety: `Flash`, `Mount`, `Inv`, `Ops`, `Repair`, `Replace`, `Delete`, `Rename`, `Create`, `Compact` |
+| `Fs` and `Fs/` | The file system's crash safety: `Flash`, `Mount`, `Inv`, `Ops`, `Repair`, `Replace`, `Delete`, `Rename`, `Create`, `Compact`; `Trace` checks the model's writes against the kernel's |

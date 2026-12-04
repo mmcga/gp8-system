@@ -90,6 +90,8 @@ void bus_flash_program(gp8 *m, uint32_t addr, uint8_t data)
 {
     m->flash[addr] &= data;                 /* programming only clears bits */
     m->programs++;
+    if (m->flash_log)
+        fprintf(m->flash_log, "P %05X %02X\n", (unsigned)addr, data);
     if (addr < GP8_CODE_SIZE)
         m->code[addr] = m->flash[addr];
     m->flash_busy = GP8_T_PROGRAM;
@@ -99,6 +101,8 @@ void bus_flash_erase(gp8 *m, uint32_t addr)
 {
     uint32_t base = addr & ~(GP8_SECTOR_SIZE - 1);
     memset(m->flash + base, 0xFF, GP8_SECTOR_SIZE);
+    if (m->flash_log)
+        fprintf(m->flash_log, "E %05X\n", (unsigned)base);
     if (base < GP8_CODE_SIZE)
         memset(m->code + base, 0xFF, GP8_SECTOR_SIZE);
     m->flash_busy = GP8_T_ERASE;

@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "opcodes.h"
 
@@ -134,6 +135,7 @@ typedef struct gp8 {
 
     uint64_t instructions;  /* completed instructions */
     uint64_t programs;      /* flash bytes programmed (SPM), for tools */
+    FILE *flash_log;        /* if set, each SPM and SER is logged here */
 } gp8;
 
 /* A new machine: erased flash, zeroed RAM, WRITE on, the CPU reset. It is
