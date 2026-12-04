@@ -257,6 +257,13 @@ static const ImageCase image_cases[] = {
     {"deep", "",
      BOOT "\"mkdir /abcdefghijkl\\rcd /abcdefghijkl\\rmkdir abcdefghijkl\\rcd abcdefghijkl\\r"
      "mkdir abcdefghijkl\\rcd abcdefghijkl\\rmkdir q\\rcd q\\rpwd\\rcd ..\\rls\\r\"", NULL, NULL},
+    /* Empty files and directories: an empty program is not executable, an
+       empty directory lists nothing, rmdir refuses a non-empty one and rm
+       any directory; f_gets on an empty file gives 00 01 at once */
+    {"empties", "--file /e=" T "img_empty.txt --file /bin/z=" T "img_empty.txt",
+     BOOT "\"cp /e /f\\rz\\rmkdir d\\rls d\\rrmdir /bin\\rrm d\\r\"", NULL, NULL},
+    {"fgets_empty", "--file /dst=" T "img_empty.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
+     BOOT "\"fg\\r\"", NULL, NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */

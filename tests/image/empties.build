@@ -1,0 +1,4 @@
+tests/tmp/image_empties.bin: 524288 bytes
+GPFS: /bin/z, /e
+GPFS free: 94 of 94 data sectors (328 KiB)
+exit 0
