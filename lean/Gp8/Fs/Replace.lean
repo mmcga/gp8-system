@@ -1,4 +1,4 @@
-import Gp8.Fs.Ops
+import Gp8.Fs.Repair
 
 /-!
 # GPFS crash safety, part 5: replacing a file is atomic
@@ -19,29 +19,6 @@ namespace GpFs
 /-- The view with file `x`'s data replaced. -/
 def replaced (v : Nat → Option FileV) (x : Nat) (new : List Byte) : Nat → Option FileV :=
   fun y => if y = x then (v x).map fun fv => { fv with data := new } else v y
-
-/-- `view_frame` without the invariant: the slots alike, and each winner's
-chain finished and unchanged. -/
-theorem view_frame' {f g : Flash} (hsl : g.slots = f.slots)
-    (hs : ∀ x i, winner f x = some i →
-      ChainOk f.secs (f.slots i).first (chainOf f i) ∧ ∀ s ∈ chainOf f i, g.secs s = f.secs s) :
-    view g = view f := by
-  funext x
-  have hw : winner g x = winner f x := winner_congr f g x (fun i => by simp [holds, hsl])
-  unfold view
-  rw [hw]
-  cases h : winner f x with
-  | none => rfl
-  | some i =>
-    obtain ⟨hc, hs'⟩ := hs x i h
-    have hci := chainOf_frame (g := g) hc (by rw [hsl]) hs'
-    have hw' : walk g.secs nSec (f.slots i).first = chainOf f i := by
-      have := hci; unfold chainOf at this; rw [hsl] at this; exact this
-    have e : (walk g.secs nSec (f.slots i).first).flatMap (fun s => (g.secs s).visible) =
-        (walk f.secs nSec (f.slots i).first).flatMap (fun s => (f.secs s).visible) := by
-      rw [hw']
-      exact flatMap_congr' (fun s hs2 => by rw [hs' s hs2])
-    simp only [Option.map_some, fileAt, contents, hsl, e]
 
 /-- Writes to a slot that is not live (and stays not live) change no view. -/
 theorem view_slot_frame {f g : Flash} (j : Nat) (hsec : g.secs = f.secs)
@@ -145,7 +122,7 @@ theorem replace_atomic (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
     intro i' hi' hh; have := hinv.unique x i' i hi' hi hh hx; omega
   have hviewx : view f x = some (fileAt f i) := by simp [view, hwin]
   -- 1. the new contents
-  obtain ⟨g1sl, g1o, g1c, g1w, g1d⟩ := writeChain_result f pairs hnd hfree hlen
+  obtain ⟨g1sl, g1o, g1c, g1w, g1d, -⟩ := writeChain_result f pairs hnd hfree hlen
   rw [hF] at g1c g1w g1d
   generalize hg1 : run f (writeChain pairs) = g1 at g1sl g1o g1c g1w g1d
   have live_out : ∀ i', i' < nSlots → live f i' → ∀ s ∈ chainOf f i', s ∉ pairs.map Prod.fst :=
@@ -347,5 +324,265 @@ theorem replace_atomic (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
     right
     rw [run_append, run_append, hg1, hg2, hg3, hv4]
     exact hv3
+
+/-! ## The repair after a RESET in a replace -/
+
+/-- Before the new entry is live: the live slots and their chains are the
+old ones, and the only other allocated sectors are new ones. -/
+theorem repairable_old {f g : Flash} (hinv : Inv f) (S : List Nat)
+    (hlive : ∀ i, live g i ↔ live f i)
+    (hslot : ∀ i, live f i → (g.slots i).first = (f.slots i).first)
+    (hsec : ∀ s, s ∉ S → g.secs s = f.secs s) (hfree : ∀ s ∈ S, f.secs s = {})
+    (halloc : ∀ s, (g.secs s).alloc = true → (f.secs s).alloc = true ∨ s ∈ S)
+    (hrange : ∀ s ∈ S, secFirst ≤ s ∧ s < secEnd) : Repairable g := by
+  have out : ∀ i, i < nSlots → live f i → ∀ s ∈ chainOf f i, s ∉ S :=
+    fun i hi hl s hs hm => free_not_in_chain hinv (hfree s hm) hi hl hs
+  have ch : ∀ i, i < nSlots → live f i → chainOf g i = chainOf f i := by
+    intro i hi hl
+    unfold chainOf; rw [hslot i hl]
+    have := chainOf_frame (g := { f with secs := g.secs }) (hinv.chain i hi hl).1 rfl
+      (fun s hs => hsec s (out i hi hl s hs))
+    unfold chainOf at this; exact this
+  refine ⟨?_, ?_, ?_⟩
+  · intro i hi hl _
+    have hl' := (hlive i).mp hl
+    rw [ch i hi hl', hslot i hl']
+    obtain ⟨c1, c2⟩ := hinv.chain i hi hl'
+    refine ⟨chainOk_frame c1 (fun s hs => hsec s (out i hi hl' s hs)), c2, fun s hs => ?_⟩
+    rw [hsec s (out i hi hl' s hs)]; exact hinv.finished i hi hl' s hs
+  · intro i j hi hj hli hlj _ _ hij s hs
+    rw [ch i hi ((hlive i).mp hli)] at hs; rw [ch j hj ((hlive j).mp hlj)]
+    exact hinv.disjoint i j hi hj ((hlive i).mp hli) ((hlive j).mp hlj) hij s hs
+  · intro s hs
+    rcases halloc s hs with h | h
+    · exact hinv.range s h
+    · exact hrange s h
+
+/-- **The repair after a RESET in a replace.** At every RESET point of
+`replace_atomic`, the flash is repairable: so the repair (`repair_ok`)
+leaves a well-formed file system that reads as before the repair, which
+is the old contents or the new ones. -/
+theorem replace_repair (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (Nat × List Byte))
+    (hi : i < nSlots) (hj : j < nSlots) (hij : i < j) (hx : holds f x i)
+    (hslot : f.slots j = {})
+    (hnd : (pairs.map Prod.fst).Nodup) (hfree : ∀ p ∈ pairs, f.secs p.1 = {})
+    (hlen : pairs.length ≤ nSec) (hrange : ∀ p ∈ pairs, secFirst ≤ p.1 ∧ p.1 < secEnd) (k : Nat) :
+    Repairable (run f ((replaceOps i j x ((f.slots i).parent.getD 0) ((f.slots i).name.getD "")
+      pairs (chainOf f i)).take k)) := by
+  unfold replaceOps
+  generalize (f.slots i).parent.getD 0 = P
+  generalize (f.slots i).name.getD "" = N
+  generalize hF : pairs.head?.map Prod.fst = first
+  have hsec_free : ∀ s ∈ pairs.map Prod.fst, f.secs s = {} := by
+    intro s hs; simp at hs; obtain ⟨d, hd⟩ := hs; exact hfree (s, d) hd
+  have hrange' : ∀ s ∈ pairs.map Prod.fst, secFirst ≤ s ∧ s < secEnd := by
+    intro s hs; simp at hs; obtain ⟨d, hd⟩ := hs; exact hrange (s, d) hd
+  have live_out : ∀ i', i' < nSlots → live f i' → ∀ s ∈ chainOf f i', s ∉ pairs.map Prod.fst :=
+    fun i' hi' hl s hs hm => free_not_in_chain hinv (hsec_free s hm) hi' hl hs
+  have hjf : ¬ live f j := by simp [live, hslot]
+  obtain ⟨g1sl, g1o, g1c, g1w, -, g1n⟩ := writeChain_result f pairs hnd hfree hlen
+  rw [hF] at g1c g1w
+  generalize hg1 : run f (writeChain pairs) = g1 at g1sl g1o g1c g1w g1n
+  have alloc1 : ∀ s, (g1.secs s).alloc = true → (f.secs s).alloc = true ∨ s ∈ pairs.map Prod.fst := by
+    intro s hs
+    by_cases hm : s ∈ pairs.map Prod.fst
+    · exact Or.inr hm
+    · exact Or.inl (by rw [← g1o s hm]; exact hs)
+  obtain ⟨n1, n2, n3⟩ := newEntry_slot g1 j x P N first (by rw [g1sl, hslot])
+  generalize hg2 : run g1 (newEntry j x P N first) = g2 at n1 n2 n3
+  obtain ⟨E0, hE, hE0⟩ := newEntry_split j x P N first
+  -- after the entry is live: slot i live or dead, the old sectors (some) erased
+  have new_ok : ∀ (h : Flash) (m : Nat), h.secs = g1.secs →
+      (∀ i', i' ≠ i → h.slots i' = g2.slots i') →
+      ((h.slots i).state = .live ∨ (h.slots i).state = .dead) → (h.slots i).id = (f.slots i).id →
+      (h.slots i).first = (f.slots i).first →
+      Repairable (run h (((chainOf f i).map Prim.erase).take m)) := by
+    intro h m hs hsl hst hid hfi
+    obtain ⟨e1, e2⟩ := run_frame h (((chainOf f i).map Prim.erase).take m)
+      (fun s => s ∉ chainOf f i)
+      (by
+        intro p hp
+        obtain ⟨s, hs', rfl⟩ := List.mem_map.mp (List.mem_of_mem_take hp)
+        exact ⟨s, rfl, by simpa using hs'⟩)
+    generalize hr : run h (((chainOf f i).map Prim.erase).take m) = r at e1 e2
+    have erased : ∀ s, (r.secs s).alloc = true → (h.secs s).alloc = true := by
+      intro s hs'
+      by_cases hm : s ∈ chainOf f i
+      · -- erased, or not yet
+        rw [← hr] at hs'
+        rw [run_secs] at hs'
+        -- the writes to s are erases: what is left is erased or as before
+        generalize hl : ((((chainOf f i).map Prim.erase).take m).filter fun p => p.sec = some s) = l at hs'
+        have hl' : ∀ p ∈ l, p = .erase s := by
+          intro p hp; rw [← hl] at hp
+          simp only [List.mem_filter, decide_eq_true_eq] at hp
+          obtain ⟨s', _, rfl⟩ := List.mem_map.mp (List.mem_of_mem_take hp.1)
+          simp [Prim.sec] at hp; rw [hp.2]
+        clear hl
+        induction l generalizing h with
+        | nil => exact hs'
+        | cons p l ih =>
+          rw [hl' p (by simp)] at hs'
+          simp only [List.foldl_cons, Prim.onSec] at hs'
+          have : ∀ q ∈ l, q = .erase s := fun q hq => hl' q (by simp [hq])
+          clear ih hl'
+          induction l with
+          | nil => simp at hs'
+          | cons q l ih2 =>
+            rw [this q (by simp)] at hs'
+            simp only [List.foldl_cons, Prim.onSec] at hs'
+            exact ih2 hs' (fun q' hq' => this q' (by simp [hq']))
+      · rw [← e2 s hm]; exact hs'
+    have rslots : r.slots = h.slots := e1
+    -- the live slots of r: f's, minus i if killed, plus j
+    have live_r : ∀ w, live r w ↔ (w = j ∨ (w ≠ i ∧ live f w) ∨ (w = i ∧ (h.slots i).state = .live)) := by
+      intro w
+      simp only [live, rslots]
+      by_cases ewj : w = j
+      · subst ewj; rw [hsl w (by omega), n1]; simp
+      · by_cases ewi : w = i
+        · subst ewi; simp [ewj]
+        · rw [hsl w ewi, n2 w ewj, g1sl]; simp [ewj, ewi]
+    have chain_r : ∀ w, w ≠ i → w ≠ j → live f w → w < nSlots → chainOf r w = chainOf f w := by
+      intro w ewi ewj hl hw
+      unfold chainOf
+      rw [rslots, hsl w ewi, n2 w ewj, g1sl]
+      have := chainOf_frame (g := { f with secs := r.secs }) (hinv.chain w hw hl).1 rfl
+        (fun s hs' => by
+          rw [e2 s (hinv.disjoint w i hw hi hl hx.1 ewi s hs'), hs, g1o s (live_out w hw hl s hs')])
+      unfold chainOf at this; exact this
+    have chain_j : chainOf r j = pairs.map Prod.fst := by
+      unfold chainOf
+      rw [rslots, hsl j (by omega), n1]
+      apply walk_of_chainOk _ (by simpa using hlen)
+      apply chainOk_frame g1c
+      intro s hs'
+      rw [e2 s (fun hm => live_out i hi hx.1 s hm hs'), hs]
+    have i_sup : (h.slots i).state = .live → superseded r i = true := by
+      intro hl
+      apply superseded_true (by simp [live, rslots, hl]) hj hij (by simp [live, rslots, hsl j (by omega), n1])
+      rw [rslots, hsl j (by omega), n1, hid, hx.2]
+    refine ⟨?_, ?_, ?_⟩
+    · intro w hw hl hsup
+      rcases (live_r w).mp hl with ewj | ⟨ewi, hlf⟩ | ⟨ewi, hli⟩
+      · rw [ewj, chain_j]
+        have hf : (r.slots j).first = first := by rw [rslots, hsl j (by omega), n1]
+        refine ⟨?_, hnd, ?_⟩
+        · rw [hf]; apply chainOk_frame g1c
+          intro s hs'; rw [e2 s (fun hm => live_out i hi hx.1 s hm hs'), hs]
+        · intro s hs'
+          rw [e2 s (fun hm => live_out i hi hx.1 s hm hs'), hs]; exact g1n s hs'
+      · have ewj : w ≠ j := by intro e; subst e; exact hjf hlf
+        rw [chain_r w ewi ewj hlf hw]
+        have hfw : (r.slots w).first = (f.slots w).first := by rw [rslots, hsl w ewi, n2 w ewj, g1sl]
+        obtain ⟨c1, c2⟩ := hinv.chain w hw hlf
+        have agree : ∀ s ∈ chainOf f w, r.secs s = f.secs s := fun s hs' => by
+          rw [e2 s (hinv.disjoint w i hw hi hlf hx.1 ewi s hs'), hs, g1o s (live_out w hw hlf s hs')]
+        refine ⟨by rw [hfw]; exact chainOk_frame c1 agree, c2, fun s hs' => ?_⟩
+        rw [agree s hs']; exact hinv.finished w hw hlf s hs'
+      · rw [ewi, i_sup hli] at hsup; cases hsup
+    · intro a b ha hb hla hlb hsa hsb hab s hsa'
+      have kept : ∀ w, w < nSlots → live r w → superseded r w = false →
+          w = j ∨ (w ≠ i ∧ w ≠ j ∧ live f w) := by
+        intro w hw hl hsup
+        rcases (live_r w).mp hl with ewj | ⟨ewi, hlf⟩ | ⟨ewi, hli⟩
+        · exact Or.inl ewj
+        · exact Or.inr ⟨ewi, fun e => by rw [e] at hlf; exact hjf hlf, hlf⟩
+        · rw [ewi, i_sup hli] at hsup; cases hsup
+      rcases kept a ha hla hsa with eaj | ⟨eai, eaj, hlfa⟩ <;>
+      rcases kept b hb hlb hsb with ebj | ⟨ebi, ebj, hlfb⟩
+      · exact absurd (eaj.trans ebj.symm) hab
+      · rw [eaj, chain_j] at hsa'; rw [chain_r b ebi ebj hlfb hb]
+        exact fun hm => live_out b hb hlfb s hm hsa'
+      · rw [chain_r a eai eaj hlfa ha] at hsa'; rw [ebj, chain_j]
+        exact live_out a ha hlfa s hsa'
+      · rw [chain_r a eai eaj hlfa ha] at hsa'; rw [chain_r b ebi ebj hlfb hb]
+        exact hinv.disjoint a b ha hb hlfa hlfb hab s hsa'
+    · intro s hs'
+      have := erased s hs'
+      rw [hs] at this
+      rcases alloc1 s this with h' | h'
+      · exact hinv.range s h'
+      · exact hrange' s h'
+  rw [run_take_append]
+  split
+  · rw [run_take_append]
+    split
+    · rw [run_take_append]
+      split
+      · -- writing the new sectors
+        obtain ⟨e1, e2⟩ := run_frame f ((writeChain pairs).take k)
+          (fun s => s ∉ pairs.map Prod.fst)
+          (by
+            intro p hp
+            obtain ⟨s, hs, hm⟩ := writeChain_in pairs p (List.mem_of_mem_take hp)
+            exact ⟨s, hs, by simpa using hm⟩)
+        exact repairable_old hinv (pairs.map Prod.fst) (fun i' => by simp [live, e1])
+          (fun i' _ => by rw [e1]) (fun s hs => e2 s hs) hsec_free
+          (fun s hs => by
+            by_cases hm : s ∈ pairs.map Prod.fst
+            · exact Or.inr hm
+            · exact Or.inl (by rw [← e2 s hm]; exact hs))
+          hrange'
+      · -- the new entry
+        rw [hg1, hE, run_take_append]
+        split
+        · obtain ⟨r1, r2, r3⟩ := run_fields g1 j (E0.take (k - (writeChain pairs).length))
+            (fun p hp => hE0 p (List.mem_of_mem_take hp))
+          refine repairable_old hinv (pairs.map Prod.fst) ?_ ?_ ?_ hsec_free ?_ hrange'
+          · intro i'
+            by_cases e : i' = j
+            · rw [e]; simp [live, r3, g1sl, hslot]
+            · simp [live, r2 i' e, g1sl]
+          · intro i' hl
+            have e : i' ≠ j := fun e => by rw [e] at hl; exact hjf hl
+            rw [r2 i' e, g1sl]
+          · intro s hs; rw [r1]; exact g1o s hs
+          · intro s hs; rw [r1] at hs; exact alloc1 s hs
+        · rw [List.take_of_length_le (by simp only [List.length_singleton]; omega)]
+          rw [← run_append, ← hE, hg2]
+          have := new_ok g2 0 n3 (fun _ _ => rfl) (Or.inl (by rw [n2 i (by omega), g1sl]; exact hx.1))
+            (by rw [n2 i (by omega), g1sl]) (by rw [n2 i (by omega), g1sl])
+          simpa using this
+    · -- the old entry killed
+      rw [run_append, hg1, hg2]
+      rcases Nat.eq_zero_or_pos (k - ((writeChain pairs) ++ newEntry j x P N first).length) with h0 | h0
+      · rw [h0]
+        have := new_ok g2 0 n3 (fun _ _ => rfl) (Or.inl (by rw [n2 i (by omega), g1sl]; exact hx.1))
+          (by rw [n2 i (by omega), g1sl]) (by rw [n2 i (by omega), g1sl])
+        simpa using this
+      · rw [List.take_of_length_le (by simp only [List.length_singleton]; omega)]
+        have := new_ok (run g2 [.kill i]) 0 (by simp [run, apply, Prim.sec, Prim.slot, n3])
+          (fun i' h => by simp [run, apply, Prim.sec, Prim.slot, h])
+          (Or.inr (by simp [run, apply, Prim.sec, Prim.slot, Prim.onSlot]))
+          (by simp [run, apply, Prim.sec, Prim.slot, Prim.onSlot, n2 i (by omega), g1sl])
+          (by simp [run, apply, Prim.sec, Prim.slot, Prim.onSlot, n2 i (by omega), g1sl])
+        simpa using this
+  · -- the old sectors erased
+    rw [run_append, run_append, hg1, hg2]
+    exact new_ok (run g2 [.kill i]) _ (by simp [run, apply, Prim.sec, Prim.slot, n3])
+      (fun i' h => by simp [run, apply, Prim.sec, Prim.slot, h])
+      (Or.inr (by simp [run, apply, Prim.sec, Prim.slot, Prim.onSlot]))
+      (by simp [run, apply, Prim.sec, Prim.slot, Prim.onSlot, n2 i (by omega), g1sl])
+      (by simp [run, apply, Prim.sec, Prim.slot, Prim.onSlot, n2 i (by omega), g1sl])
+
+/-- **Replacing a file, with a RESET anywhere in it.** After any number
+`k` of the kernel's writes and then the repair, the file system is well
+formed again, and every file reads as before, or file `x` reads as its new
+data and every other file as before. -/
+theorem replace_crash (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (Nat × List Byte))
+    (hi : i < nSlots) (hj : j < nSlots) (hij : i < j) (hx : holds f x i)
+    (hfile : (f.slots i).type = some .file) (hslot : f.slots j = {})
+    (hnd : (pairs.map Prod.fst).Nodup) (hfree : ∀ p ∈ pairs, f.secs p.1 = {})
+    (hlen : pairs.length ≤ nSec) (hrange : ∀ p ∈ pairs, secFirst ≤ p.1 ∧ p.1 < secEnd) (k : Nat) :
+    let g := repair (run f ((replaceOps i j x ((f.slots i).parent.getD 0)
+      ((f.slots i).name.getD "") pairs (chainOf f i)).take k))
+    Inv g ∧ (view g = view f ∨ view g = replaced (view f) x (pairs.map Prod.snd).flatten) := by
+  intro g
+  obtain ⟨h1, h2⟩ := repair_ok _ (replace_repair f hinv x i j pairs hi hj hij hx hslot hnd hfree hlen
+    hrange k)
+  refine ⟨h1, ?_⟩
+  simp only [g, h2]
+  exact replace_atomic f hinv x i j pairs hi hj hij hx hfile hslot hnd hfree hlen k
 
 end GpFs

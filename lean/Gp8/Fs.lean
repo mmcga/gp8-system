@@ -2,6 +2,7 @@ import Gp8.Fs.Flash
 import Gp8.Fs.Mount
 import Gp8.Fs.Inv
 import Gp8.Fs.Ops
+import Gp8.Fs.Repair
 import Gp8.Fs.Replace
 
 /-!
@@ -17,7 +18,8 @@ the states the update is allowed to leave.
 | `Fs.Mount` | What mounting and reading see: `winner`, `walk`, `view` |
 | `Fs.Inv` | A well-formed file system (`Inv`), and `view_frame` |
 | `Fs.Ops` | The writes of an update, in the kernel's order; a written chain |
-| `Fs.Replace` | `replace_atomic`: replacing a file is atomic |
+| `Fs.Repair` | The repair after a RESET; `repair_ok` |
+| `Fs.Replace` | `replace_atomic`, `replace_repair`: replacing a file, and the repair after a RESET in it |
 
 The model is hand-transcribed from the assembly: the theorems are about the
 order of writes the kernel makes, not about its machine code.

@@ -124,7 +124,7 @@ theorem writeRest_chain : ∀ (rest : List (Nat × List Byte)) (g : Flash) (s : 
     h.slots = g.slots ∧
     (∀ u, u ∉ s :: rest.map Prod.fst → h.secs u = g.secs u) ∧
     ChainOk h.secs (some s) (s :: rest.map Prod.fst) ∧
-    (∀ p ∈ (s, d) :: rest, (h.secs p.1).visible = p.2)
+    (∀ p ∈ (s, d) :: rest, (h.secs p.1).visible = p.2 ∧ (h.secs p.1).count = some p.2.length)
   | [], g, s, d, hs, _, _ => by
     simp only [writeRest, List.map_nil]
     refine ⟨rfl, ?_, ?_, ?_⟩
@@ -241,7 +241,8 @@ theorem writeChain_result (f : Flash) (pairs : List (Nat × List Byte))
     (∀ u, u ∉ pairs.map Prod.fst → g.secs u = f.secs u) ∧
     ChainOk g.secs (pairs.head?.map Prod.fst) (pairs.map Prod.fst) ∧
     walk g.secs nSec (pairs.head?.map Prod.fst) = pairs.map Prod.fst ∧
-    contents g (pairs.head?.map Prod.fst) = (pairs.map Prod.snd).flatten := by
+    contents g (pairs.head?.map Prod.fst) = (pairs.map Prod.snd).flatten ∧
+    (∀ s ∈ pairs.map Prod.fst, (g.secs s).count ≠ none) := by
   match pairs, hnd, hfree, hlen with
   | [], _, _, _ => simp [writeChain, ChainOk, contents, walk, nSec]
   | (s, d) :: rest, hnd, hfree, hlen =>
@@ -264,12 +265,17 @@ theorem writeChain_result (f : Flash) (pairs : List (Nat × List Byte))
     generalize hh : run g1 (writeRest s d rest) = h at i1 i2 i3 i4
     have hw : walk h.secs nSec (some s) = s :: rest.map Prod.fst :=
       walk_of_chainOk i3 (by simpa using hlen)
-    refine ⟨by rw [i1, b2]; rfl, ?_, by simpa using i3, by simpa using hw, ?_⟩
+    refine ⟨by rw [i1, b2]; rfl, ?_, by simpa using i3, by simpa using hw, ?_, ?_⟩
     · intro u hu
       have hus : u ≠ s := by intro e; apply hu; simp [e]
       rw [i2 u (by simpa using hu), g1o u hus]
     · simp only [List.head?_cons, Option.map_some, contents]
       rw [hw]
-      exact flatMap_visible h.secs ((s, d) :: rest) i4
+      exact flatMap_visible h.secs ((s, d) :: rest) (fun p hp => (i4 p hp).1)
+    · intro u hu
+      simp only [List.map_cons, List.mem_cons, List.mem_map] at hu
+      rcases hu with rfl | ⟨p, hp, rfl⟩
+      · simp [(i4 (u, d) (by simp)).2]
+      · simp [(i4 p (by simp [hp])).2]
 
 end GpFs

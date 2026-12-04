@@ -11,7 +11,9 @@ repair to do (spec/kernel.md §6.3):
   sectors, each linking to the next, the last linking nowhere, no sector
   twice;
 * the chains of different live slots share no sector;
-* every allocated sector belongs to a live slot's chain (no orphans).
+* every allocated sector belongs to a live slot's chain (no orphans);
+* every sector of a live chain has its count written;
+* allocated sectors are data sectors (18-111).
 
 `view_frame` is the tool the theorems use: writes that leave the slots and
 every live chain's sectors alone leave the view alone.
@@ -70,6 +72,10 @@ theorem alloc_of_chainOk {secs : Nat → Sector} :
   | none, _ :: _, h => by simp [ChainOk] at h
   | some _, [], h => by simp [ChainOk] at h
 
+/-- The data sectors: `secFirst` to `secEnd - 1`. -/
+def secFirst : Nat := 18
+def secEnd : Nat := 112
+
 /-- A well-formed file system, with nothing to repair. -/
 structure Inv (f : Flash) : Prop where
   unique : ∀ x i j, i < nSlots → j < nSlots → holds f x i → holds f x j → i = j
@@ -78,6 +84,8 @@ structure Inv (f : Flash) : Prop where
   disjoint : ∀ i j, i < nSlots → j < nSlots → live f i → live f j → i ≠ j →
     ∀ s ∈ chainOf f i, s ∉ chainOf f j
   orphans : ∀ s, (f.secs s).alloc = true → ∃ i, i < nSlots ∧ live f i ∧ s ∈ chainOf f i
+  finished : ∀ i, i < nSlots → live f i → ∀ s ∈ chainOf f i, (f.secs s).count ≠ none
+  range : ∀ s, (f.secs s).alloc = true → secFirst ≤ s ∧ s < secEnd
 
 theorem walk_length (secs : Nat → Sector) : ∀ n first, (walk secs n first).length ≤ n
   | 0, _ => by simp [walk]
@@ -124,6 +132,29 @@ theorem view_frame {f g : Flash} (hinv : Inv f) (hsl : g.slots = f.slots)
         (walk f.secs nSec (f.slots i).first).flatMap (fun s => (f.secs s).visible) := by
       rw [hw']
       exact flatMap_congr' (fun s hs' => by rw [hs i hi hl s hs'])
+    simp only [Option.map_some, fileAt, contents, hsl, e]
+
+/-- `view_frame` without the invariant: the slots alike, and each winner's
+chain finished and unchanged. -/
+theorem view_frame' {f g : Flash} (hsl : g.slots = f.slots)
+    (hs : ∀ x i, winner f x = some i →
+      ChainOk f.secs (f.slots i).first (chainOf f i) ∧ ∀ s ∈ chainOf f i, g.secs s = f.secs s) :
+    view g = view f := by
+  funext x
+  have hw : winner g x = winner f x := winner_congr f g x (fun i => by simp [holds, hsl])
+  unfold view
+  rw [hw]
+  cases h : winner f x with
+  | none => rfl
+  | some i =>
+    obtain ⟨hc, hs'⟩ := hs x i h
+    have hci := chainOf_frame (g := g) hc (by rw [hsl]) hs'
+    have hw' : walk g.secs nSec (f.slots i).first = chainOf f i := by
+      have := hci; unfold chainOf at this; rw [hsl] at this; exact this
+    have e : (walk g.secs nSec (f.slots i).first).flatMap (fun s => (g.secs s).visible) =
+        (walk f.secs nSec (f.slots i).first).flatMap (fun s => (f.secs s).visible) := by
+      rw [hw']
+      exact flatMap_congr' (fun s hs2 => by rw [hs' s hs2])
     simp only [Option.map_some, fileAt, contents, hsl, e]
 
 end GpFs
