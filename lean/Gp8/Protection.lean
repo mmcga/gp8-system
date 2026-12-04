@@ -361,12 +361,12 @@ theorem cycle_parts (d : Devices) :
   have := displayCycle_parts d
   unfold cycle; dsimp only; split <;> simp [this]
 
-/-- On the reference devices, no cycle in user mode changes the kernel's
-static RAM cells (banks 56–63 and the private common cells), bank 255, the
-flash, or the tick period. -/
-theorem user_kernel_ram (m : Machine Devices) (hu : m.mode = true) :
-    Kept m.dev (m.cycle bus).dev := by
-  apply Machine.user_dev bus (Kept m.dev)
+/-- On the reference devices, whatever their interrupt line does (`irq`),
+no cycle in user mode changes the kernel's static RAM cells (banks 56–63
+and the private common cells), bank 255, the flash, or the tick period. -/
+theorem user_kernel_ram_irq (irq : Devices → Bool) (m : Machine Devices) (hu : m.mode = true) :
+    Kept m.dev (m.cycle { bus with irqRequested := irq }).dev := by
+  apply Machine.user_dev { bus with irqRequested := irq } (Kept m.dev)
   · intro d bank a _ hk
     obtain ⟨e1, e2, e3, e4⟩ := ramRead_parts d bank a
     exact kept_of hk _ e1 e2 e3 e4
@@ -390,5 +390,12 @@ theorem user_kernel_ram (m : Machine Devices) (hu : m.mode = true) :
   · intro d hk
     obtain ⟨e1, e2, e3, e4⟩ := cycle_parts d
     exact kept_of hk _ e1 e2 e3 e4
+
+/-- On the reference devices, no cycle in user mode changes the kernel's
+static RAM cells (banks 56–63 and the private common cells), bank 255, the
+flash, or the tick period. -/
+theorem user_kernel_ram (m : Machine Devices) (hu : m.mode = true) :
+    Kept m.dev (m.cycle bus).dev :=
+  user_kernel_ram_irq bus.irqRequested m hu
 
 end Devices
