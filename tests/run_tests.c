@@ -192,6 +192,15 @@ static const ImageCase image_cases[] = {
        not run */
     {"script_256", "--file /autoexec=" T "img_256lines.txt",
      " --max 300000000", NULL, NULL},
+    /* A full file table (/bin, /autoexec and the 125 files the script
+       makes): new entries get "no space", and a refused rename keeps the
+       file; after a delete, the next new entry compacts the table */
+    {"table_full", "--file /autoexec=" T "img_fill.txt",
+     " --max 400000000 --type-delay 1000000000"
+     " --type \"df\\rtouch x\\rmv t1 u1\\rmkdir d\\r\"", NULL, NULL},
+    {"table_compact", "--file /autoexec=" T "img_fill.txt",
+     " --max 400000000 --type-delay 1000000000"
+     " --type \"rm t2\\rtouch x\\rdf\\rmv t1 u1\\r\"", NULL, NULL},
     {"fgets_reset",
      "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
@@ -731,7 +740,8 @@ static void make_image_inputs(void)
         const char *name;
         size_t len;
         int kind;           /* 0 text, 1 0xFF, 2 mixed, 3 pattern, 4 'x',
-                               5 lines, 6 len empty lines then text */
+                               5 lines, 6 len empty lines then text,
+                               7 len lines: text and a number */
         const char *text;   /* kind 0 */
     } inputs[] = {
         {"img_notes.txt", 0, 0, "GP-8 notes\nfirst line\nsecond line\n"},
@@ -749,6 +759,7 @@ static void make_image_inputs(void)
         {"img_script.txt", 0, 0, "ls /bin\nls\n"},
         {"img_autoexec.txt", 0, 0, "ls /bin\n"},
         {"img_256lines.txt", 255, 6, "ls\n"},
+        {"img_fill.txt", 125, 7, "touch t"},
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {
         const char *text = inputs[i].text;
@@ -772,6 +783,13 @@ static void make_image_inputs(void)
                 break;
             default: data[k] = 'x'; break;
             }
+        }
+        if (inputs[i].kind == 7) {      /* len lines: text, then 1, 2, ... */
+            free(data);
+            data = xmalloc(inputs[i].len * (strlen(text) + 8) + 1);
+            len = 0;
+            for (size_t k = 1; k <= inputs[i].len; k++)
+                len += (size_t)sprintf(data + len, "%s%u\n", text, (unsigned)k);
         }
         snprintf(path, sizeof path, TMP_DIR "/%s", inputs[i].name);
         if (!write_all(path, data, len))
