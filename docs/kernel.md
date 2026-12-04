@@ -35,6 +35,13 @@ image. `gp8fs ls`, `cat` and `tree` read a flash image, including one the
 simulator saved with `--save-flash`, so a test can check what the kernel
 wrote.
 
+To see what a RESET in the middle of an update leaves, and how the kernel
+repairs it, `gp8 --reset-after-writes N` presses RESET as soon as the Nth
+flash byte has been programmed, then carries on with the typed input after
+the warm boot. Counting programmed bytes, not instructions, keeps the
+moment fixed while the kernel's code changes around it. (`--reset-after N`
+counts instructions instead.)
+
 ## Sources
 
 `kernel.asm` is the top-level file: the protected core, then the resident OS

@@ -89,6 +89,7 @@ uint8_t bus_flash_read(const gp8 *m, uint32_t addr)
 void bus_flash_program(gp8 *m, uint32_t addr, uint8_t data)
 {
     m->flash[addr] &= data;                 /* programming only clears bits */
+    m->programs++;
     if (addr < GP8_CODE_SIZE)
         m->code[addr] = m->flash[addr];
     m->flash_busy = GP8_T_PROGRAM;

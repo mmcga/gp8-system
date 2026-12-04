@@ -38,7 +38,11 @@ static const char *usage =
     "  --random-ram       power on with random RAM and stack contents\n"
     "  --seed N           seed for --random-ram\n"
     "  --write-off        start with the WRITE switch off\n"
-    "  --save-flash FILE  write the 512KiB flash to FILE on exit\n";
+    "  --save-flash FILE  write the 512KiB flash to FILE on exit\n"
+    "  --reset-after N    press RESET once N instructions have run\n"
+    "  --reset-after-writes N\n"
+    "                     press RESET as soon as N flash bytes have been\n"
+    "                     programmed (SPM): partway through a write\n";
 
 static void die(const char *fmt, const char *arg)
 {
@@ -256,12 +260,23 @@ static void print_display(const gp8 *m)
  * empty queue (only new input can end that wait). Returns the cycles run.
  * The batching matches the reference VM's runner, so --type delivers keys
  * at the same cycles. */
+/* RESET, pressed once (--reset-after, --reset-after-writes). */
+static uint64_t reset_instructions = UINT64_MAX, reset_programs = UINT64_MAX;
+static bool reset_armed;
+
 static uint64_t run(gp8 *m, uint64_t max)
 {
     uint64_t n = 0;
     while (n < max && !gp8_stopped(m)) {
         n++;
-        if (!gp8_cycle(m) && gp8_waiting_for_input(m))
+        bool done = gp8_cycle(m);
+        if (reset_armed && (m->instructions >= reset_instructions ||
+                            m->programs >= reset_programs)) {
+            reset_armed = false;
+            gp8_reset(m);
+            continue;
+        }
+        if (!done && gp8_waiting_for_input(m))
             break;
     }
     return n;
@@ -293,6 +308,13 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--max")) max = parse_count(VALUE());
         else if (!strcmp(a, "--seed")) seed = (unsigned)parse_count(VALUE());
         else if (!strcmp(a, "--save-flash")) save_flash = VALUE();
+        else if (!strcmp(a, "--reset-after")) {
+            reset_instructions = parse_count(VALUE());
+            reset_armed = true;
+        } else if (!strcmp(a, "--reset-after-writes")) {
+            reset_programs = parse_count(VALUE());
+            reset_armed = true;
+        }
         else if (!strcmp(a, "--trace")) trace = true;
         else if (!strcmp(a, "--continue-halt")) continue_halt = true;
         else if (!strcmp(a, "--show-output")) show_output = true;

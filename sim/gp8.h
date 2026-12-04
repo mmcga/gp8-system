@@ -121,6 +121,7 @@ typedef struct gp8 {
     gp8_media media;
 
     uint64_t instructions;  /* completed instructions */
+    uint64_t programs;      /* flash bytes programmed (SPM), for tools */
 } gp8;
 
 /* A new machine: erased flash, zeroed RAM, WRITE on, the CPU reset. It is
