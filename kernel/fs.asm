@@ -16,8 +16,10 @@
 ;                  and kill the old one.  A full table is compacted into
 ;                  the other sector.
 ;   sectors 18-111 data.  +0 $55 allocated, +1 next sector ($FF = last),
-;                  +2/+3 number of data bytes (LE, $FFFF = not finalised),
-;                  +4..4095 data (4092 bytes).  A free sector is erased.
+;                  +2/+3 number of data bytes (LE, $FFFF = not finalized),
+;                  +4..+515 $FF markers (bit i clear: data byte i is $FF),
+;                  +516..4095 data (3580 bytes).  A free sector is erased.
+;   (spec/kernel.md §6 describes the format in full.)
 ;
 ; Every flash byte is programmed at most once between erases, so no RAM
 ; copy of a sector is ever needed.  Mounting repairs what a RESET in the

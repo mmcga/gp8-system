@@ -6,8 +6,8 @@ builds its software up from the instruction set:
 
 - **Specifications** of the instruction set, the assembly language and the
   kernel interface.
-- **A cycle-exact simulator, an assembler and a disassembler** in C99, with
-  no other dependencies.
+- **A cycle-exact simulator, an assembler, a disassembler and a flash image
+  builder** in C99, with no other dependencies.
 - **GP8K,** the resident kernel and operating system: file system, shell,
   editors, a native assembler and a recovery monitor.
 - **A Lean 4 model of the CPU** with machine-checked proofs about it.
@@ -15,7 +15,7 @@ builds its software up from the instruction set:
 ## Build and test
 
 ```sh
-make            # bin/gp8, bin/gp8asm, bin/gp8dis
+make            # bin/gp8, bin/gp8asm, bin/gp8dis, bin/gp8fs
 make kernel     # bin/kernel.bin, bin/kernel.lst
 make test       # the whole test suite
 make lean       # the Lean model and proofs (needs Lean 4.36), bin/gp8lean
@@ -29,6 +29,10 @@ bin/gp8asm program.asm -o program.bin -l program.lst
 bin/gp8 program.bin --trace
 bin/gp8dis program.bin
 bin/gp8 bin/kernel.bin --type 'mon\ri\r'     # boot the kernel, open the monitor
+
+# a flash image: the kernel and a file system with a program and a file
+bin/gp8fs image -o disk.bin --file /bin/hello=tests/image/hello.asm --file /notes=README.md
+bin/gp8 disk.bin --type 'hello\rls\r'
 ```
 
 ## Layout
@@ -40,6 +44,7 @@ bin/gp8 bin/kernel.bin --type 'mon\ri\r'     # boot the kernel, open the monitor
 | `asm/` | The assembler and disassembler |
 | `lib/` | The assembler's standard macros, and shared definitions |
 | `kernel/` | The GP8K kernel and resident OS |
+| `fs/` | The flash image builder, and the file system's format on the host |
 | `lean/` | The Lean model of the CPU, and the proofs |
 | `tests/` | The test runner and its recorded outputs |
 | `docs/` | Notes on working on the sources |
@@ -60,6 +65,9 @@ bin/gp8 bin/kernel.bin --type 'mon\ri\r'     # boot the kernel, open the monitor
 - **Simulator, assembler and disassembler:** `make test` compares their
   output with recorded results, round-trips every assembled program through
   the disassembler, and boots the kernel.
+- **Flash images:** `make test` builds images, boots them, runs programs
+  from the disk, and reads back what the kernel wrote. The builder's images
+  match the original toolchain's byte for byte.
 - **The Lean model and the C simulator** produce identical instruction
   traces, including tens of thousands of instructions of kernel boot.
 - **Proved in Lean** (`lean/Gp8`), for any implementation of the devices:
@@ -95,18 +103,20 @@ This repository was written with AI assistance, under my direction.
    kernel's own machine code against its specification, starting with the
    buffer check `u_chkbuf`, which every system call uses: no call can write
    the ABI cells or a kernel bank.
-2. **A flash image builder,** in C, to make a formatted file system with
-   programs on it, for tests and for running the full system.
-3. **Applications and libraries:** the standard libraries (console output,
+2. **Applications and libraries:** the standard libraries (console output,
    arithmetic, decimal and floating-point conversion), BASIC, Forth, the
    shell utilities and games.
-4. **The rest of the kernel's tests:** the file system, shell, editors,
+3. **The rest of the kernel's tests:** the file system, shell, editors,
    native assembler, fault recovery and loader.
-5. **More of the toolchain:** the generator for the kernel's opcode tables,
+4. **More of the toolchain:** the generator for the kernel's opcode tables,
    uploading images through the monitor, and a scripted session driver.
 
 The three deviations from [spec/kernel.md](spec/kernel.md) found when the
 kernel was imported are fixed, each with a test that fails on the kernel
 before the fix: [#1](https://github.com/mmxdddd/gp8-system/issues/1),
 [#2](https://github.com/mmxdddd/gp8-system/issues/2) and
-[#3](https://github.com/mmxdddd/gp8-system/issues/3).
+[#3](https://github.com/mmxdddd/gp8-system/issues/3). A later review found
+six more ([#4](https://github.com/mmxdddd/gp8-system/issues/4) to
+[#9](https://github.com/mmxdddd/gp8-system/issues/9)), open. Each can now
+be tested on a built flash image; #9 also needs the simulator to press RESET
+partway through a file write.

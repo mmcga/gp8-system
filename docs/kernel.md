@@ -16,9 +16,24 @@ listing in `bin/kernel.lst`. The example boots the image in the simulator,
 enters the monitor and prints its status. `make test` builds the kernel too
 (see [testing.md](testing.md)).
 
-Without a formatted file system the shell starts, but commands that need
-files have nothing to work on. A tool that builds a flash image with a file
-system and programs is not in the repository yet.
+Booted alone, the kernel finds blank flash and starts the shell on an empty
+file system. `bin/gp8fs` builds a whole flash image instead: the kernel, a
+formatted file system with `/bin`, and the files given. A host file ending
+in `.asm` is assembled into an executable (spec/kernel.md §6.3), with
+`kernel/` on the include path:
+
+```sh
+bin/gp8fs image -o bin/disk.bin --file /bin/hello=tests/image/hello.asm --file /notes=README.md
+bin/gp8 bin/disk.bin --type 'ls /bin\rhello\r'
+bin/gp8 bin/disk.bin --type 'cp /notes /n2\r' --save-flash bin/after.bin
+bin/gp8fs tree bin/after.bin
+```
+
+`--app FILE` puts a program (`.asm` or Intel HEX) in the application area
+instead, where the monitor's `r` runs it. `-k FILE` takes another kernel
+image. `gp8fs ls`, `cat` and `tree` read a flash image, including one the
+simulator saved with `--save-flash`, so a test can check what the kernel
+wrote.
 
 ## Sources
 
@@ -30,7 +45,7 @@ it includes.
 | `kernel.asm` | Boot, system calls, the buffer check `u_chkbuf`, tick handler, monitor and HEX loader (the core, `0x0000`–`0x0FFF`) |
 | `kernel.inc` | The interface for programs: addresses, ABI cells, macros, error and key codes |
 | `fscalls.asm` | File-system and process system calls |
-| `fs.asm` | GPFS: the on-flash format, directories, allocation and recovery |
+| `fs.asm` | GPFS: the on-flash format, directories, allocation and recovery. `fs/gpfs.c` is the same format on the host |
 | `console.asm` | Console output, scrolling, the screen copy and `k_edline` |
 | `shell.asm` | The shell |
 | `view.asm` | The viewer and disassembly display |

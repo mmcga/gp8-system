@@ -226,7 +226,7 @@ run without loading the application area:
 - **console:** a 32×8 copy of the display that system-call output keeps up to
   date, with scrolling and `k_edline`. Programs that write with `OUT` bypass
   it; the shell redraws the screen after they end;
-- **GPFS:** the file system on pages 1–6. Each file is a chain of 4KiB
+- **GPFS:** the file system on pages 1–6 (§6). Each file is a chain of 4KiB
   sectors, written from the start;
 - **the shell,** which finds programs in the current directory, then in
   `/bin`;
@@ -264,7 +264,74 @@ or LF. The rest of a bad upload therefore never runs as monitor commands:
 commands are case-insensitive, and hex digits include `d` and `e`, the dump
 and erase commands. ESC aborts the load and discards what is queued.
 
-## 6. Limits
+## 6. The file system on flash
+
+GPFS occupies sectors 16–111 of the flash (pages 1–6); sector `s` starts at
+flash address `s × 0x1000`. Flash bits can only be cleared by programming
+and set again by erasing a whole sector, so every byte is programmed at most
+once between erases, and each structure below is written in an order that a
+RESET at any point leaves repairable.
+
+### 6.1 The file table
+
+Sectors 16 and 17 each hold a file table. One is active; the other is the
+target of a compaction. A table is 128 slots of 32 bytes:
+
+| Slot | Contents |
+|---|---|
+| 0 | The header: `GPFS`, then a generation byte |
+| 1–127 | Entries |
+
+| Offset | Entry field |
+|---|---|
+| 0 | State: `0xFF` free, `0x55` live, `0x00` dead |
+| 1 | Id, 1–254, kept for the life of the file or directory |
+| 2 | Parent: the id of the directory it is in; 0 is the root |
+| 3 | Type: 1 file, 2 directory |
+| 4 | First data sector; `0xFF` for an empty file or a directory |
+| 5–7 | Reserved, `0xFF` |
+| 8–19 | Name: 1–12 bytes, padded with NUL; no `/` |
+| 20–31 | Reserved, `0xFF` |
+
+The root has id 0 and no entry. Entries are appended in the first free slot,
+and an entry is live once its state byte is programmed, last. A change that
+cannot be made by clearing bits (a rename, a truncation) writes a new entry
+and kills the old one. When the table is full, the live entries are copied
+into the other table under a header with the next generation, and the old
+table is erased. When both headers are valid at mount, a compaction was
+interrupted: the table whose generation is one more than the other's is the
+newer one.
+
+When neither table has a header and every sector from 16 to 111 starts with
+`0xFF` (erased), the flash is an empty file system, formatted on the first
+write. Any other content gives `E_NOFS`.
+
+### 6.2 Data sectors
+
+Sectors 18–111 hold file data, 94 sectors in all. Each file is a chain of
+sectors:
+
+| Offset | Contents |
+|---|---|
+| 0 | `0x55`: allocated (`0xFF`: free, erased) |
+| 1 | The next sector of the file; `0xFF` for the last |
+| 2–3 | The number of data bytes, little-endian; `0xFFFF` while the sector is being written |
+| 4–515 | Markers: bit `i % 8` of byte `4 + i / 8` is cleared when data byte `i` is `0xFF` |
+| 516–4095 | Data, up to 3580 bytes |
+
+A sector whose count was never written (because of a RESET during a write)
+is measured from its contents: its length runs to its last byte that is not
+`0xFF` or to its last cleared marker, whichever is later. A data byte of
+`0xFF` looks the same as unwritten flash, and the markers tell them apart.
+
+### 6.3 Executables
+
+A program file starts with a 4-byte header: `G8`, then the load address,
+little-endian. The code bytes follow. `k_exec` and the shell run a file only
+if the load address is at least `APP_START` (`0xB000`), the code is at least
+1 byte, and it ends by `0xFFFF`.
+
+## 7. Limits
 
 - One application runs at a time. The tick runs the kernel's handler and the
   application's hook; there is no preemption.
