@@ -1,0 +1,4 @@
+tests/tmp/image_native_asm.bin: 524288 bytes
+GPFS: /h, /src/t.s
+GPFS free: 92 of 94 data sectors (321 KiB)
+exit 0

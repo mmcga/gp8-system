@@ -87,7 +87,9 @@ typedef struct {
     const char *args;       /* gp8fs image arguments */
     const char *boot;       /* gp8 arguments to boot the image, or NULL */
     const char *readback;   /* after booting, "FSPATH=FILE": the file the
-                               kernel wrote must hold FILE's bytes */
+                               kernel wrote must hold FILE's bytes;
+                               "FSPATH=@PATH": those of the image's file
+                               PATH as gp8fs built it */
     const char *poke;       /* "OFFSET=BYTE ...": damage the image before
                                booting it (gp8fs poke), or NULL */
 } ImageCase;
@@ -270,6 +272,11 @@ static const ImageCase image_cases[] = {
     {"mon_args_a", "", BOOT "\"mon\\rd 123456\\rd 80000\\re 0\\r\"", NULL, NULL},
     {"mon_args_b", "", BOOT "\"mon\\re\\rr a000\\rr 1b000\\r\"", NULL, NULL},
     {"mon_args_c", "", BOOT "\"mon\\rx\\rd 7fffc\\r\"", NULL, NULL},
+    /* The native assembler (asm) and the host assembler produce the same
+       executable from the syntax they share */
+    {"native_asm",
+     "--file /src/t.s=" IMAGE_DIR "/native.s --file /h=" T "img_native.asm",
+     " --max 200000000 --type \"asm /src/t.s /t\\rls\\r\"", "/t=@/h", NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */
@@ -767,7 +774,8 @@ static void make_image_inputs(void)
         size_t len;
         int kind;           /* 0 text, 1 0xFF, 2 mixed, 3 pattern, 4 'x',
                                5 lines, 6 len empty lines then text,
-                               7 len lines: text and a number */
+                               7 len lines: text and a number,
+                               8 a copy of the file text */
         const char *text;   /* kind 0 */
     } inputs[] = {
         {"img_notes.txt", 0, 0, "GP-8 notes\nfirst line\nsecond line\n"},
@@ -786,6 +794,7 @@ static void make_image_inputs(void)
         {"img_autoexec.txt", 0, 0, "ls /bin\n"},
         {"img_256lines.txt", 255, 6, "ls\n"},
         {"img_fill.txt", 125, 7, "touch t"},
+        {"img_native.asm", 0, 8, IMAGE_DIR "/native.s"},  /* for gp8fs */
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {
         const char *text = inputs[i].text;
@@ -809,6 +818,14 @@ static void make_image_inputs(void)
                 break;
             default: data[k] = 'x'; break;
             }
+        }
+        if (inputs[i].kind == 8) {      /* a copy of a fixture */
+            size_t n;
+            free(data);
+            data = read_all(text, &n);
+            if (!data)
+                die("cannot read %s", text);
+            len = n;
         }
         if (inputs[i].kind == 7) {      /* len lines: text, then 1, 2, ... */
             free(data);
@@ -923,6 +940,19 @@ static void run_image_case(const ImageCase *c)
         snprintf(cmd, sizeof cmd, "%s cat %s %s", fs_exe, after, fspath);
         if (run_cmd(c->name, cmd, out, err) != 0) {
             fail("%s: gp8fs cat %s failed", c->name, fspath);
+        } else if (eq[1] == '@') {
+            /* "FSPATH=@OTHER": compare with the file OTHER as the image
+               was built (gp8fs put it there) */
+            char want[PATHLEN];
+            snprintf(want, sizeof want, TMP_DIR "/image_%s.want", c->name);
+            snprintf(cmd, sizeof cmd, "%s cat %s %s", fs_exe, img, eq + 2);
+            if (run_cmd(c->name, cmd, want, err) != 0) {
+                fail("%s: gp8fs cat %s failed", c->name, eq + 2);
+            } else {
+                snprintf(label, sizeof label, "%s: %s, the same as %s", c->name, fspath,
+                         eq + 2);
+                compare_file(label, want, out, false);
+            }
         } else {
             snprintf(label, sizeof label, "%s: %s as the kernel wrote it", c->name, fspath);
             compare_file(label, eq + 1, out, false);
