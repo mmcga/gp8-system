@@ -121,8 +121,10 @@ any moment does not corrupt files already written.
 3. **The kernel on the protected CPU:** system calls through a single entry,
    checked pointers, and a program that faults ends without stopping the
    machine.
-4. **File-system hardening:** a file replaced only when its new contents
-   are complete, a consistency checker, and checksums.
+4. **File-system hardening:** a consistency checker and checksums. Already
+   done: a file is replaced only when its new contents are complete, and
+   tests press RESET at chosen points of file writes, table compactions and
+   editor saves (`--reset-after-writes`).
 5. **Proofs.** More of the kernel's own machine code, proved against its
    specification on the Lean CPU model as `u_chkbuf` is, then the
    protection properties of the CPU.
