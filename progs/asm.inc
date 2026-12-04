@@ -134,7 +134,7 @@ as_main:
         STI as_pass, 0
         STI K_P, as_buf
         STI K_B, 48
-        CALL k_getargs
+        KCALL k_getargs
         STI as_p, as_buf
         CALL as_skipws
         STI as_i, as_src        ; first word -> as_src
@@ -177,7 +177,7 @@ as_main:
         STI as_line+1, 0
         STI K_P, as_out         ; the output pass writes the file
         STI K_A, 1
-        CALL f_open
+        KCALL f_open
         IFNZ
             ASERR "cannot create output"
         ENDIF
@@ -194,11 +194,11 @@ as_main:
         EMITM as_org+1
         CALL as_run
         MOVM K_A, as_oh
-        CALL f_close
+        KCALL f_close
         STI as_oh, $FF
         MOVM K_N, as_cnt
         MOVM K_N+1, as_cnt+1
-        CALL k_putdec16
+        KCALL k_putdec16
         KPRINT " bytes -> "
         STI K_P, as_out
         CALL as_putram
@@ -316,7 +316,7 @@ as_run:
         STI as_line+1, 0
         STI K_P, as_src
         STI K_A, 0
-        CALL f_open
+        KCALL f_open
         IFNZ
             ASERR "cannot open source"
         ENDIF
@@ -325,7 +325,7 @@ as_run:
             MOVM K_A, as_h
             STI K_P, as_buf
             STI K_B, 47
-            CALL f_gets
+            KCALL f_gets
             LD K_B
             BREAKNZ
             INC16 as_line
@@ -345,7 +345,7 @@ as_run:
             CALL as_doline
         FOREVER
         MOVM K_A, as_h
-        CALL f_close
+        KCALL f_close
         RET
 
 ; report as_err (and as_tok), remove the output, exit 2
@@ -359,12 +359,12 @@ as_fail:
             KPRINT "line "
             MOVM K_N, as_line
             MOVM K_N+1, as_line+1
-            CALL k_putdec16
+            KCALL k_putdec16
             KPRINT ": "
         ENDIF
         MOVM K_P, as_err
         MOVM K_P+1, as_err+1
-        CALL k_puts
+        KCALL k_puts
         LD as_etok
         IFNZ
             STI K_P, as_tok
@@ -375,9 +375,9 @@ as_fail:
         EQI $FF
         IFZ
             MOVM K_A, as_oh
-            CALL f_close
+            KCALL f_close
             STI K_P, as_out
-            CALL f_delete
+            KCALL f_delete
         ENDIF
         KEXIT 2                 ; (the kernel closes the source)
 
@@ -1251,7 +1251,7 @@ as_emitb:
         IFNZ
             MOVM K_A, as_oh
             MOVM K_B, as_b
-            CALL f_putc
+            KCALL f_putc
             IFNZ
                 ASERR "write failed"
             ENDIF
@@ -1337,8 +1337,27 @@ as_emitjp:
         EMITI $20               ; GTO
         RET
 
-; emit CALL as_val: LDY lo, LDX hi, CAL
+; emit CALL as_val: LDY lo, LDX hi, CAL; to a kernel entry, SYS n
 as_emitcall:
+        LD as_val+1
+        LTI hi(APP_START)
+        IFNZ                    ; a kernel entry: the system call SYS n,
+            EMITI $3D           ; n = the slot / 8, + $40 for the OS's
+            LD as_val+1
+            ANDI $10
+            DBL
+            DBL
+            PSH
+            LD as_val
+            SHR
+            SHR
+            SHR
+            POPY
+            BOR
+            ST as_t
+            EMITM as_t
+            RET
+        ENDIF
         EMITI $2B               ; LDY lo
         EMITM as_val
         EMITI $2A               ; LDX hi
@@ -1402,7 +1421,9 @@ ah_imm:
         RET
 
 ah_call:
-        CALL as_expr
+        STI as_vctx, 1          ; its size depends on its value (SYS or CAL),
+        CALL as_expr            ; so a forward reference needs the settle
+        STI as_vctx, 0          ; passes
         CALL as_emitcall
         RET
 

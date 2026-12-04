@@ -8,20 +8,20 @@ main:
         BANK 0
         STI K_P, $C0            ; k_readln, a line ended by LF
         STI K_B, 8
-        CALL k_readln
+        KCALL k_readln
         LD K_B
         KPUTHEX
         KNEWLINE
         STI K_P, $C0            ; k_edline as a field, ended by LF
         STI K_B, 8
         STI K_A, 1
-        CALL k_edline
+        KCALL k_edline
         LD K_B
         KPUTHEX
         KNEWLINE
         STI K_P, $C0            ; k_readln, a line ended by CR
         STI K_B, 8
-        CALL k_readln
+        KCALL k_readln
         LD K_B
         KPUTHEX
         KNEWLINE

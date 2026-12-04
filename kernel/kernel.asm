@@ -27,6 +27,7 @@
 ; the sources.
 ; ============================================================================
 
+GP8K_KERNEL = 1                 ; kernel.inc: KCALL is a CALL to the slot
         .include "kernel.inc"
         .include "media.inc"     ; (bank 127: the video and audio registers)
 
@@ -61,9 +62,13 @@ LINEMAX = 47                    ; longest line the editor accepts
         .var k_ptr              ; loader: pointer into the record data
         .var k_sec              ; loader: sector number page*16 + addr>>12
         .var k_boots            ; resets since power-on (RAM survives RESET)
-        .var k_con              ; 1: output goes through the OS console
+k_con = K_CON                   ; 1: the OS runs (console output, OS calls)
         .var k_oret, 2          ; i_cout: return address
         .var k_reason           ; boot: 0 cold, 1 warm, 2 program stopped
+        .var k_fault            ; 0: the last program ended itself; else
+                                ; its fault: $F0 + n for Fn, $F0 a bad SYS
+        .var k_fpc, 2           ; ... EPC then
+        .var k_fadr, 2          ; ... FADDR then (n for a bad SYS n)
         .pool osx               ; ---- bank OSX_BANK: the shell's script --
         .var sc_on              ; 1 while a script runs (sc_next)
         .var sc_line, 2         ; lines run so far (16 bits)
@@ -72,6 +77,12 @@ LINEMAX = 47                    ; longest line the editor accepts
         .var tk_ticks
         .var tk_secs, 4
         .var tk_hook, 2
+        .var tk_busy            ; 1 while the hook runs
+        .rorg $C0
+        .var tk_a               ; the program's A, B and BANK while its
+        .var tk_b               ; hook runs
+        .var tk_bank
+        .var tk_pcl             ; (the PC's low byte, briefly)
         .rorg 0
         .assert tk_ticks == K_TICKS && tk_hook == K_HOOK, "tick cells moved"
         .pool main
@@ -163,6 +174,133 @@ LINEMAX = 47                    ; longest line the editor accepts
         .org k_version
         JP sys_version
         .assert $ <= $80, "system-call table overflow"
+
+; ============================================================================
+; The kernel entry (isa.md 12.3): SYS n, and every fault in user mode.
+; Programs run in user mode with the kernel stack empty; the entry runs on
+; the kernel stack with the program's BANK, SEL and PAGE.  K_T0 and K_T1
+; are the kernel's, so the entry may use them.
+; ============================================================================
+        .org $0080
+u_entry:
+        PSH                     ; the program's X: its exit code at the gate
+        LDY 0
+        GSR                     ; X = CAUSE
+        ST K_T0
+        LTI $80
+        BNZ u_fault
+        ; ---- SYS n: the call whose slot is n*8 (n = 2-15, the core's), or
+        ; $1000 + (n-$40)*8 (n = $42-$56, the OS's, while the OS runs);
+        ; n = 1 is k_sethook, which has no slot
+        POP
+        LD K_T0
+        ANDI $7F
+        ST K_T0
+        EQI 1
+        BNZ u_sethook
+        LD K_T0
+        LTI 16
+        IFZ
+            LD k_con
+            BZ u_badcall
+            LD K_T0
+            SUBI $42
+            LTI F_NSYSCALLS
+            BZ u_badcall
+        ENDIF
+        LD K_T0                 ; (0 and 1 are not core calls)
+        LTI 2
+        BNZ u_badcall
+        LDX hi(u_rte)           ; the handler returns to the RTE
+        PSH
+        LDX lo(u_rte)
+        PSH
+        LD K_T0
+        DBL
+        DBL
+        DBL                     ; the slot's low byte
+        PSH
+        LD K_T0
+        ANDI $40
+        SHR
+        SHR                     ; its high byte: $10 for the OS's calls
+        POPY
+        GTO
+u_rte:  RTE
+
+; k_sethook (SYS 1): run the routine at K_P on every tick that interrupts
+; the program; K_P = 0: none.  X = K_A = 0.
+u_sethook:
+        GBK
+        PSH
+        LDX OSX_BANK
+        SBK
+        STI K_HOOK+1, 0
+        MOVM K_HOOK, K_P
+        MOVM K_HOOK+1, K_P+1
+        POP
+        SBK
+        CLR
+        SPG
+        ST K_A
+        RTE
+
+u_badcall:                      ; K_T0 = n: FADDR <- n, and end as fault 0
+        LD K_T0
+        LDY 3
+        SSR
+        CLR
+        LDY 4
+        SSR
+        ST K_T0
+        J u_end
+
+u_fault:                        ; K_T0 = CAUSE, 1-9; the program's X pushed
+        LD K_T0
+        EQI 8                   ; a fetch outside the application area:
+        IFNZ                    ; at one of the gates?
+            LDY 2
+            GSR
+            IFZ
+                LDY 1
+                GSR
+                IFZ             ; $0000: the program's top-level RET
+                    POP         ; its X is the exit code
+                    ST K_A
+                    J sys_exit
+                ENDIF
+                EQI 8
+                IFNZ            ; $0008: its hook's RET
+                    LDX OSX_BANK
+                    SBK
+                    LD tk_busy
+                    IFNZ
+                        POP
+                        JP irq_hookret
+                    ENDIF
+                ENDIF
+            ENDIF
+        ENDIF
+u_end:                          ; K_T0 = 0 or CAUSE: end the program
+        LDX K_BANK
+        SBK
+        LDY 1
+        GSR
+        ST k_fpc
+        LDY 2
+        GSR
+        ST k_fpc+1
+        LDY 3
+        GSR
+        ST k_fadr
+        LDY 4
+        GSR
+        ST k_fadr+1
+        LD K_T0
+        ORI $F0                 ; exit code $F0 + n for fault Fn
+        ST K_A
+        ST k_fault
+        J sys_exit
 
 ; ============================================================================
 ; Boot
@@ -584,6 +722,7 @@ i_unhook:
         LDX OSX_BANK
         SBK
         STI K_HOOK+1, 0
+        STI tk_busy, 0
         LDX MEDIA_BANK
         SBK
         STI TICK_PERIOD, TICK_MS
@@ -595,8 +734,12 @@ i_unhook:
 ; ============================================================================
 ; The tick interrupt.  Entry pushed the PC, selected A and PAGE 0 and masked
 ; interrupts; RTI restores SEL and PAGE and unmasks.  A, B and BANK are
-; saved here; RAM outside bank OSX_BANK is not touched (an application's
-; hook is called with BANK 0 and must save what else it uses).
+; saved here; RAM outside bank OSX_BANK is not touched.  The program's hook
+; runs only when the tick interrupted the program itself, never the kernel:
+; then no system call is under way, and EPC and SMODE are free.  It runs in
+; user mode with BANK 0, SEL 0 and PAGE 0, on the program's stack with the
+; gate $0008 pushed; its RET faults there and u_entry comes back to
+; irq_hookret.
 ; ============================================================================
 irq:    GBK                     ; (A and B are saved at the vector)
         PSH                     ; BANK
@@ -618,23 +761,59 @@ irq:    GBK                     ; (A and B are saved at the vector)
             ENDIF
         ENDIF
         LD K_HOOK+1
-        IFNZ                    ; the application's hook
-            LDX hi(.back)
-            PSH
-            LDX lo(.back)
-            PSH
+        IFNZ                    ; the program's hook
+            POP                 ; BANK, B and A wait in RAM
+            ST tk_bank
+            POP
+            ST tk_b
+            POP
+            ST tk_a
+            POP                 ; the interrupted PC: in the program?
+            ST tk_pcl
+            PEK                 ; (its high byte)
+            LTI hi(APP_START)
+            ST tk_busy          ; (for a moment: 1 = no, the kernel)
+            LD tk_pcl
+            PSH                 ; the PC back on the stack
+            LD tk_busy
+            BNZ irq_hookret
+            LDY 7
+            GSR
+            LTI $1F             ; room on the program's stack for the gate?
+            BZ irq_hookret
+            STI tk_busy, 1
+            CLR
+            LDY 8
+            SSR                 ; push the gate $0008, high byte first
+            LDX 8
+            SSR
             LD K_HOOK
-            PSH
+            LDY 1
+            SSR                 ; EPC = the hook
             LD K_HOOK+1
-            PSH
+            LDY 2
+            SSR
+            LDX 1
+            LDY 5
+            SSR                 ; SMODE = user
             CLR
             SBK
             SEL                 ; SEL 0 (the vector left B selected)
-            POP                 ; X = high
-            POPY                ; Y = low
-            GTO
-.back:      NORMSEL
+            RTE
+irq_hookret:                    ; (from u_entry: the hook has returned)
+            LDX OSX_BANK
+            SBK
+            STI tk_busy, 0
+irq_regs:   NORMSEL             ; A, B and BANK from RAM
             SEL
+            LD tk_b
+            SEL
+            LD tk_a
+            PSH
+            LD tk_bank
+            SBK
+            POP
+            RTI
         ENDIF
         POP                     ; BANK
         SBK
@@ -643,9 +822,37 @@ irq:    GBK                     ; (A and B are saved at the vector)
         POP                     ; A
         RTI
 
-app_return:                     ; an application's main returned: code = X
-        ST K_A
-        J sys_exit
+; start the program at K_T1:K_T0 in user mode (the monitor's r, k_exec):
+; the kernel stack empty, the user stack holding only the exit gate $0000,
+; BANK 0, PAGE 0, SEL 0, A = high and B = low byte of the start
+u_start:
+        EMP
+        LDX K_BANK
+        SBK
+        STI k_fault, 0
+        CLR
+        LDY 6
+        SSR
+        LDY 7
+        SSR                     ; USP = 0
+        LDY 8
+        SSR
+        SSR                     ; the gate: a top-level RET ends the program
+        LD K_T0
+        LDY 1
+        SSR
+        LD K_T1
+        LDY 2
+        SSR                     ; EPC = the start
+        LDX 1
+        LDY 5
+        SSR                     ; SMODE = user
+        NORMSEL
+        CLR
+        SBK
+        SPG
+        LD2 K_T1, K_T0
+        RTE
 
 sys_putc:
         ENTER
@@ -662,8 +869,33 @@ sys_puts:
 
 sys_putsi:
         ENTER
-        SAVERET k_sp            ; the string starts at the return address
-        CALL i_puts
+        SAVERET k_sp            ; CALL: the string is at the return address
+        LD k_sp+1
+        EQI hi(u_rte)
+        PSH
+        LD k_sp
+        EQI lo(u_rte)
+        POPY
+        AND
+        IFNZ                    ; SYS: it follows the SYS, at EPC
+            LDY 1
+            GSR
+            ST k_sp
+            LDY 2
+            GSR
+            ST k_sp+1
+            CALL i_puts
+            LD k_sp             ; the program resumes after the NUL
+            LDY 1
+            SSR
+            LD k_sp+1
+            LDY 2
+            SSR
+            STI k_sp, lo(u_rte)
+            STI k_sp+1, hi(u_rte)
+        ELSE
+            CALL i_puts
+        ENDIF
         LD k_sp+1               ; return after the NUL, with X = K_A
         PSH
         LD k_sp
@@ -1004,15 +1236,7 @@ cmd_run:
         STI K_EXITCODE, 0
         STI K_LAST, LF
         PUTI FF                 ; the app gets a clean screen
-        EMP
-        LDX hi(app_return)      ; a top-level RET lands in the kernel
-        PSH
-        LDX lo(app_return)
-        PSH
-        CLR
-        SBK                     ; BANK 0, as after a CPU reset
-        LD2 K_T1, K_T0
-        GTO                     ; A = high, B = low, SEL = 0, PAGE = 0
+        J u_start
 .bad:
         MSGLN "bad address"
         JP shell

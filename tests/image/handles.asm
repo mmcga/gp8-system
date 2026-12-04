@@ -19,34 +19,34 @@ main:
         STI PATH+2, 0
         STI K_P, PATH
         STI K_A, 1              ; open /w for writing
-        CALL f_open
+        KCALL f_open
         MOVM WH, K_B
         STI K_A, 3
-        CALL f_getc
+        KCALL f_getc
         ST SAVE
         CALL show
         STI K_A, 9
-        CALL f_getc
+        KCALL f_getc
         ST SAVE
         CALL show
         MOVM K_A, WH
-        CALL f_getc
+        KCALL f_getc
         ST SAVE
         CALL show
         STI K_A, 3
         STI K_P, $D0
         STI K_B, 8
-        CALL f_gets
+        KCALL f_gets
         ST SAVE
         CALL show
         MOVM K_A, WH
         STI K_P, $D0
         STI K_B, 8
-        CALL f_gets
+        KCALL f_gets
         ST SAVE
         CALL show
         MOVM K_A, WH
-        CALL f_close
+        KCALL f_close
         CLR
         RET
 

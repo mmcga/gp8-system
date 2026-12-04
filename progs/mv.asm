@@ -5,6 +5,6 @@
         CALL u_need2
         MOVM K_P, u_w1
         MOVM K_N, u_w2
-        CALL f_rename
+        KCALL f_rename
         J u_check
         .include "util.inc"

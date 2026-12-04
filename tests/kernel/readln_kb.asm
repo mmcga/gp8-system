@@ -13,14 +13,14 @@
         BANK 0
         STI K_P, $C0            ; a buffer in this program's window
         STI K_B, 4
-        CALL k_readln
+        KCALL k_readln
         LD K_B
         ST K_A
-        CALL k_puthex           ; expect 0D (CR)
+        KCALL k_puthex           ; expect 0D (CR)
         STI K_P, $6E            ; $6E..$73 reaches the ABI cells: rejected
         STI K_B, 5
-        CALL k_readln
+        KCALL k_readln
         LD K_B
         ST K_A
-        CALL k_puthex           ; expect 00
-        HLT
+        KCALL k_puthex           ; expect 00
+        KEXIT 0

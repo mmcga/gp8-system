@@ -1,7 +1,7 @@
 ; df.asm - /bin/df: free space, and free entries in the file table
         .include "kernel.inc"
         .org APP_START
-        CALL f_free
+        KCALL f_free
         BNZ u_check
         MOVM u_n, K_B
         MOVM u_i, K_N           ; KB = sectors * 3.5 (3580 bytes each)
@@ -33,10 +33,10 @@
         LD K_N+1
         SHR
         ST K_N+1
-        CALL k_putdec16
+        KCALL k_putdec16
         KPRINT "K free, "
         MOVM K_A, u_n
-        CALL k_putdec
+        KCALL k_putdec
         KPRINTLN " entries left"
         KEXIT 0
         .include "util.inc"

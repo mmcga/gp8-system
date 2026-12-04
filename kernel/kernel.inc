@@ -1,6 +1,7 @@
 ; ============================================================================
 ; kernel.inc - GP8K minimal kernel: application binary interface (ABI)
 ;
+;
 ; Include this file FIRST in every application:
 ;
 ;         .include "kernel.inc"         (assemble with -I kernel)
@@ -8,8 +9,11 @@
 ;   main: KPRINTLN "hello"
 ;         KEXIT 0
 ;
-; The kernel itself includes it too, so both sides agree on every address.
-; spec/kernel.md describes the interface in full.
+; Programs run in user mode and reach the kernel only with SYS: KCALL name
+; makes the call (it is SYS n, where n is the call's slot divided by 8, plus
+; $40 for the OS's calls), and the macros below use it.  The kernel itself
+; includes this file too, after defining GP8K_KERNEL; there KCALL is a CALL
+; to the slot.  spec/kernel.md describes the interface in full.
 ; ============================================================================
         .once
 
@@ -35,7 +39,8 @@ K_B         = $71               ; second byte argument (flash page, max len)
 K_P         = $72               ; 16-bit pointer argument (little-endian)
 K_N         = $74               ; 16-bit number argument (little-endian)
 K_SAVBANK   = $76               ; kernel private: caller's BANK
-K_RET       = $77               ; kernel private, reserved (2 bytes)
+K_CON       = $77               ; kernel private: 1 while the OS runs
+K_RET       = $78               ; kernel private, reserved
 K_RUN       = $79               ; kernel private: 1 while an app is running
 K_MAGIC     = $7A               ; kernel private: $A5,$5A once initialised
 K_EXITCODE  = $7C               ; exit code of the last application
@@ -63,6 +68,10 @@ k_fwrite    = $0068             ; program K_A at page K_B (= 7) : K_P
 k_ferase    = $0070             ; erase 4 KiB sector at page K_B (= 7) : K_P
 k_version   = $0078             ; X, K_A <- K_VERSION; K_P <- name string
 K_NSYSCALLS = 14
+k_sethook   = $0008             ; K_P = a routine to run on every tick that
+                                ;   interrupts the program; 0 = none.
+                                ;   SYS 1 only: there is no slot ($0008 is
+                                ;   the tick's vector)
 
 ; ---- operating-system entry points (system area, $1000) -------------------
 OS_MAGIC    = $1000             ; "GPOS" when the system area is installed
@@ -121,10 +130,10 @@ k_uptime    = $10A8             ; time since the cold boot -> X = K_A =
 F_NSYSCALLS = 20
 
 ; ---- the kernel's tick (interrupt vector $0008, every TICK_MS) -------------
-; Cells in bank OSX_BANK (255).  The tick handler updates them; read them
-; with k_uptime.  K_HOOK: an application's tick routine (spec/kernel.md §3.5);
-; write the low byte first, then the high byte; high byte 0 = none.  The
-; kernel clears it when an application ends or k_exec replaces it.
+; Cells in bank OSX_BANK (255), the kernel's.  The tick handler updates
+; them; programs read the time with k_uptime.  K_HOOK: the program's tick
+; routine, set with k_sethook (spec/kernel.md §3.5); high byte 0 = none.
+; The kernel clears it when the program ends or k_exec replaces it.
 TICK_MS     = 10                ; tick period the kernel programs (ms)
 K_TICKS     = $F8               ; hundredths of a second, 0-99
 K_SECS      = $F9               ; seconds since the cold boot, 32 bit LE
@@ -176,17 +185,29 @@ KEY_DEL     = $7F               ; delete the character at the cursor
 ; ---- screen -------------------------------------------------------------------
 SCR_ROWS    = 8                 ; 128x64 LCD: 32 x 8 characters
 SCR_COLS    = 32
+; ---- system calls --------------------------------------------------------
+.macro KCALL entry              ; call the kernel: SYS n, or in the kernel CALL
+    .ifdef GP8K_KERNEL
+        CALL \entry
+    .else
+        .if ((\entry) & $EF07) || (((\entry) & $1000) && ((\entry) < f_open))
+            .error "KCALL: not a system call"
+        .endif
+        SYS (((\entry) & $1000) >> 6) | (((\entry) & $FF8) >> 3)
+    .endif
+.endm
+
 ; ---- convenience macros for applications ----------------------------------
 ; All of them clobber A and B unless stated; SEL and BANK are preserved.
 
 .macro KPUTC                    ; output X
         ST K_A
-        CALL k_putc
+        KCALL k_putc
 .endm
 
 .macro KPUTI c                  ; output a constant byte
         STI K_A, \c
-        CALL k_putc
+        KCALL k_putc
 .endm
 
 .macro KNEWLINE
@@ -194,43 +215,43 @@ SCR_COLS    = 32
 .endm
 
 .macro KGETC                    ; X <- next input byte (waits)
-        CALL k_getc
+        KCALL k_getc
 .endm
 
 .macro KPRINT str               ; print an inline string
-        CALL k_putsi
+        KCALL k_putsi
         .asciz \str
 .endm
 
 .macro KPRINTLN str             ; print an inline string and LF
-        CALL k_putsi
+        KCALL k_putsi
         .ascii \str
         .db LF, 0
 .endm
 
 .macro KPUTHEX                  ; print X as two hex digits
         ST K_A
-        CALL k_puthex
+        KCALL k_puthex
 .endm
 
 .macro KPUTDEC                  ; print X as unsigned decimal
         ST K_A
-        CALL k_putdec
+        KCALL k_putdec
 .endm
 
 .macro KREADLN buf, max         ; read a line into RAM[buf]; X <- length
         STI K_P, \buf           ; buf must have room for max+1 bytes
         STI K_B, \max
-        CALL k_readln
+        KCALL k_readln
 .endm
 
 .macro KEXIT code=0             ; terminate the application
         STI K_A, \code
-        JP k_exit
+        KCALL k_exit
 .endm
 
 .macro KOPEN path, mode         ; open RAM path; X = error, K_B = handle
         STI K_P, \path
         STI K_A, \mode
-        CALL f_open
+        KCALL f_open
 .endm

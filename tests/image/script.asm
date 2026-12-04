@@ -11,7 +11,7 @@ main:
         STI PATH+1, 's'
         STI PATH+2, 0
         STI K_P, PATH
-        CALL k_script
+        KCALL k_script
         KPRINTLN "script /s started"
         CLR
         RET

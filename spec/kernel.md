@@ -59,7 +59,8 @@ reserves them so that `.var` and `.cvar` never allocate them.
 | `0x72`–`0x73` | `K_P` | Pointer argument, little-endian |
 | `0x74`–`0x75` | `K_N` | Number or second pointer, little-endian |
 | `0x76` | `K_SAVBANK` | Caller's bank during a call (kernel private) |
-| `0x77`–`0x78` | `K_RET` | Reserved (kernel private) |
+| `0x77` | `K_CON` | 1 while the OS runs (kernel private) |
+| `0x78` | `K_RET` | Reserved (kernel private) |
 | `0x79` | `K_RUN` | 1 while an application runs (kernel private) |
 | `0x7A`–`0x7B` | `K_MAGIC` | `0xA5 0x5A` once initialized (kernel private) |
 | `0x7C` | `K_EXITCODE` | Exit code of the last application |
@@ -97,8 +98,15 @@ Reset starts at `0x0000`, which jumps to the boot code:
 
 ### 3.1 Conventions
 
-A system call is a `CALL` to a fixed address. Arguments and results pass
-through the ABI cells. Unless a call says otherwise, it:
+Programs run in user mode (isa.md §12) and enter the kernel only with
+`SYS n`, where `n` is the call's address divided by 8, plus `0x40` for the
+OS calls: `k_exit` is `SYS 2`, `k_version` `SYS 15`, `f_open` `SYS 0x42`,
+`k_uptime` `SYS 0x55`. `k_sethook` is `SYS 1`. `kernel.inc`'s `KCALL name`
+assembles the right `SYS`, and its macros use it. The kernel's own code calls
+the addresses. The OS calls can be made only while the OS runs: in a program
+the monitor started they do not exist. A `SYS` with a number that is no call
+ends the program (§3.6). Arguments and results pass through the ABI cells.
+Unless a call says otherwise, it:
 - returns its status in X and `K_A` (`E_OK` = 0);
 - preserves the caller's BANK and SEL;
 - returns with PAGE 0.
@@ -128,7 +136,7 @@ monitor as in the OS.
 | `0x0020` | `k_getc` | Wait for input → X = `K_A` = byte |
 | `0x0028` | `k_kbhit` | → X = `K_A` = 1 if input is waiting |
 | `0x0030` | `k_puts` | Print the NUL-terminated page-0 string at `K_P` |
-| `0x0038` | `k_putsi` | Print the NUL-terminated string that follows the `CALL` |
+| `0x0038` | `k_putsi` | Print the NUL-terminated string that follows the `SYS` (in the kernel, the `CALL`); the program continues after its NUL |
 | `0x0040` | `k_puthex` | Print `K_A` as two hex digits |
 | `0x0048` | `k_putdec` | Print `K_A` in decimal |
 | `0x0050` | `k_putdec16` | Print `K_N` in decimal; `K_N` kept |
@@ -136,7 +144,8 @@ monitor as in the OS.
 | `0x0060` | `k_fread` | → X = `K_A` = flash byte at page `K_B`, address `K_P`. Page above 7: X = 0, `K_B` = `0xFF` |
 | `0x0068` | `k_fwrite` | Program `K_A` at page 7, address `K_P` (`K_B` = 7) |
 | `0x0070` | `k_ferase` | Erase the 4KiB sector at page 7, address `K_P` (`K_B` = 7) |
-| `0x0078` | `k_version` | → X = `K_A` = `0x21`, `K_P` = address of the name `GP8K` |
+| `0x0078` | `k_version` | → X = `K_A` = `0x21`, `K_P` = address of the name `GP8K`, which the program can print with `k_puts` |
+| (`SYS 1`) | `k_sethook` | `K_P` = a routine to run on the tick (§3.5); 0 = none → X = `K_A` = 0 |
 
 ### 3.3 OS calls (`0x1010 + 8n`)
 
@@ -205,7 +214,8 @@ command.
 ### 3.5 The tick
 
 The kernel programs the tick interrupt (isa.md §8) for every 10ms. Its
-handler, at `0x0008`, counts time in bank 255:
+handler, at `0x0008`, counts time in bank 255, which is the kernel's: a
+program reads the time with `k_uptime`.
 
 | Address | Name | Contents |
 |---|---|---|
@@ -213,22 +223,54 @@ handler, at `0x0008`, counts time in bank 255:
 | `0xF9`–`0xFC` | `K_SECS` | Seconds since the cold boot, 32 bits, little-endian |
 | `0xFD`–`0xFE` | `K_HOOK` | An application's tick routine; high byte 0 = none |
 
-An application can have a routine of its own run on every tick by storing
-its address in `K_HOOK`: the low byte first, then the high byte, which the
-handler checks. The kernel clears `K_HOOK` when the application ends, when
-`k_exec` replaces it, and on reset, so a hook never outlives its program. A
-hook:
+An application can have a routine of its own run on the tick by passing
+its address to `k_sethook`. The kernel removes the hook when the application
+ends, when `k_exec` replaces it, and on reset, so a hook never outlives its
+program. A hook:
+- runs in user mode, on ticks that interrupt the program itself. A tick
+  that comes while the kernel runs, in a system call or while a program
+  waits in `k_getc`, does not run it: the next tick that finds the program
+  running does. So a hook never interrupts a system call, and it may make
+  system calls of its own;
 - is called like a subroutine (it ends with `RET`), with BANK 0, SEL 0,
   PAGE 0 and interrupts disabled. A, B, SEL, BANK and PAGE are restored
   after it; anything else it changes (common RAM, other banks, the media
-  registers) it saves and restores itself;
-- can interrupt any code, including the kernel in the middle of a system
-  call, so it must not make system calls, touch the ABI cells or the kernel
-  banks, or write `IRQ_CONTROL` (`0xAB` in bank 127);
+  registers) it saves and restores itself. The ABI cells are the program's,
+  so a hook that makes system calls must leave them as it found them if the
+  program uses them;
 - must finish well within 10ms; ticks that arrive while it runs merge into
   one;
-- runs on the interrupted program's stack: the handler uses 7 bytes of it,
-  and the hook's own use comes on top.
+- runs on the program's stack: the handler pushes 2 bytes on it, the gate
+  its `RET` returns to, and the hook's own use comes on top. When the
+  program's stack holds 7936 bytes or more, the hook is not run;
+- ends the program like any other code if it faults (§3.6).
+
+### 3.6 Programs and faults
+
+The OS's `k_exec` and the monitor's `r` start a program in user mode, with
+the kernel's stack empty, BANK 0, PAGE 0, SEL 0, A and B the high and low
+bytes of its start, and its own stack holding only the address `0x0000`.
+The program reaches the kernel only through `SYS` and its faults, and the
+CPU keeps it away from the kernel's code, RAM banks, private ABI cells, the
+file system's flash and the tick (isa.md §12.2). It ends:
+- with `k_exit`: the exit code is `K_A`;
+- with `RET` from its top level, which returns to `0x0000`: the fetch there
+  faults, and the kernel ends the program with X as its exit code;
+- with a fault, `Fn` (isa.md §7), or a `SYS` with no such call, which counts
+  as `F00`: the exit code is `0xF0 + n`.
+
+Either way the kernel closes its files and removes its hook. After a fault
+the OS reports it, with the instruction's address and the address the
+failed check concerned (for a bad `SYS`, the call's number):
+
+```
+APPLICATION FAULT F06 write
+PC 6019  ADDR 0076
+```
+
+The names are `call`, `pop`, `push`, `flash`, `opcode`, `state`, `write`,
+`read`, `fetch` and `kernel` (a kernel-only instruction). The monitor prints
+the exit code, as for any program that ends with one.
 
 ## 4. The resident OS
 
@@ -302,7 +344,7 @@ to the display, without the OS console. It starts when:
 |---|---|
 | `h` | Print help |
 | `i` | Print the version, reset count, application status and last exit code |
-| `r [addr]` | Run code RAM at `addr` (default `0x6000`; at least `0x6000`) |
+| `r [addr]` | Run code RAM at `addr` in user mode (default `0x6000`; at least `0x6000`) |
 | `l` | Load Intel HEX from the input |
 | `d [addr]` | Dump 12 bytes of flash |
 | `e addr` | Erase the 4KiB flash sector at `addr` |

@@ -31,7 +31,7 @@ main:
         CALL u_open1r
         MOVM K_P, u_w2          ; into a directory: b/<name of a>
         STI K_N, u_info
-        CALL f_stat
+        KCALL f_stat
         IFZ
             LD u_info+FI_TYPE
             EQI T_DIR
@@ -39,7 +39,7 @@ main:
                 CALL c_join
                 MOVM K_P, u_w2
                 STI K_N, u_info
-                CALL f_stat
+                KCALL f_stat
             ENDIF
         ENDIF
         IFZ                     ; (X = 0: the destination exists)
@@ -51,7 +51,7 @@ main:
         ENDIF
         MOVM K_P, u_w2
         STI K_A, 1
-        CALL f_open
+        KCALL f_open
         BNZ u_check
         MOVM u_h2, K_B
         DO                      ; 16-byte blocks (one handle switch each)
@@ -84,7 +84,7 @@ main:
                 ADDI u_info
                 RDX
                 ST K_B
-                CALL f_putc
+                KCALL f_putc
                 BNZ u_fail2
                 INCM u_i
             FOREVER

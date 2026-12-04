@@ -1,0 +1,4 @@
+tests/tmp/image_native_call.bin: 524288 bytes
+GPFS: /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write, /c.s
+GPFS free: 80 of 94 data sectors (279 KiB)
+exit 0

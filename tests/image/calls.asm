@@ -1,10 +1,10 @@
 ; calls.asm - every system call that returns keeps the caller's BANK and
 ; SEL and returns with PAGE 0 (spec/kernel.md §3.1).
 ;
-; Before each call the program selects bank 5, page 5 and SEL 1; its
+; Before each call the program selects bank 5, page 7 and SEL 1; its
 ; strings and buffers are in bank 5's window. After the call it reads back
-; BANK, SEL and the flash byte at 0x0000 (0x2B, the kernel's first byte, in
-; page 0), and prints the call's address with a letter for each it got
+; BANK, SEL and the flash byte at main (0x2E, SPL, in page 0; erased in
+; page 7), and prints the call's address with a letter for each it got
 ; wrong: B (BANK), S (SEL), P (PAGE), D (stack depth).
 ; k_exit and k_exec do not return and are not called.
 ;
@@ -29,10 +29,10 @@ R_PG  = $C6
 R_SP  = $C7                     ; the stack depth (low byte) after the call
 R_BASE = $C8                    ; ... and before it
 
-.macro PRE                      ; bank 5, page 5, SEL 1 (SEL is 0 here)
+.macro PRE                      ; bank 5, page 7, SEL 1 (SEL is 0 here)
         LDX 5
         SBK
-        LDX 5
+        LDX 7
         SPG
         SEL
 .endm
@@ -46,8 +46,8 @@ R_BASE = $C8                    ; ... and before it
         LDY 1
         LDA
         PSH
-        CLR                     ; the byte at 0x0000 of the current page
-        LDY 0
+        LDX hi(main)            ; the byte at main in the current page
+        LDY lo(main)
         LPM
         PSH
         CLR                     ; SEL 0
@@ -91,165 +91,165 @@ main:
         ; ---- core calls
         PRE
         STI K_A, 0              ; (NUL: prints nothing)
-        CALL k_putc
+        KCALL k_putc
         POST k_putc
         PRE
-        CALL k_getc
+        KCALL k_getc
         POST k_getc
         PRE
-        CALL k_kbhit
+        KCALL k_kbhit
         POST k_kbhit
         PRE
         SET16 K_P, empty
-        CALL k_puts
+        KCALL k_puts
         POST k_puts
         PRE
-        CALL k_putsi
+        KCALL k_putsi
         .asciz ""
         POST k_putsi
         PRE
         STI K_A, 0
-        CALL k_puthex
+        KCALL k_puthex
         POST k_puthex
         PRE
         STI K_A, 0
-        CALL k_putdec
+        KCALL k_putdec
         POST k_putdec
         PRE
         SET16 K_N, 0
-        CALL k_putdec16
+        KCALL k_putdec16
         POST k_putdec16
         PRE
         STI K_P, BUF
         STI K_B, 8
-        CALL k_readln
+        KCALL k_readln
         POST k_readln
         PRE
         STI K_B, 7
         SET16 K_P, $F000
-        CALL k_fread
+        KCALL k_fread
         POST k_fread
         PRE
         STI K_B, 7
         SET16 K_P, $F000
         STI K_A, $5A
-        CALL k_fwrite
+        KCALL k_fwrite
         POST k_fwrite
         PRE
         STI K_B, 7
         SET16 K_P, $F000
-        CALL k_ferase
+        KCALL k_ferase
         POST k_ferase
         PRE
-        CALL k_version
+        KCALL k_version
         POST k_version
 
         ; ---- OS calls
         PRE
         STI K_P, P_T
         STI K_A, 1              ; write
-        CALL f_open
+        KCALL f_open
         MOVM K_N, K_B           ; (the handle, kept across POST)
         POST f_open
         MOVM FH, K_N
         MOVM K_A, FH            ; (FH is in bank 0)
         PRE
         STI K_B, 'a'
-        CALL f_putc
+        KCALL f_putc
         POST f_putc
         MOVM K_A, FH            ; (FH is in bank 0)
         PRE
         STI K_P, P_U            ; writes "/u"
-        CALL f_puts
+        KCALL f_puts
         POST f_puts
         MOVM K_A, FH            ; (FH is in bank 0)
         PRE
-        CALL f_close
+        KCALL f_close
         POST f_close
         PRE
         STI K_P, P_T
         STI K_A, 0              ; read
-        CALL f_open
+        KCALL f_open
         MOVM K_N, K_B
         POST f_open
         MOVM FH, K_N
         MOVM K_A, FH            ; (FH is in bank 0)
         PRE
-        CALL f_getc
+        KCALL f_getc
         POST f_getc
         MOVM K_A, FH            ; (FH is in bank 0)
         PRE
         STI K_B, 0
         SET16 K_N, 0
-        CALL f_seek
+        KCALL f_seek
         POST f_seek
         MOVM K_A, FH            ; (FH is in bank 0)
         PRE
         STI K_P, BUF
         STI K_B, 8
-        CALL f_gets
+        KCALL f_gets
         POST f_gets
         MOVM K_A, FH            ; (FH is in bank 0)
         PRE
-        CALL f_close
+        KCALL f_close
         POST f_close
         PRE
         STI K_P, P_T
         STI K_N, INFO
-        CALL f_stat
+        KCALL f_stat
         POST f_stat
         PRE
         STI K_P, P_R
         STI K_A, 0
         STI K_N, INFO
-        CALL f_readdir
+        KCALL f_readdir
         POST f_readdir
         PRE
         STI K_P, P_D
-        CALL f_mkdir
+        KCALL f_mkdir
         POST f_mkdir
         PRE
         STI K_P, P_D
-        CALL f_chdir
+        KCALL f_chdir
         POST f_chdir
         PRE
         STI K_P, BUF
         STI K_B, 16
-        CALL f_getcwd
+        KCALL f_getcwd
         POST f_getcwd
         PRE
         STI K_P, P_R
-        CALL f_chdir
+        KCALL f_chdir
         POST f_chdir
         PRE
         STI K_P, P_T
         STI K_N, P_U
-        CALL f_rename
+        KCALL f_rename
         POST f_rename
         PRE
         STI K_P, P_U
-        CALL f_delete
+        KCALL f_delete
         POST f_delete
         PRE
-        CALL f_free
+        KCALL f_free
         POST f_free
         PRE
         STI K_P, BUF
         STI K_B, 16
-        CALL k_getargs
+        KCALL k_getargs
         POST k_getargs
         PRE
         STI K_P, BUF
         STI K_B, 8
         STI K_A, 1              ; a field
-        CALL k_edline
+        KCALL k_edline
         POST k_edline
         PRE
-        CALL k_uptime
+        KCALL k_uptime
         POST k_uptime
         PRE
         STI K_P, P_U            ; (no such script: it ends at once)
-        CALL k_script
+        KCALL k_script
         POST k_script
 
         KNEWLINE
@@ -274,7 +274,7 @@ check:
         AND
         PSH
         LD R_PG
-        EQI $2B
+        EQI $2E
         POPY
         AND
         IFZ
@@ -293,7 +293,7 @@ check:
                 KPUTI 'S'
             ENDIF
             LD R_PG
-            EQI $2B
+            EQI $2E
             IFZ
                 KPUTI 'P'
             ENDIF

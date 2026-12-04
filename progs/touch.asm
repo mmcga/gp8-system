@@ -5,7 +5,7 @@
         CALL u_need1
         MOVM K_P, u_w1
         STI K_N, u_info
-        CALL f_stat
+        KCALL f_stat
         IFZ
             KEXIT 0             ; exists: nothing to do
         ENDIF

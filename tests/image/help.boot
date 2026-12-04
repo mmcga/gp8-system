@@ -8,6 +8,6 @@
 | rm f         remove a file     |
 |help.txt 1-7/?             ↑↓ q |
 +--------------------------------+
-state=EXECUTE/WAIT PC=412F A=14 B=0A SEL=A DEPTH=2 instructions=325864
+state=EXECUTE/WAIT PC=4240 A=14 B=0A SEL=A DEPTH=2 instructions=325897
 waiting for input (INP) and no more input queued
 exit 3

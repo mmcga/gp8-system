@@ -731,7 +731,7 @@ ed_prompt:
         KPUTI 0
         MOVM K_P, ed_msg
         MOVM K_P+1, ed_msg+1
-        CALL k_puts
+        KCALL k_puts
         KPUTI ESC
         KPUTI 'K'
         STI ed_msg, 0
@@ -739,7 +739,7 @@ ed_prompt:
         STI K_P, ed_in
         STI K_B, ED_IN
         STI K_A, 3              ; no new line, start with ed_in
-        CALL k_edline
+        KCALL k_edline
         LD K_B
         EQI CR
         RET
@@ -750,7 +750,7 @@ ed_prompt:
 ed_load:
         STI K_P, ed_name
         STI K_N, ed_info
-        CALL f_stat
+        KCALL f_stat
         IFNZ
             EQI E_NOENT
             IFNZ
@@ -801,7 +801,7 @@ ed_load:
         ST ed_ge+1
         STI K_P, ed_name
         STI K_A, 0
-        CALL f_open
+        KCALL f_open
         IFNZ
             CALL ed_fail
         ENDIF
@@ -809,7 +809,7 @@ ed_load:
         MOV16 ed_p, ed_ge
         DO                      ; read; CR is dropped
             MOVM K_A, ed_h
-            CALL f_getc
+            KCALL f_getc
             ST ed_v
             LD K_B
             BREAKNZ
@@ -829,7 +829,7 @@ ed_load:
 .next:
         FOREVER
         MOVM K_A, ed_h
-        CALL f_close
+        KCALL f_close
         ; dropped CRs: move the text up so that it ends at CAP
         LD ed_p+1
         EQI hi(ED_CAP)
@@ -862,7 +862,7 @@ ed_load:
 ; fatal error K_A: print it and exit
 ed_fail:
         KPRINT "edit: error "
-        CALL k_putdec
+        KCALL k_putdec
         KNEWLINE
         KEXIT 1
 
@@ -870,7 +870,7 @@ ed_fail:
 ed_save:
         MOVM K_P, ed_out
         STI K_A, 1
-        CALL f_open
+        KCALL f_open
         IFNZ
             EDMSG "cannot write the file"
             CLR
@@ -886,10 +886,10 @@ ed_save:
             CALL ed_get
             ST K_B
             MOVM K_A, ed_h
-            CALL f_putc
+            KCALL f_putc
             IFNZ
                 MOVM K_A, ed_h
-                CALL f_close
+                KCALL f_close
                 EDMSG "disk full!"
                 CLR
                 RET
@@ -897,7 +897,7 @@ ed_save:
             INC16 ed_i
         FOREVER
         MOVM K_A, ed_h
-        CALL f_close
+        KCALL f_close
         IFNZ
             EDMSG "cannot close the file"
             CLR
@@ -933,7 +933,7 @@ ed_safe:
         WHILENZ
         STI K_P, ed_in
         STI K_N, ed_info
-        CALL f_stat
+        KCALL f_stat
         EQI E_NOENT
         IFZ
             EDMSG "check /.edit.tmp first"
@@ -947,20 +947,20 @@ ed_safe:
         LD ed_f
         IFZ
             STI K_P, ed_in
-            CALL f_delete
+            KCALL f_delete
             STI ed_mod, 1
             CLR
             RET
         ENDIF
         STI K_P, ed_name
-        CALL f_delete
+        KCALL f_delete
         IFNZ
             EQI E_NOENT
             BZ .recover
         ENDIF
         STI K_P, ed_in
         STI K_N, ed_name
-        CALL f_rename
+        KCALL f_rename
         BNZ .recover
         STI ed_mod, 0
         EDMSG "saved"
@@ -987,7 +987,7 @@ ed_init:
         STI ed_out, ed_name
         STI K_P, ed_name
         STI K_B, PATH_MAX+1
-        CALL k_getargs
+        KCALL k_getargs
         IFZ
             LD ed_binary
             IFNZ

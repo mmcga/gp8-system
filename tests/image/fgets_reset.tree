@@ -1,15 +1,15 @@
 bin/
-  asm  6703
-  cp  1144
-  df  844
-  edit  6921
-  fg  155
+  asm  6697
+  cp  1084
+  df  806
+  edit  6801
+  fg  131
   help.txt  850
-  hexedit  6921
-  mv  727
-  recv  900
-  touch  750
-  write  806
+  hexedit  6801
+  mv  679
+  recv  837
+  touch  696
+  write  747
 src  3587
 exit 0
-file system checksum 4F388C81
+file system checksum 277B78CB

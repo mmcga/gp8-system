@@ -14,7 +14,7 @@ main:
         STI r_prev, 0
         STI u_n, 0              ; an error: the rest is read, not written
         DO
-            CALL k_getc
+            KCALL k_getc
             ST r_ch
             EQI ESC
             BREAKNZ
@@ -37,7 +37,7 @@ main:
             BNZ .next
             MOVM K_A, u_h1
             MOVM K_B, r_ch
-            CALL f_putc
+            KCALL f_putc
             ST u_n
             BNZ .next
             INC16 r_off
@@ -45,7 +45,7 @@ main:
         FOREVER
         MOVM K_N, r_off
         MOVM K_N+1, r_off+1
-        CALL k_putdec16
+        KCALL k_putdec16
         KPRINTLN " bytes"
         MOVM K_A, u_n
         BNZ u_fail1

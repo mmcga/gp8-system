@@ -12,9 +12,10 @@ main:
 first:
         KPRINTLN "first"
         RET
-        .fill $FFEF - $, 0
+        .fill $10000 - (tail_end - last) - $, 0
 last:
         KPRINTLN "end"
         CALL first
         RET
+tail_end:
         .assert $ == $10000, "huge.asm must end at 0xFFFF"

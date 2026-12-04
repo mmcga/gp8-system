@@ -1,0 +1,4 @@
+tests/tmp/image_faults_a.bin: 524288 bytes
+GPFS: /bin/j, /bin/w
+GPFS free: 92 of 94 data sectors (321 KiB)
+exit 0

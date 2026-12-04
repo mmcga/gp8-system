@@ -8,7 +8,7 @@
         DO
             STI K_P, w_line
             STI K_B, 47
-            CALL k_readln
+            KCALL k_readln
             LD w_line
             EQI '.'
             PSH
@@ -19,11 +19,11 @@
             BREAKNZ
             MOVM K_A, u_h1
             STI K_P, w_line
-            CALL f_puts
+            KCALL f_puts
             BNZ u_fail1
             MOVM K_A, u_h1
             STI K_B, LF
-            CALL f_putc
+            KCALL f_putc
             BNZ u_fail1
         FOREVER
         KEXIT 0

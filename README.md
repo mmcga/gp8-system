@@ -10,7 +10,8 @@ builds its software up from the instruction set:
   builder** in C99, with no other dependencies.
 - **GP8K,** the resident kernel and operating system: file system, shell
   and a recovery monitor, with editors, a native assembler and file
-  utilities as programs on its disk.
+  utilities as programs on its disk. Programs run in user mode: one that
+  faults is ended and reported, and the system carries on.
 - **A Lean 4 model of the CPU** with machine-checked proofs about it.
 
 ## Build and test
@@ -72,8 +73,9 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   from the disk, and reads back what the kernel wrote. The builder's images
   match the original toolchain's byte for byte.
 - **The Lean model and the C simulator** produce identical instruction
-  traces, including tens of thousands of instructions of kernel boot and of
-  34 misbehaving programs in user mode.
+  traces, including tens of thousands of instructions of kernel boot, 34
+  misbehaving programs on a test kernel, and the kernel running programs
+  in user mode: their system calls, faults and tick hooks.
 - **Proved in Lean** (`lean/Gp8`), for any implementation of the devices:
   - the opcode table is a bijection onto `0x00`–`0x41`; every other byte is
     invalid;
@@ -143,7 +145,9 @@ any moment does not corrupt files already written.
    [docs/protection.md](docs/protection.md).
 3. **The kernel on the protected CPU:** system calls through a single entry,
    checked pointers, and a program that faults ends without stopping the
-   machine.
+   machine. Done: programs run in user mode and call the kernel with `SYS`
+   ([spec/kernel.md](spec/kernel.md) §3), and the OS reports a fault and
+   carries on.
 4. **File-system hardening:** a consistency checker and checksums. Already
    done: a file is replaced only when its new contents are complete, and
    tests press RESET at chosen points of file writes, table compactions and

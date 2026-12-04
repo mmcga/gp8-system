@@ -11,6 +11,6 @@ main:
         STI K_P, $C0
         STI K_B, 8
         STI K_A, 1              ; a field: no new line after
-        CALL k_edline
+        KCALL k_edline
         CLR
         RET

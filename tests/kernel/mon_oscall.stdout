@@ -1,11 +1,12 @@
 +--------------------------------+
-|00 0D                           |
-|00 0D                           |
-|                                |
+|core                            |
+|exit F0                         |
+|>                               |
 |                                |
 |                                |
 |                                |
 |                                |
 |                                |
 +--------------------------------+
-state=HALTED PC=6037 A=0A B=78 SEL=A DEPTH=2 instructions=124928
+state=EXECUTE/WAIT PC=0444 A=00 B=B9 SEL=A DEPTH=2 instructions=124512
+waiting for input (INP) and no more input queued

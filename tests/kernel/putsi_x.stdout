@@ -1,6 +1,6 @@
 +--------------------------------+
 |ab 55                           |
-|                                |
+|>                               |
 |                                |
 |                                |
 |                                |
@@ -8,4 +8,5 @@
 |                                |
 |                                |
 +--------------------------------+
-state=HALTED PC=601A A=55 B=A9 SEL=A DEPTH=2 instructions=123866
+state=EXECUTE/WAIT PC=0444 A=00 B=B9 SEL=A DEPTH=2 instructions=124248
+waiting for input (INP) and no more input queued

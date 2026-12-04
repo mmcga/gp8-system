@@ -15,17 +15,17 @@
         .incbin "bin/kernel.bin"
 
 .macro SHOW                     ; print the length (K_A) and K_B
-        CALL k_puthex
+        KCALL k_puthex
         LD K_B
         ST K_A
-        CALL k_puthex
+        KCALL k_puthex
 .endm
 
         .org APP_START
         BANK 0
         STI K_P, $C0
         STI K_B, 4
-        CALL k_readln
+        KCALL k_readln
         SHOW
 
         STI $6E, $11            ; markers in the common bytes the bank 1
@@ -33,20 +33,20 @@
         BANK 1
         STI K_P, $EE
         STI K_B, 3
-        CALL k_readln
+        KCALL k_readln
         SHOW
 
         BANK K_BANK
         STI K_P, $C0
         STI K_B, 2
-        CALL k_readln
+        KCALL k_readln
         BANK 0
         SHOW
 
         LD $6E
         ST K_A
-        CALL k_puthex
+        KCALL k_puthex
         LD $6F
         ST K_A
-        CALL k_puthex
-        HLT
+        KCALL k_puthex
+        KEXIT 0

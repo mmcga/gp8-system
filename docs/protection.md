@@ -26,58 +26,75 @@ mode is the original machine, so the kernel changes little.
 | The kernel's stack | A second stack of 8191 bytes, `KSTACK` | Kernel code needs deep stacks: the program loader passes whole sectors through the stack for `SCM`, more than 3.8KiB at once. A small separate stack would not do |
 | Entering the kernel | One entry, `0x0080`, for `SYS` and for user faults, with `CAUSE` saying which | One entry point to check; the OS calls at `0x1010 + 8n` could not be reached by `SYS` directly anyway |
 | Saved state | `SMODE`/`EPC` for `SYS` and faults, `IMODE` (with `SSEL`, `SPAGE`) for interrupts | A tick during a system call must not overwrite what `RTE` needs |
-| Old binaries | Reassembled: `kernel.inc`'s macros change from `CALL k_...` to `SYS n` | Simpler than call-table gates, and keeps return addresses off the user stack |
+| Old binaries | Reassembled: `kernel.inc`'s macros changed from `CALL k_...` to `SYS n` | Simpler than call-table gates, and keeps return addresses off the user stack |
 | The file system's flash (pages 1–6) | Not readable in user mode | Files go through system calls |
-| Tick hooks | Run in user mode: the handler `RTE`s into the hook, which ends with a `SYS` | Program code never runs in kernel mode |
+| Tick hooks | Run in user mode, only over the program: the handler `RTE`s into the hook, whose `RET` faults at a gate | Program code never runs in kernel mode, and a hook never interrupts the kernel |
 | The console | Direct access stays | Speed: programs print and read keys without a system call |
 
-## What the kernel must do
+## What the kernel does
 
-The plan for the kernel on the protected CPU. Not implemented yet.
+Done: programs run in user mode, and one that faults ends without stopping
+the machine. spec/kernel.md §3 describes the interface.
 
 - **Call numbers.** `SYS n`, where `n` is the call's slot address divided
   by 8, plus `0x40` for the OS calls: `k_exit` is 2, `k_version` 15,
-  `f_open` `0x42`, `k_uptime` `0x55`. The entry computes the slot from `n`
-  with three shifts and a mask. `kernel.inc` gets a `KCALL entry` macro that
-  computes `n`, and its macros use it, so a program changes `CALL k_putc` to
-  `KCALL k_putc` and `JP k_exit` to `KCALL k_exit`. The kernel's own code
-  keeps calling the slots.
+  `f_open` `0x42`, `k_uptime` `0x55`. `kernel.inc`'s `KCALL entry` macro
+  computes `n`, and its macros use it, so a program writes `KCALL k_putc`
+  where it wrote `CALL k_putc`. The kernel's own code keeps calling the
+  slots: it includes `kernel.inc` after defining `GP8K_KERNEL`, and there
+  `KCALL` is a `CALL`. The native assembler's `CALL` to an address below
+  the application area assembles as the `SYS`, and `PRINT` as `SYS 7`.
 - **The entry at `0x0080`**, in the core so that programs run without the
-  OS: save X, read `CAUSE`. A system call pushes the address of an `RTE`
-  and jumps to the slot, so every call handler works unchanged. A fault
-  goes to the fault path. The boot code moves up to make room.
+  OS: it pushes X and reads `CAUSE`. A system call checks `n` (2–15, or
+  `0x42`–`0x55` while the OS runs; 1 is `k_sethook`), pushes the address
+  of an `RTE` and jumps to the slot, so every call handler works unchanged.
+  The boot code moved up to make room.
 - **Starting a program** (the monitor's `r` and the OS's `k_exec` share
-  it): kernel stack empty, `USP` 0, the exit gate `0x0000` pushed on the
-  user stack, `EPC` = the start, `SMODE` = user, BANK 0, then `RTE`.
+  `u_start`): kernel stack empty, `USP` 0, the exit gate `0x0000` pushed on
+  the user stack, `EPC` = the start, `SMODE` = user, BANK 0, PAGE 0, then
+  `RTE`.
 - **Gates.** A program's top-level `RET` fetches from `0x0000` and faults
-  F08 with `EPC` = `0x0000`: the program ends with exit code X, as now. A
-  hook's `RET` fetches from `0x0008` likewise (below).
+  F08 with `EPC` = `0x0000`: the program ends with exit code X, as before.
+  A hook's `RET` fetches from `0x0008` likewise (below).
 - **Faults** end the program with exit code `0xF0 + n` for fault `Fn`,
-  through the same path as `k_exit` (files closed, hook removed). The OS
-  reports it with `EPC` and `FADDR`:
+  through the same path as `k_exit` (files closed, hook removed); a `SYS`
+  with no such call counts as `F00`. The kernel keeps `EPC` and `FADDR`, and
+  the OS reports them:
 
   ```
   APPLICATION FAULT F06 write
-  PC B13C  ADDR 1042
+  PC 6019  ADDR 0076
   ```
 
 - **`k_putsi`** under `SYS`: the string follows the `SYS` instruction, at
-  `EPC`; the call prints it and moves `EPC` past it.
+  `EPC`; the call prints it and moves `EPC` past it. It tells the two
+  callers apart by its return address, which for a `SYS` is the entry's
+  `RTE`.
 - **`k_version`**: the name it points at is in the kernel's code, so a
   program prints it with `k_puts` rather than reading it.
 - **The tick hook.** `K_HOOK`, `K_TICKS` and `K_SECS` are in bank 255,
-  which a program can no longer read or write: a new call `k_sethook`
-  registers a hook, and programs read the time with `k_uptime`. The handler
-  runs the hook in user mode whatever it interrupted: it saves `EPC` and
-  `SMODE`, pushes the hook gate `0x0008` on the user stack and `RTE`s into
-  the hook with BANK 0, SEL 0 and PAGE 0. The hook's `RET` faults at the
-  gate, and the entry restores `EPC` and `SMODE` and finishes the handler.
-  A private flag says a hook is running, so a stray jump to `0x0008` is an
-  ordinary fault. A hook still must not make system calls, since it can
-  interrupt one.
+  which a program can no longer read or write: `k_sethook` (`SYS 1`, in the
+  core, so programs the monitor runs have it too) registers a hook, and
+  programs read the time with `k_uptime`. The handler runs the hook only
+  when the tick interrupted the program, which it tells by the interrupted
+  PC (the kernel's code is all below `0x6000`). It keeps the program's A,
+  B and BANK in bank 255, pushes the hook gate `0x0008` on the user stack
+  and `RTE`s into the hook with BANK 0, SEL 0 and PAGE 0. The hook's `RET`
+  faults at the gate, and the entry goes back to the handler, which
+  restores the registers and `RTI`s. A private flag says a hook is running,
+  so a stray jump to `0x0008` is an ordinary fault.
+
+  The plan was to run the hook whatever the tick interrupted, saving `EPC`
+  and `SMODE` around it. But a tick can come while the entry is still
+  reading `CAUSE`, or after a handler has returned to the `RTE`, so `CAUSE`
+  and `FADDR` would need saving too; and a hook that faulted in the middle
+  of a system call would end the program with the file system half-way
+  through an update. Running it only over the program avoids both, and
+  lets a hook make system calls. The cost: a program waiting in `k_getc`
+  gets no hook calls until the key comes.
 - **The editor, hex editor and assembler are programs in `/bin`** (done,
-  in `progs/`); with the entry working they become the first real programs
-  in user mode. User mode fetches
+  in `progs/`), and the first real programs in user mode: they make their
+  calls with `KCALL`. User mode fetches
   only from `0x6000` up, so tools kept in the system area would have to run
   in kernel mode. They already reach the kernel only through system calls
   and keep their data in program banks (2–55), so the port is `KCALL`,
@@ -99,12 +116,14 @@ The plan for the kernel on the protected CPU. Not implemented yet.
 
 **Space.** The core (`0x0000`–`0x0FFF`) must keep working without the
 OS. Moving the monitor's help text to the OS (`OS_HELP`) and the `CALL`
-macro's use of `CAL` left it 560 bytes free; this needs about 150.
+macro's use of `CAL` left it 560 bytes free; the entry, the program start,
+the hook's gate and `k_putsi` under `SYS` took 400 of them, and 160 are
+left.
 
 The system area is `0x1000`–`0x5FFF` and programs get `0x6000`–`0xFFFF`,
 40KiB: what moving the tools to `/bin` freed, and `CAL`, went to programs.
-The OS has 804 bytes left for the rest of this plan, so the file-system
-checker will not fit in it.
+The fault report took 256 bytes of the OS, which has 548 left, so the
+file-system checker will not fit in it.
 
 ## What the Lean model proves
 

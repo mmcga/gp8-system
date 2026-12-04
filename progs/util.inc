@@ -39,7 +39,7 @@ u_init:
         STI u_h2, $FF
         STI K_P, u_args
         STI K_B, ARGS_MAX
-        CALL k_getargs
+        KCALL k_getargs
         STI u_argp, u_args
         RET
 
@@ -116,7 +116,7 @@ u_open1w:
         STI K_A, 1
 u_open1:
         MOVM K_P, u_w1
-        CALL f_open
+        KCALL f_open
         BNZ u_check
         MOVM u_h1, K_B
         RET
@@ -124,7 +124,7 @@ u_open1:
 ; X = byte from u_h1, K_B = status
 u_get1:
         MOVM K_A, u_h1
-        CALL f_getc
+        KCALL f_getc
         RET
 
 u_closeall:
@@ -132,14 +132,14 @@ u_closeall:
         EQI $FF
         IFZ
             MOVM K_A, u_h1
-            CALL f_close
+            KCALL f_close
             STI u_h1, $FF
         ENDIF
         LD u_h2
         EQI $FF
         IFZ
             MOVM K_A, u_h2
-            CALL f_close
+            KCALL f_close
             STI u_h2, $FF
         ENDIF
         RET
@@ -154,14 +154,14 @@ u_fail2:                        ; the file u_w2
 u_wfail:                        ; the file K_P
         MOVM u_n, K_A
         CALL u_closeall
-        CALL f_delete
+        KCALL f_delete
         MOVM K_A, u_n
 u_check:
         LD K_A
         IFNZ
             CALL u_perr
         ENDIF
-        JP k_exit               ; (exit code K_A)
+        KCALL k_exit               ; (exit code K_A)
 
 ; print the message for error K_A
 u_perr:
@@ -182,7 +182,7 @@ u_perr:
         INC16 u_tp
         LPMP u_tp
         ST K_P+1
-        CALL k_puts
+        KCALL k_puts
         KNEWLINE
         POP
         ST K_A

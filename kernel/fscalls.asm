@@ -181,6 +181,42 @@ os_return:                      ; from the core when a program ended
             CALL con_newline
             CALL con_sync
         ENDIF
+        LDX K_BANK              ; a fault: say which, where, and on what
+        SBK
+        LD k_fault
+        IFNZ
+            KPRINT "APPLICATION FAULT F0"
+            LD k_fault
+            ANDI $0F
+            PSH
+            ADDI '0'
+            KPUTC
+            KPUTI ' '
+            POP
+            PSH
+            LOOKUP16 os_fnames
+            ST K_P
+            STI K_P+1, hi(os_fname)
+            KCALL k_puts
+            KNEWLINE
+            POP
+            IFZ                 ; a bad SYS: point at it, not past it
+                DEC16 k_fpc
+                DEC16 k_fpc
+            ENDIF
+            KPRINT "PC "
+            LD k_fpc+1
+            KPUTHEX
+            LD k_fpc
+            KPUTHEX
+            KPRINT "  ADDR "
+            LD k_fadr+1
+            KPUTHEX
+            LD k_fadr
+            KPUTHEX
+            KNEWLINE
+            JP sh_start
+        ENDIF
         LDX SH_BANK
         SBK
         LD K_LAST               ; a program that printed something has
@@ -196,6 +232,25 @@ os_return:                      ; from the core when a program ended
         ENDIF
         JP sh_start
 
+; the faults' names, for the report: the low bytes of the strings, by
+; fault number (0: a SYS with no such call)
+        .align 16
+os_fnames:
+        .db lo(os_f0), lo(os_f1), lo(os_f2), lo(os_f3), lo(os_f4)
+        .db lo(os_f5), lo(os_f6), lo(os_f7), lo(os_f8), lo(os_f9)
+os_fname:
+os_f0:  .asciz "call"
+os_f1:  .asciz "pop"
+os_f2:  .asciz "push"
+os_f3:  .asciz "flash"
+os_f4:  .asciz "opcode"
+os_f5:  .asciz "state"
+os_f6:  .asciz "write"
+os_f7:  .asciz "read"
+os_f8:  .asciz "fetch"
+os_f9:  .asciz "kernel"
+        .assert hi(os_fname) == hi($), "the fault names cross a page"
+
 ; start the application at K_T1:K_T0 (arguments already in os_args)
 os_launch:
         NORMSEL
@@ -206,17 +261,7 @@ os_launch:
         STI K_RUN, 1
         STI K_EXITCODE, 0
         STI K_LAST, $FF         ; (nothing printed yet)
-        EMP
-        LDX hi(app_return)      ; a top-level RET ends the application
-        PSH
-        LDX lo(app_return)
-        PSH
-        CLR
-        SPG
-        CLR
-        SBK
-        LD2 K_T1, K_T0
-        GTO
+        JP u_start              ; in user mode
 
 ; ---- open / close / read / write ---------------------------------------------------
 

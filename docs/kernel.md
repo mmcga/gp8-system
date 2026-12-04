@@ -49,7 +49,7 @@ it includes.
 
 | File | Contents |
 |---|---|
-| `kernel.asm` | Boot, system calls, the buffer check `u_chkbuf`, tick handler, monitor and HEX loader (the core, `0x0000`–`0x0FFF`) |
+| `kernel.asm` | The kernel entry at `0x0080` (system calls, faults, the gates), starting programs in user mode, boot, the core's system calls, the buffer check `u_chkbuf`, tick handler, monitor and HEX loader (the core, `0x0000`–`0x0FFF`) |
 | `kernel.inc` | The interface for programs: addresses, ABI cells, macros, error and key codes |
 | `fscalls.asm` | File-system and process system calls |
 | `fs.asm` | GPFS: the on-flash format, directories, allocation and recovery. `fs/gpfs.c` is the same format on the host |
@@ -101,9 +101,9 @@ be unchanged except where the change means them to be; the counts may move.
 ## Space
 
 The core must end by `0x1000` (`kernel.asm` asserts it); it now ends at
-`0x0DD0`, leaving 560 bytes. The system area must end by `0x6000`
+`0x0F60`, leaving 160 bytes. The system area must end by `0x6000`
 (`APP_START`, the user-mode boundary of spec/isa.md §12); it ends at
-`0x5CDC`, leaving 804 bytes. It fits because the editors, the assembler,
+`0x5DDC`, leaving 548 bytes. It fits because the editors, the assembler,
 six file utilities and the shell's help text became programs in `/bin`,
 and because the `CALL` macro's use of `CAL` (5 bytes instead of 9 or 11)
 took a quarter off both the OS and the core. Moving `sys_script` and the

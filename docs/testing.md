@@ -104,6 +104,16 @@ Some cases go further:
   from sweeps over every flash write of the operation, which all agreed.
 - **Every system call.** `calls` checks BANK, SEL, PAGE and the stack depth
   after every system call that returns.
+- **User mode.** Every program runs in user mode. `faults_a` and `faults_b`
+  run programs that write a private ABI cell, call into the kernel's code,
+  make a `SYS` with no such call and overflow their stack: each ends with
+  the OS's fault report, and the shell carries on. `hook` sets a tick hook
+  with `k_sethook` that makes system calls itself. `huge` runs a program
+  that fills the application area. `native_call` assembles a program on the
+  GP-8 whose `CALL`s to the kernel and `PRINT` become `SYS`. Among the
+  kernel programs, `hook_sel` sets its hook with `k_sethook` from the
+  monitor, and `mon_oscall` shows that a program the monitor started cannot
+  make the OS's calls.
 
 **Proved code.** `lean/Gp8/Chkbuf.lean` proves properties of `u_chkbuf` from a
 copy of its bytes. The runner checks that copy, and the address it starts

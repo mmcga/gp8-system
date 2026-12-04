@@ -142,7 +142,7 @@ static const SimCase kernel_cases[] = {
     {"hook_sel",    "--type \"mon\\rr\\r\" --max 5000000"},
     {"putsi_x",     "--type \"mon\\rr\\r\""},
     {"noos",        "--type \"mon\\re 1000\\ro\\rr\\r\" --max 30000000"},
-    {"nofs",        "--type \"mon\\rr\\r\" --max 30000000"},
+    {"mon_oscall",  "--type \"mon\\rr\\r\" --max 30000000"},
     {"load_wrap",   "--type \"mon\\rl\\r:020000040001F9\\r"
                     ":10FFF8004142434445464748494A4B4C4D4E4F5071\\r:00000001FF\\r"
                     "d 10000\\rd 20000\\r\" --max 100000000"},
@@ -166,6 +166,15 @@ static const ImageCase image_cases[] = {
      BOOT "\"ls /bin\\rhello\\r\"", NULL, NULL},
     /* a program that fills the application area, 0x6000-0xFFFF */
     {"huge", "--file /bin/huge=" IMAGE_DIR "/huge.asm", BOOT "\"huge\\r\"", NULL, NULL},
+    /* programs run in user mode: a fault ends the program, the OS reports
+       it, and the shell carries on: a write to a private ABI cell, a call
+       into the kernel's code, a SYS with no such call, a stack overflow */
+    {"faults_a", "--file /bin/w=" IMAGE_DIR "/fault_w.asm --file /bin/j=" IMAGE_DIR "/fault_j.asm",
+     BOOT "\"w\\rj\\r\"", NULL, NULL},
+    {"faults_b", "--file /bin/s=" IMAGE_DIR "/fault_s.asm --file /bin/p=" IMAGE_DIR "/fault_p.asm",
+     BOOT "\"s\\rp\\rls\\r\"", NULL, NULL},
+    /* a tick hook set with k_sethook, which makes system calls itself */
+    {"hook", "--file /bin/hook=" IMAGE_DIR "/hook.asm", BOOT "\"hook\\r\"", NULL, NULL},
     {"app", "--app " IMAGE_DIR "/hello.asm", BOOT "\"mon\\rr\\r\"", NULL, NULL},
     {"full", SYS "--file /filler=" T "img_sysfiller.bin", BOOT "\"cp /filler /x\\rls\\r\"", NULL, NULL},
     {"over", "--file /over=" T "img_over.bin", NULL, NULL, NULL},
@@ -295,6 +304,9 @@ static const ImageCase image_cases[] = {
     {"native_asm",
      SYS "--file /src/t.s=" IMAGE_DIR "/native.s --file /h=" T "img_native.asm",
      " --max 200000000 --type \"asm /src/t.s /t\\rls\\r\"", "/t=@/h", NULL},
+    /* the native assembler's CALL to the kernel is SYS n, and PRINT SYS 7 */
+    {"native_call", SYS "--file /c.s=" IMAGE_DIR "/native_call.s",
+     " --max 200000000 --type \"asm /c.s /bin/c\\rc\\r\"", NULL, NULL},
     /* Writing an existing file replaces it only when it is closed: write
        gives /n new contents, and a RESET at any of the 24 flash writes
        leaves either the old contents or the new ones, never a partial

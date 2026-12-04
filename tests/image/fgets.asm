@@ -19,7 +19,7 @@ main:
         STI PATH+4, 0
         STI K_P, PATH
         STI K_A, 0              ; read
-        CALL f_open
+        KCALL f_open
         IFNZ
             KPRINTLN "no /dst"
             CLR
@@ -30,7 +30,7 @@ main:
             MOVM K_A, FH
             STI K_P, BUF
             STI K_B, 40
-            CALL f_gets
+            KCALL f_gets
             MOVM ST_B, K_B
             LD K_A              ; the length
             KPUTHEX
@@ -41,6 +41,6 @@ main:
             LD ST_B
         WHILEZ
         MOVM K_A, FH
-        CALL f_close
+        KCALL f_close
         CLR
         RET

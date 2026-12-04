@@ -11,8 +11,8 @@
         .org APP_START
         BANK 0
         STI K_A, $55
-        CALL k_putsi
+        KCALL k_putsi
         .asciz "ab "
         ST K_A                  ; print X
-        CALL k_puthex           ; expect 55
-        HLT
+        KCALL k_puthex           ; expect 55
+        KEXIT 0
