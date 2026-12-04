@@ -185,6 +185,10 @@ static const ImageCase image_cases[] = {
        /autoexec line "ls /bin", and the shell then runs "ls" */
     {"script_keys", "--file /autoexec=" T "img_autoexec.txt",
      " --max 30000000 --type-delay 100000 --type \"ls\\r\"", NULL},
+    /* A script stops after 255 lines, and says so: line 256 ("ls") does
+       not run */
+    {"script_256", "--file /autoexec=" T "img_256lines.txt",
+     " --max 300000000", NULL},
     {"fgets_reset",
      "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
@@ -685,7 +689,7 @@ static void make_image_inputs(void)
         const char *name;
         size_t len;
         int kind;           /* 0 text, 1 0xFF, 2 mixed, 3 pattern, 4 'x',
-                               5 lines */
+                               5 lines, 6 len empty lines then text */
         const char *text;   /* kind 0 */
     } inputs[] = {
         {"img_notes.txt", 0, 0, "GP-8 notes\nfirst line\nsecond line\n"},
@@ -702,10 +706,12 @@ static void make_image_inputs(void)
         {"img_crossing.txt", 87 * 41 + 20, 5, "the last line, no LF"},
         {"img_script.txt", 0, 0, "ls /bin\nls\n"},
         {"img_autoexec.txt", 0, 0, "ls /bin\n"},
+        {"img_256lines.txt", 255, 6, "ls\n"},
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {
         const char *text = inputs[i].text;
-        size_t len = inputs[i].kind == 0 ? strlen(text) : inputs[i].len;
+        size_t len = inputs[i].kind == 0 ? strlen(text)
+                     : inputs[i].kind == 6 ? inputs[i].len + strlen(text) : inputs[i].len;
         char *data = xmalloc(len + 1), path[PATHLEN];
         uint32_t x = 8;
         for (size_t k = 0; k < len; k++) {
@@ -715,6 +721,9 @@ static void make_image_inputs(void)
             case 1: data[k] = (char)0xFF; break;
             case 2: data[k] = (char)((x >> 16) % 4 == 0 ? 0xFF : (x >> 8) & 0xFF); break;
             case 3: data[k] = (char)(k * 7 + 3); break;
+            case 6:
+                data[k] = k < inputs[i].len ? '\n' : text[k - inputs[i].len];
+                break;
             case 5:
                 data[k] = k >= 87 * 41 ? text[k - 87 * 41]
                           : k % 41 == 40 ? '\n' : (char)('0' + k % 41 % 10);

@@ -165,7 +165,7 @@ sc_next:
         LD sc_on
         BZ .none
         INCM sc_line            ; lines to read
-        BZ .stop                ; (255 lines run)
+        BZ .many                ; (255 lines run)
         PSH
         STI K_P, sc_path
         CLR                     ; (read)
@@ -194,7 +194,7 @@ sc_next:
         LD K_N                  ; the line was cut (over 47 characters):
         IFNZ                    ; stop the script rather than run the
             KPRINTLN "script line too long"   ; part that was read
-            CALL .stop
+.quit:      CALL .stop
             STI sh_line, 0      ; an empty line: a new prompt
             LDX 1
             RET
@@ -207,6 +207,8 @@ sc_next:
         CALL sh_closeall
         LDX 1
         RET
+.many:  KPRINTLN "script too long"      ; (more than 255 lines)
+        J .quit
 .key:   CLI                     ; a key stopped the script: drop it
 .stop:                          ; (at the end, keys typed ahead are kept)
         LDX OSX_BANK
@@ -1145,7 +1147,7 @@ sh_help:
         .asciz " prog [args]  from . or /bin"
         .asciz " run p [args] any path"
         .asciz "system"
-        .asciz " format       erase everything"
+        .asciz " format       erase all"
         .asciz " mon          monitor (o: back)"
         .asciz " cls          clear screen"
         .asciz "line: arrows, Home/End, Del,"

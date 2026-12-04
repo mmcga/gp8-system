@@ -353,6 +353,8 @@ if the load address is at least `APP_START` (`0xB000`), the code is at least
   application's hook; there is no preemption.
 - An application is at most 20KiB (`0xB000`–`0xFFFF`).
 - Files are written from the start, and read sequentially or with `f_seek`.
+- A script runs at most 255 lines; the shell then prints "script too long"
+  and stops it.
 - After a reset, the fault code and the PC of a fault are lost.
 
 The kernel in `kernel/` implements this specification, except where an open

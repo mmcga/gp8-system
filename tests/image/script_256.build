@@ -1,0 +1,4 @@
+tests/tmp/image_script_256.bin: 524288 bytes
+GPFS: /autoexec
+GPFS free: 93 of 94 data sectors (325 KiB)
+exit 0
