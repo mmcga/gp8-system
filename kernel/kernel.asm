@@ -190,7 +190,7 @@ u_entry:
         LTI $80
         BNZ u_fault
         ; ---- SYS n: the call whose slot is n*8 (n = 2-15, the core's), or
-        ; $1000 + (n-$40)*8 (n = $42-$56, the OS's, while the OS runs);
+        ; $1000 + (n-$40)*8 (n = $42-$57, the OS's, while the OS runs);
         ; n = 1 is k_sethook, which has no slot
         POP
         LD K_T0

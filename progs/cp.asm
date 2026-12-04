@@ -6,6 +6,8 @@
         .cvar c_ch
         .cvar c_prev
         .cvar c_cmd, PATH_MAX+1 ; b/<name of a>
+C_LEN = 60
+        .var c_buf, C_LEN       ; the copy's blocks
 main:
         CALL u_init
         STI c_force, 0
@@ -54,43 +56,22 @@ main:
         KCALL f_open
         BNZ u_check
         MOVM u_h2, K_B
-        DO                      ; 16-byte blocks (one handle switch each)
-            STI u_n, 0
-            DO
-                CALL u_get1
-                ST c_ch
-                LD K_B
-                ST c_prev       ; (the read status)
-                BREAKNZ
-                LD c_ch
-                PSH
-                LD u_n
-                ADDI u_info
-                SEL
-                CPY
-                SEL
-                POP
-                WRI
-                INCM u_n
-                EQI 16
-            WHILEZ
-            STI u_i, 0
-            DO
-                LD2 u_i, u_n
-                EQU
-                BREAKNZ
-                MOVM K_A, u_h2
-                LD u_i
-                ADDI u_info
-                RDX
-                ST K_B
-                KCALL f_putc
-                BNZ u_fail2
-                INCM u_i
-            FOREVER
+        DO                      ; blocks of C_LEN bytes
+            MOVM K_A, u_h1
+            STI K_P, c_buf
+            STI K_B, C_LEN
+            KCALL f_read
+            ST u_n
+            MOVM c_prev, K_B    ; (the read status)
             LD u_n
-            EQI 16
-        WHILENZ
+            BREAKZ              ; the end (or E_IO)
+            MOVM K_A, u_h2
+            STI K_P, c_buf
+            MOVM K_B, u_n
+            KCALL f_write
+            BNZ u_fail2
+            LD c_prev
+        WHILEZ                  ; (E_IO: what was read is written)
         LD c_prev               ; a corrupted source: say so (the copy
         EQI E_IO                ; keeps what could be read)
         IFNZ

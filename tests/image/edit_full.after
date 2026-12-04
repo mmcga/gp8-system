@@ -1,6 +1,6 @@
 bin/
-  asm  6697
-  cp  1084
+  asm  6728
+  cp  1062
   df  806
   edit  6801
   help.txt  850
@@ -12,4 +12,4 @@ bin/
 filler  286400
 n  34
 exit 0
-file system checksum FA88C46A
+file system checksum 48BA71A1

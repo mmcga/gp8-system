@@ -2,8 +2,8 @@ abcdefghijkl/
   abcdefghijkl/
     abcdefghijkl/
 bin/
-  asm  6697
-  cp  1084
+  asm  6728
+  cp  1062
   df  806
   edit  6801
   help.txt  850
@@ -13,4 +13,4 @@ bin/
   touch  696
   write  747
 exit 0
-file system checksum 10C0B591
+file system checksum 66753F1A

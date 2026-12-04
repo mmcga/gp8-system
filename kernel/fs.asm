@@ -77,6 +77,7 @@ H_REPL    = 3                   ; writing new contents for an existing file
         .var fs_t
         .var fs_u
         .var fs_v               ; byte argument
+        .var fs_x               ; USTX: the byte to store
         .var fs_st              ; status of fs_rbyte
         .var fs_c0
         .var fs_c1
@@ -213,14 +214,8 @@ SH_ARGMAX = 47
 .endm
 
 .macro USTX                     ; caller RAM[K_T0] <- X; K_T0++
-        PSH
-        LD K_SAVBANK
-        SBK
-        POP
-        STP K_T0
-        LDX FS_BANK
-        SBK
-        INCM K_T0
+        ST fs_x                 ; (CALL itself clobbers X)
+        CALL fs_ustx
 .endm
 
 .macro ULDX                     ; X <- caller RAM[K_T0]
@@ -1988,6 +1983,19 @@ fs_pname:
             INCM fs_k
         FOREVER
         KNEWLINE
+        RET
+
+; caller RAM[K_T0] <- fs_x; K_T0++ (USTX)
+fs_ustx:
+        LD fs_x
+        PSH
+        LD K_SAVBANK
+        SBK
+        POP
+        STP K_T0
+        LDX FS_BANK
+        SBK
+        INCM K_T0
         RET
 
 ; X <- 1 if the table sectors and all data sector headers look erased

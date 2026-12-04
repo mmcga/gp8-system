@@ -46,7 +46,7 @@ the machine. spec/kernel.md §3 describes the interface.
   the application area assembles as the `SYS`, and `PRINT` as `SYS 7`.
 - **The entry at `0x0080`**, in the core so that programs run without the
   OS: it pushes X and reads `CAUSE`. A system call checks `n` (2–15, or
-  `0x42`–`0x55` while the OS runs; 1 is `k_sethook`), pushes the address
+  `0x42`–`0x57` while the OS runs; 1 is `k_sethook`), pushes the address
   of an `RTE` and jumps to the slot, so every call handler works unchanged.
   The boot code moved up to make room.
 - **Starting a program** (the monitor's `r` and the OS's `k_exec` share
@@ -122,8 +122,9 @@ left.
 
 The system area is `0x1000`–`0x5FFF` and programs get `0x6000`–`0xFFFF`,
 40KiB: what moving the tools to `/bin` freed, and `CAL`, went to programs.
-The fault report took 256 bytes of the OS, and the mount's damage checks
-(spec/kernel.md §6.3) 256 more; it has 292 left.
+The fault report took 256 bytes of the OS, the mount's damage checks
+(spec/kernel.md §6.3) 256 more and `f_read`/`f_write` about 110; it has
+185 left.
 
 ## What the Lean model proves
 

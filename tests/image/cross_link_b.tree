@@ -1,8 +1,8 @@
 a  3581
 b  35
 bin/
-  asm  6697
-  cp  1084
+  asm  6728
+  cp  1062
   df  806
   edit  6801
   help.txt  850
@@ -12,4 +12,4 @@ bin/
   touch  696
   write  747
 exit 0
-file system checksum CA036AB0
+file system checksum CFE48A2B

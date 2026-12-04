@@ -1,7 +1,7 @@
 bin/
-  asm  6697
+  asm  6728
   c  38
-  cp  1084
+  cp  1062
   df  806
   edit  6801
   help.txt  850
@@ -12,4 +12,4 @@ bin/
   write  747
 c.s  379
 exit 0
-file system checksum 2DCF6D82
+file system checksum 9D2F3E19

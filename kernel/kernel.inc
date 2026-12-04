@@ -127,7 +127,12 @@ k_script    = $10A0             ; K_P = path of a script: the shell runs
 k_uptime    = $10A8             ; time since the cold boot -> X = K_A =
                                 ;   hundredths (0-99), K_N = seconds bits
                                 ;   0-15, K_P = seconds bits 16-31
-F_NSYSCALLS = 20
+f_read      = $10B0             ; K_A=handle, K_P=buffer, K_B=max (1-255)
+                                ;   -> X=K_A=bytes read, K_B=status (E_EOF
+                                ;   only when nothing was read)
+f_write     = $10B8             ; K_A=handle, K_P=buffer, K_B=count
+                                ;   -> X=K_A=status, K_B=bytes written
+F_NSYSCALLS = 22
 
 ; ---- the kernel's tick (interrupt vector $0008, every TICK_MS) -------------
 ; Cells in bank OSX_BANK (255), the kernel's.  The tick handler updates

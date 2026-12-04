@@ -54,6 +54,45 @@
         JP sys_script
         .org k_uptime
         JP sys_uptime
+        .org f_read
+        JP sys_fileread
+        .org f_write
+        JP sys_filewrite
+
+; X <- 0 if K_A is a handle open for writing (H_WRITE, H_REPL), else
+; the error: no file system, a bad handle, not open for writing
+fs_wrhandle:
+        LD fs_ok
+        IFZ
+            LDX E_NOFS
+            RET
+        ENDIF
+        CALL fs_gethandle
+        IFNZ
+            RET
+        ENDIF
+        LD w_mode
+        LTI H_WRITE
+        IFNZ
+            LDX E_BADF
+            RET
+        ENDIF
+        CLR
+        RET
+
+        .assert $ <= OS_CONPUT, "OS call table overflow"
+        .org OS_CONPUT
+        JP con_put
+        .org OS_LOADED+2        ; (OS_LOADED: erased in the flash)
+        ; The disassembler's mnemonics need a 256-byte boundary: right here
+        ; it costs 8 bytes, wherever the code around it grows.
+        .include "dis_tables.inc"
+        .assert $ <= OS_HELP, "disassembler table overlaps OS_HELP"
+        .org OS_HELP
+        .db "r[addr] run  l load", LF
+        .db "d addr dump  i info", LF
+        .db "e addr erase sector", LF
+        .db "o = back to the OS", LF, 0
 
 ; k_uptime: read the tick's cells until the hundredths did not change
 ; meanwhile (a tick between two reads)
@@ -82,19 +121,6 @@ sys_uptime:
             EQU
         WHILEZ
         LEAVE
-        .assert $ <= OS_CONPUT, "OS call table overflow"
-        .org OS_CONPUT
-        JP con_put
-        .org OS_LOADED+2        ; (OS_LOADED: erased in the flash)
-        ; The disassembler's mnemonics need a 256-byte boundary: right here
-        ; it costs 8 bytes, wherever the code around it grows.
-        .include "dis_tables.inc"
-        .assert $ <= OS_HELP, "disassembler table overlaps OS_HELP"
-        .org OS_HELP
-        .db "r[addr] run  l load", LF
-        .db "d addr dump  i info", LF
-        .db "e addr erase sector", LF
-        .db "o = back to the OS", LF, 0
 
 ; k_script: K_P = path of a script in the caller's RAM (cut after PATH_MAX
 ; characters).  The shell runs its lines, one before each prompt.  The
@@ -433,30 +459,42 @@ sys_fgetc:
 
 sys_fputc:
         FSENTER
-        NEEDFS
-        CALL fs_gethandle
+        CALL fs_wrhandle
         ERRLEAVE
-        LD w_mode
-        LTI H_WRITE             ; not writing (H_WRITE, H_REPL)
-        IFNZ
-            LDX E_BADF
-            FSLEAVE
-        ENDIF
         MOVM fs_v, K_B
         CALL fs_wbyte
         FSLEAVE
 
+; write K_B bytes from the caller's RAM at K_P: X = K_A = status (E_NOSPC
+; when the disk filled), K_B = bytes written
+sys_filewrite:
+        FSENTER
+        CALL fs_wrhandle
+        ERRLEAVE
+        MOVM fs_c0, K_P         ; (K_T0 is used by h_save)
+        STI fs_j, 0
+        DO
+            LD2 fs_j, K_B
+            EQU
+            BREAKNZ
+            MOVM K_T0, fs_c0
+            ULDX
+            ST fs_v
+            CALL fs_wbyte
+            BNZ .end            ; X = E_NOSPC
+            INCM fs_c0
+            INCM fs_j
+        FOREVER
+        CLR
+.end:   PSH
+        MOVM K_B, fs_j
+        POP
+        FSLEAVE
+
 sys_fputs:
         FSENTER
-        NEEDFS
-        CALL fs_gethandle
+        CALL fs_wrhandle
         ERRLEAVE
-        LD w_mode
-        LTI H_WRITE             ; not writing (H_WRITE, H_REPL)
-        IFNZ
-            LDX E_BADF
-            FSLEAVE
-        ENDIF
         MOVM fs_c0, K_P         ; (K_T0 is used by h_save)
         DO
             MOVM K_T0, fs_c0
@@ -470,6 +508,41 @@ sys_fputs:
         CLR
         FSLEAVE
 
+; read up to K_B (1-255) bytes into the caller's RAM at K_P: X = K_A =
+; bytes read, K_B = status (E_EOF only when nothing was read, E_IO where a
+; chain breaks)
+sys_fileread:
+        FSENTER
+        CALL fs_rdhandle
+        BNZ fs_rdfail
+        MOVM K_T0, K_P
+        MOVM K_T1, K_B
+        CALL u_chkbuf
+        BNZ fs_rdbad
+        STI fs_j, 0
+        DO
+            LD2 fs_j, K_B
+            EQU
+            BREAKNZ
+            CALL fs_rbyte
+            ST fs_v
+            LD fs_st
+            BREAKNZ             ; end of file (or E_IO)
+            LD fs_v
+            USTX
+            INCM fs_j
+        FOREVER
+        LD fs_j                 ; K_B = the status, but the end is no
+        ISZ                     ; error while something was read: E_EOF
+        ORI $FE                 ; (1) masked off, E_IO (16) kept
+        PSH
+        LD fs_st
+        POPY
+        AND
+        ST K_B
+        LD fs_j
+        FSLEAVE
+
 ; read a line: X = K_A = length, K_B = status
 sys_fgets:
         FSENTER
@@ -481,7 +554,7 @@ sys_fgets:
         ST K_T1
         CALL u_chkbuf
         IFNZ
-            ST K_B
+fs_rdbad:   ST K_B
 fs_rdfail:                      ; (f_getc, f_gets: the error is in K_B)
             CLR
             FSLEAVE

@@ -119,7 +119,11 @@ Some cases go further:
   into another's: the boot names it, and deleting it frees nothing.
   `cross_link_b` deletes it, mounts again (`mon`, `o`), and shows the first
   write reclaiming its sector while the other file stays whole (read back).
-  `lost` gives a file a directory that does not exist. `chain_loop`,
+  `lost` gives a file a directory that does not exist.
+- **Block reads and writes.** `block` reads a file with `f_read` in blocks
+  across its end, makes the calls `f_read` and `f_write` reject, and writes
+  a file with one `f_write`; `cp` copies with them, so `files` (read back),
+  `full` and `chain_loop` cover them too. `chain_loop`,
   `exec_badlink` and `exec_loop` show the damaged program or file named at
   boot.
 

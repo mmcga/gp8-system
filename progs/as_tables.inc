@@ -269,6 +269,12 @@ as_predef:
         .dw k_script
         .asciz "k_uptime"
         .dw k_uptime
+        .asciz "f_read"
+        .dw f_read
+        .asciz "f_write"
+        .dw f_write
+        .asciz "k_sethook"
+        .dw k_sethook
         .asciz "FI_NAME"
         .dw FI_NAME
         .asciz "FI_SIZE"

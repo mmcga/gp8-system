@@ -1,6 +1,6 @@
 bin/
-  asm  6697
-  cp  1084
+  asm  6728
+  cp  1062
   df  806
   edit  6801
   help.txt  850
@@ -12,4 +12,4 @@ bin/
   z  0
 e  0
 exit 0
-file system checksum DDFFB9E7
+file system checksum C270DD18

@@ -1,6 +1,6 @@
 bin/
-  asm  6697
-  cp  1084
+  asm  6728
+  cp  1062
   df  806
   edit  6801
   fg  131
@@ -13,4 +13,4 @@ bin/
 dst  3580
 src  3587
 exit 0
-file system checksum 52AC8565
+file system checksum A71DB972

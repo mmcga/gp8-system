@@ -173,6 +173,10 @@ static const ImageCase image_cases[] = {
      BOOT "\"w\\rj\\r\"", NULL, NULL},
     {"faults_b", "--file /bin/s=" IMAGE_DIR "/fault_s.asm --file /bin/p=" IMAGE_DIR "/fault_p.asm",
      BOOT "\"s\\rp\\rls\\r\"", NULL, NULL},
+    /* f_read and f_write: blocks, the end of the file, rejected buffers
+       and handles, and a file written in one block */
+    {"block", "--file /n=" T "img_notes.txt --file /bin/bk=" IMAGE_DIR "/block.asm",
+     BOOT "\"bk\\rcat /w\\r\"", NULL, NULL},
     /* a tick hook set with k_sethook, which makes system calls itself */
     {"hook", "--file /bin/hook=" IMAGE_DIR "/hook.asm", BOOT "\"hook\\r\"", NULL, NULL},
     {"app", "--app " IMAGE_DIR "/hello.asm", BOOT "\"mon\\rr\\r\"", NULL, NULL},
