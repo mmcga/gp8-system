@@ -131,10 +131,4 @@ os_parts:
         .dw os_view_start, os_view_end
         .asciz "shell"
         .dw os_shell_start, os_shell_end
-        .asciz "edit"
-        .dw os_edit_start, os_edit_end
-        .asciz "hexedit"
-        .dw os_hexedit_start, os_hexedit_end
-        .asciz "asm"
-        .dw os_asm_start, os_asm_end
         .db 0

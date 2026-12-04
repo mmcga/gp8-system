@@ -1,7 +1,7 @@
 /* gp8fs.c - build GP-8 flash images with a file system, and read them.
  *
- *     gp8fs image -o IMAGE [-k KERNEL] [--app APP] [--file FSPATH=HOSTFILE]...
- *                 [-I DIR]...
+ *     gp8fs image -o IMAGE [-k KERNEL] [--app APP] [--system]
+ *                 [--file FSPATH=HOSTFILE]... [-I DIR]...
  *     gp8fs ls IMAGE [PATH]
  *     gp8fs cat IMAGE PATH
  *     gp8fs tree IMAGE
@@ -15,7 +15,8 @@
  *
  * By default the kernel image is kernel.bin next to this program, and
  * sources are assembled with the kernel directory (../kernel from this
- * program) on the include path, which holds kernel.inc.
+ * program) on the include path, which holds kernel.inc. --system puts the
+ * system's programs in /bin, built from ../progs.
  */
 #include "gpfs.h"
 #include "../asm/asm.h"
@@ -35,8 +36,8 @@
 #define APP_START 0xB000
 
 static const char *usage =
-    "usage: gp8fs image -o IMAGE [-k KERNEL] [--app APP] [--file FSPATH=HOSTFILE]...\n"
-    "                   [-I DIR]...\n"
+    "usage: gp8fs image -o IMAGE [-k KERNEL] [--app APP] [--system]\n"
+    "                   [--file FSPATH=HOSTFILE]... [-I DIR]...\n"
     "       gp8fs ls IMAGE [PATH]\n"
     "       gp8fs cat IMAGE PATH\n"
     "       gp8fs tree IMAGE\n"
@@ -46,6 +47,7 @@ static const char *usage =
     "  -o FILE                the image to write\n"
     "  -k FILE                the kernel image (default: kernel.bin next to gp8fs)\n"
     "  --app FILE             an application at $B000 (.asm or Intel .hex)\n"
+    "  --system               the system's programs and help text in /bin\n"
     "  --file FSPATH=HOSTFILE put a file on the disk; a .asm file is assembled\n"
     "                         into an executable\n"
     "  -I DIR                 an include directory for .asm files\n"
@@ -265,6 +267,19 @@ typedef struct {
     const char *host;
 } FileSpec;
 
+/* A path given again keeps its place and takes the new file. */
+static void add_file(FileSpec *files, int *nfiles, char *fspath, const char *host)
+{
+    int k = 0;
+    while (k < *nfiles && strcmp(files[k].fspath, fspath))
+        k++;
+    if (k == *nfiles)
+        files[(*nfiles)++].fspath = fspath;
+    else
+        free(fspath);
+    files[k].host = host;
+}
+
 static int cmp_str(const void *x, const void *y)
 {
     return strcmp(*(char *const *)x, *(char *const *)y);
@@ -297,12 +312,19 @@ static void collect(Gpfs *fs, const char *path, int id, char ***names, int *n, i
 static int cmd_image(int argc, char **argv)
 {
     const char *output = NULL, *kernel = NULL, *app = NULL;
-    FileSpec *files = xmalloc((size_t)argc * sizeof *files);
+    /* The files --system installs, from progs/ (spec/kernel.md section 4). */
+    static const char *const system_files[] = {
+        "edit.asm", "hexedit.asm", "asm.asm", "cp.asm", "mv.asm", "touch.asm",
+        "df.asm", "write.asm", "recv.asm", "help.txt",
+    };
+    size_t nsystem = sizeof system_files / sizeof system_files[0];
+    FileSpec *files = xmalloc(((size_t)argc + nsystem) * sizeof *files);
     int nfiles = 0;
-    char *kernel_dir = NULL;
+    char *kernel_dir = NULL, *progs_dir = NULL;
     {
         char *parent = path_dirname(prog_dir);
         kernel_dir = path_join(parent, "kernel");
+        progs_dir = path_join(parent, "progs");
         free(parent);
     }
     incs = xmalloc((size_t)(argc + 1) * sizeof *incs);
@@ -321,6 +343,16 @@ static int cmd_image(int argc, char **argv)
             incs[nincs++] = VALUE();
         } else if (!strncmp(s, "-I", 2)) {
             incs[nincs++] = s + 2;
+        } else if (!strcmp(s, "--system")) {
+            for (size_t k = 0; k < nsystem; k++) {
+                const char *name = system_files[k];
+                char *fspath = xmalloc(strlen(name) + 6);
+                strcpy(fspath, "/bin/");
+                strcat(fspath, name);
+                if (ends_with(fspath, ".asm"))
+                    fspath[strlen(fspath) - 4] = 0;
+                add_file(files, &nfiles, fspath, path_join(progs_dir, name));
+            }
         } else if (!strcmp(s, "--file")) {
             const char *spec = VALUE(), *eq = strchr(spec, '=');
             if (!eq || eq == spec || spec[0] != '/')
@@ -328,15 +360,7 @@ static int cmd_image(int argc, char **argv)
             char *fspath = xmalloc((size_t)(eq - spec) + 1);
             memcpy(fspath, spec, (size_t)(eq - spec));
             fspath[eq - spec] = 0;
-            /* A path given again keeps its place and takes the new file. */
-            int k = 0;
-            while (k < nfiles && strcmp(files[k].fspath, fspath))
-                k++;
-            if (k == nfiles)
-                files[nfiles++].fspath = fspath;
-            else
-                free(fspath);
-            files[k].host = eq + 1;
+            add_file(files, &nfiles, fspath, eq + 1);
         } else {
             fprintf(stderr, "gp8fs: unexpected argument %s\n%s", s, usage);
             return 2;

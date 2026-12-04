@@ -1,3 +1,5 @@
 # Sources put into flash images as text: their bytes are part of the
 # recorded file-system listings, so they keep LF line endings everywhere.
 tests/image/*.s text eol=lf
+# Text the system puts on disk images: keep LF line endings everywhere.
+progs/*.txt text eol=lf

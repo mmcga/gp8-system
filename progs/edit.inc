@@ -1,5 +1,6 @@
 ; ============================================================================
-; edit.asm - resident text editor and shared binary editing primitives
+; edit.inc - the text editor (/bin/edit) and the editing primitives the
+; binary editor shares
 ;
 ;   edit file
 ;

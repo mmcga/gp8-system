@@ -1,5 +1,15 @@
 .edit.tmp  11
 bin/
+  asm  7891
+  cp  1318
+  df  973
+  edit  7755
+  help.txt  850
+  hexedit  7755
+  mv  842
+  recv  1062
+  touch  871
+  write  939
 n  34
 exit 0
-file system checksum 1ED576FC
+file system checksum 3DFAD9D0

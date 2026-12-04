@@ -1,4 +1,4 @@
 tests/tmp/image_edit_full.bin: 524288 bytes
-GPFS: /filler, /n
+GPFS: /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write, /filler, /n
 GPFS free: 0 of 94 data sectors (0 KiB)
 exit 0

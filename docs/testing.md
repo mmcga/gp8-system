@@ -71,7 +71,10 @@ and passes after it.
 **Flash images.** Each image case builds a 512KiB image with `gp8fs image`
 from the programs in `tests/image` and data files that the runner writes
 into `tests/tmp` (text, `0xFF` bytes, files of exactly one sector and one
-byte more, and files that fill the disk or overflow it). It compares:
+byte more, and files that fill the disk or overflow it). The cases that run
+the system's programs (`edit`, `cp`, `write`, ...) add them with `--system`;
+the files that fill the disk or the file table are sized for that. It
+compares:
 - the build's output and exit status (`NAME.build`), including the error
   cases: a full disk, a name too long, a program outside the application
   area;

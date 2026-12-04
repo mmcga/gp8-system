@@ -14,7 +14,7 @@ constant named here, for programs to include.
 | Range | Contents |
 |---|---|
 | Page 0, `0x0000`–`0x0FFF` | The kernel core: boot, system calls, tick handler and monitor. This sector is protected (isa.md §3.1) |
-| Page 0, `0x1000`–`0xAFFF` | The system area: the resident OS, shell, editors, viewer and native assembler |
+| Page 0, `0x1000`–`0xAFFF` | The system area: the resident OS, shell and viewer |
 | Page 0, `0xB000`–`0xFFFF` | The application area, 20KiB: the program that runs |
 | Pages 1–6 | GPFS, the file system: 94 sectors of 4KiB |
 | Page 7 | Raw data for applications (`k_fwrite`, `k_ferase`) |
@@ -243,14 +243,35 @@ run without loading the application area:
   being rewritten partly old and partly new, or empty: its new contents
   replace the old ones only when the file is closed (§3.3, `f_open`);
 - **the shell,** which finds programs in the current directory, then in
-  `/bin`;
-- **the text and binary editors, the viewer, and the native assembler.**
-  The editors save a file through a copy: they write `/.edit.tmp` whole,
-  then delete the file and rename the copy to its name. A full disk or a
-  RESET while the copy is written leaves the file as it was; a RESET
-  between the delete and the rename leaves the new text in `/.edit.tmp`,
-  and the next save asks for it to be checked first. Saving therefore
-  needs room for a second copy of the file.
+  `/bin`. Its own commands are `ls`, `cd`, `pwd`, `mkdir`, `rmdir`, `rm`,
+  `cat`, `more`/`view`, `xd`, `dis`, `os`, `run`, `format`, `mon`, `cls`
+  and `help`, which shows the text in `/bin/help.txt` as `cat` would;
+- **the viewer,** behind `more`, `xd`, `dis` and the scrolling of long
+  command output.
+
+**The system's programs.** These are ordinary programs in `/bin`, built
+from `progs/` (`gp8fs image --system` installs them). They use only system
+calls, so a disk without them still boots and runs the shell:
+
+| Program | Use |
+|---|---|
+| `edit f` | The text editor |
+| `hexedit f` | The binary editor (the same program as `edit`, started in its binary mode) |
+| `asm src [out]` | The native assembler |
+| `cp [-f] a b` | Copy a file; `b` may be a directory; `-f` replaces an existing file |
+| `mv a b` | Rename or move a file or directory |
+| `touch f` | Make an empty file, unless `f` exists |
+| `df` | Free space and free file-table entries |
+| `write f` | Type lines into `f`; a line `.` ends |
+| `recv f` | Receive raw text into `f` until ESC; CR and CR LF become LF |
+
+They report errors with the shell's messages, and end with the error as
+their exit code. The editors save a file through a copy: they write
+`/.edit.tmp` whole, then delete the file and rename the copy to its name.
+A full disk or a RESET while the copy is written leaves the file as it
+was; a RESET between the delete and the rename leaves the new text in
+`/.edit.tmp`, and the next save asks for it to be checked first. Saving
+therefore needs room for a second copy of the file.
 
 **Loading programs.** `k_exec` copies a program from its file into the code
 RAM at its load address and runs it. It records which file-table entry it

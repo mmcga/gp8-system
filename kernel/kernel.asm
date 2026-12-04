@@ -11,7 +11,7 @@
 ;                Intel HEX loader that can (re)install everything else
 ;   $1000-$AFFF  the SYSTEM AREA (included at the end): "GPOS" signature,
 ;                OS call table $1010 + 8*n, file system (fs.asm,
-;                fscalls.asm), console, shell, viewer, editor and assembler
+;                fscalls.asm), console, shell and viewer
 ;   $B000-$FFFF  the application area (k_exec loads programs into its code RAM)
 ;
 ; Execution model: one application at a time.  A tick interrupt every
@@ -1342,14 +1342,5 @@ os_shell_start:
         .include "shell.asm"
         .include "inspect.asm"
 os_shell_end:
-os_edit_start:
-        .include "edit.asm"
-os_edit_end:
-os_hexedit_start:
-        .include "hexedit.asm"
-os_hexedit_end:
-os_asm_start:
-        .include "as.asm"
-os_asm_end:
 os_end:
         .assert os_end <= APP_START, "system area overflow"

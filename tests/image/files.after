@@ -1,4 +1,14 @@
 bin/
+  asm  7891
+  cp  1318
+  df  973
+  edit  7755
+  help.txt  850
+  hexedit  7755
+  mv  842
+  recv  1062
+  touch  871
+  write  939
 data/
   a  3580
   b  3581
@@ -9,4 +19,4 @@ m2  9000
 notes  34
 r  34
 exit 0
-file system checksum C5A8BEAB
+file system checksum C5C2BC6D

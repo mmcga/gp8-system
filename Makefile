@@ -26,13 +26,16 @@ FS_BIN = bin/gp8fs$(EXE)
 TEST_BIN = bin/run_tests$(EXE)
 KERNEL_BIN = bin/kernel.bin
 KERNEL_LST = bin/kernel.lst
+SYSTEM_IMG = bin/gp8.img
 
 # A command that runs the assembler from a recipe. cmd.exe will split an
 # unqualified forward-slash path, so the Windows form starts with ".\".
 ASM_RUN = $(ASM_BIN)
+FS_RUN = $(FS_BIN)
 ifeq ($(OS),Windows_NT)
 ifeq ($(findstring /,$(SHELL)),)
 ASM_RUN = .\bin\gp8asm.exe
+FS_RUN = .\bin\gp8fs.exe
 endif
 endif
 
@@ -74,6 +77,13 @@ $(KERNEL_BIN): $(KERNEL_SRC) $(ASM_BIN) | bin
 
 kernel: $(KERNEL_BIN)
 
+# A flash image to boot: the kernel, and the system's programs (progs/) in
+# /bin of an otherwise empty disk.
+$(SYSTEM_IMG): $(KERNEL_BIN) $(FS_BIN) $(wildcard progs/*)
+	$(FS_RUN) image -o $@ --system
+
+image: $(SYSTEM_IMG)
+
 # The test runner drives the tools as separate processes, so it links only
 # against the C library. Run from the repository root; it finds the tools in
 # bin/ and tests/golden, tests/sim and tests/tmp relative to the working
@@ -93,4 +103,4 @@ clean:
 	-$(RM_BIN)
 	-$(TMP_CLEAN)
 
-.PHONY: all test kernel lean clean
+.PHONY: all test kernel image lean clean

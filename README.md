@@ -8,8 +8,9 @@ builds its software up from the instruction set:
   kernel interface.
 - **A cycle-exact simulator, an assembler, a disassembler and a flash image
   builder** in C99, with no other dependencies.
-- **GP8K,** the resident kernel and operating system: file system, shell,
-  editors, a native assembler and a recovery monitor.
+- **GP8K,** the resident kernel and operating system: file system, shell
+  and a recovery monitor, with editors, a native assembler and file
+  utilities as programs on its disk.
 - **A Lean 4 model of the CPU** with machine-checked proofs about it.
 
 ## Build and test
@@ -17,6 +18,7 @@ builds its software up from the instruction set:
 ```sh
 make            # bin/gp8, bin/gp8asm, bin/gp8dis, bin/gp8fs
 make kernel     # bin/kernel.bin, bin/kernel.lst
+make image      # bin/gp8.img: the kernel and the programs in /bin, to boot
 make test       # the whole test suite
 make lean       # the Lean model and proofs (needs Lean 4.36), bin/gp8lean
 ```
@@ -44,6 +46,7 @@ bin/gp8 disk.bin --type 'hello\rls\r'
 | `asm/` | The assembler and disassembler |
 | `lib/` | The assembler's standard macros, and shared definitions |
 | `kernel/` | The GP8K kernel and resident OS |
+| `progs/` | The system's programs for `/bin`: editors, assembler, file utilities |
 | `fs/` | The flash image builder, and the file system's format on the host |
 | `lean/` | The Lean model of the CPU, and the proofs |
 | `tests/` | The test runner and its recorded outputs |

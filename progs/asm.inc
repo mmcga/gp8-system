@@ -1,5 +1,5 @@
 ; ============================================================================
-; as.asm - the resident GP8K native assembler
+; asm.inc - the GP8K native assembler (/bin/asm)
 ;
 ;   asm src [out]        (default out: src without its extension, or
 ;                         src.x if it has none)
@@ -11,7 +11,7 @@
 ; Language (a subset of gp8asm, spec/asm.md):
 ;   label:  MNEMONIC operand    ; comment
 ;   NAME = expression
-;   all 61 instructions; LDX/LDY/LDR take a byte expression
+;   all 65 instructions; LDX/LDY/LDR/SYS take a byte expression
 ;   pseudo-instructions (fixed sizes):
 ;     CALL t (11)  RET (2)  JP t (5)  BZ t / BNZ t (8, far, X kept)
 ;     JR t / BZS t / BNZS t (3, short: -128..127)  LD a (2)

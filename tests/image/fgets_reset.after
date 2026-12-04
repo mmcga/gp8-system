@@ -1,6 +1,16 @@
 bin/
+  asm  7891
+  cp  1318
+  df  973
+  edit  7755
   fg  203
+  help.txt  850
+  hexedit  7755
+  mv  842
+  recv  1062
+  touch  871
+  write  939
 dst  3580
 src  3587
 exit 0
-file system checksum 42AC870D
+file system checksum BEBE1CA3

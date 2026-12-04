@@ -150,10 +150,12 @@ static const SimCase kernel_cases[] = {
 /* Inputs named img_* are made in TMP_DIR by make_image_inputs(). */
 #define T TMP_DIR "/"
 #define BOOT " --max 30000000 --type "
+/* The system's programs in /bin, for the cases that run them */
+#define SYS "--system "
 static const ImageCase image_cases[] = {
     {"empty", "", BOOT "\"ls\\r\"", NULL, NULL},
     {"files",
-     "--file /notes=" T "img_notes.txt --file /r=" T "img_ff.bin --file /e=" T "img_empty.txt"
+     SYS "--file /notes=" T "img_notes.txt --file /r=" T "img_ff.bin --file /e=" T "img_empty.txt"
      " --file /data/ff=" T "img_ff.bin --file /data/mixed=" T "img_mixed.bin"
      " --file /data/a=" T "img_3580.bin --file /data/b=" T "img_3581.bin"
      " --file /r=" T "img_notes.txt",
@@ -162,14 +164,14 @@ static const ImageCase image_cases[] = {
     {"programs", "--file /bin/hello=" IMAGE_DIR "/hello.asm",
      BOOT "\"ls /bin\\rhello\\r\"", NULL, NULL},
     {"app", "--app " IMAGE_DIR "/hello.asm", BOOT "\"mon\\rr\\r\"", NULL, NULL},
-    {"full", "--file /filler=" T "img_filler.bin", BOOT "\"cp /filler /x\\rls\\r\"", NULL, NULL},
+    {"full", SYS "--file /filler=" T "img_sysfiller.bin", BOOT "\"cp /filler /x\\rls\\r\"", NULL, NULL},
     {"over", "--file /over=" T "img_over.bin", NULL, NULL, NULL},
     {"badname", "--file /abcdefghijklm=" T "img_notes.txt", NULL, NULL, NULL},
     {"outside", "--file /bin/low=" IMAGE_DIR "/low.asm", NULL, NULL, NULL},
     /* #4: when `write f` fails on a full disk, the shell deletes f, not the
        file named by what the typed line left where the name was; with any
        text, no partial file is left */
-    {"write_full", "--file /filler=" T "img_filler.bin",
+    {"write_full", SYS "--file /filler=" T "img_sysfiller.bin",
      BOOT "\"write f\\rxxxxxx/filler\\rwrite g\\rhello world\\rls\\r\"", NULL, NULL},
     /* #6: a line ended by LF reports K_B = CR */
     {"lineend", "--file /bin/le=" IMAGE_DIR "/lineend.asm",
@@ -200,30 +202,30 @@ static const ImageCase image_cases[] = {
        16 bits; at 65535 lines the shell says "script too long") */
     {"script_256", "--file /autoexec=" T "img_256lines.txt",
      " --max 300000000", NULL, NULL},
-    /* A full file table (/bin, /autoexec and the 125 files the script
-       makes): new entries get "no space", and a refused rename keeps the
+    /* A full file table (/bin and its 10 files, /autoexec and the 115
+       files the script makes): new entries get "no space", and a refused rename keeps the
        file; after a delete, the next new entry compacts the table */
-    {"table_full", "--file /autoexec=" T "img_fill.txt",
+    {"table_full", SYS "--file /autoexec=" T "img_fill.txt",
      " --max 400000000 --type-delay 1000000000"
      " --type \"df\\rtouch x\\rmv t1 u1\\rmkdir d\\r\"", NULL, NULL},
-    {"table_compact", "--file /autoexec=" T "img_fill.txt",
+    {"table_compact", SYS "--file /autoexec=" T "img_fill.txt",
      " --max 400000000 --type-delay 1000000000"
      " --type \"rm t2\\rtouch x\\rdf\\rmv t1 u1\\r\"", NULL, NULL},
-    /* RESET during that compaction (flash writes 2127-4165): early in the
+    /* RESET during that compaction (flash writes 1957-4005): early in the
        copy, late in it, and while the new entry for x is written. Every
        file that existed survives, t2 stays deleted, and x appears only
        when its entry was complete (a sweep of 49 points agreed) */
-    {"compact_reset_a", "--file /autoexec=" T "img_fill.txt",
-     " --max 400000000 --type-delay 1000000000 --reset-after-writes 2626"
+    {"compact_reset_a", SYS "--file /autoexec=" T "img_fill.txt",
+     " --max 400000000 --type-delay 1000000000 --reset-after-writes 2456"
      " --type \"rm t2\\rtouch x\\rdf\\r\"", NULL, NULL},
-    {"compact_reset_b", "--file /autoexec=" T "img_fill.txt",
-     " --max 400000000 --type-delay 1000000000 --reset-after-writes 3926"
+    {"compact_reset_b", SYS "--file /autoexec=" T "img_fill.txt",
+     " --max 400000000 --type-delay 1000000000 --reset-after-writes 3756"
      " --type \"rm t2\\rtouch x\\rdf\\r\"", NULL, NULL},
-    {"compact_reset_c", "--file /autoexec=" T "img_fill.txt",
-     " --max 400000000 --type-delay 1000000000 --reset-after-writes 4160"
+    {"compact_reset_c", SYS "--file /autoexec=" T "img_fill.txt",
+     " --max 400000000 --type-delay 1000000000 --reset-after-writes 4000"
      " --type \"rm t2\\rtouch x\\rdf\\r\"", NULL, NULL},
     {"fgets_reset",
-     "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
+     SYS "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
      " --type \"cp /src /dst\\rfg\\r\"", NULL, NULL},
     /* f_getc and f_gets report bad handles in K_B */
@@ -239,8 +241,9 @@ static const ImageCase image_cases[] = {
      BOOT "\"big\\r\"", NULL, "12001=12"},
     /* A file whose first sector (18) links to itself: reading stops with
        E_IO (cp says "corrupted file" and keeps what it read), and rm
-       still deletes it */
-    {"chain_loop", "--file /f=" T "img_3581.bin --file /g=" T "img_notes.txt",
+       still deletes it. (The system's files go after /f, so /f keeps its
+       sector) */
+    {"chain_loop", "--file /f=" T "img_3581.bin --file /g=" T "img_notes.txt " SYS,
      BOOT "\"cp /f /h\\rrm /f\\rls\\r\"", NULL, "12001=12"},
     /* Directories /a and /a/b made each other's parent: unreachable from
        the root, they do not stop the file system from working */
@@ -254,7 +257,7 @@ static const ImageCase image_cases[] = {
      BOOT "\"cnt\\rcnt\\rmon\\ro\\rcnt\\r\"", NULL, NULL},
     /* Names of 12 characters and paths of 39 work; 13 and 41 are refused
        ("bad name") */
-    {"paths", "",
+    {"paths", SYS,
      BOOT "\"mkdir /abcdefghijkl\\rmkdir /abcdefghijklm\\rmkdir /abcdefghijkl/abcdefghijkl\\r"
      "mkdir /abcdefghijkl/abcdefghijkl/abcdefghijkl\\r"
      "touch /abcdefghijkl/abcdefghijkl/abcdefghijkl/x\\r\"", NULL, NULL},
@@ -268,7 +271,7 @@ static const ImageCase image_cases[] = {
     /* Empty files and directories: an empty program is not executable, an
        empty directory lists nothing, rmdir refuses a non-empty one and rm
        any directory; f_gets on an empty file gives 00 01 at once */
-    {"empties", "--file /e=" T "img_empty.txt --file /bin/z=" T "img_empty.txt",
+    {"empties", SYS "--file /e=" T "img_empty.txt --file /bin/z=" T "img_empty.txt",
      BOOT "\"cp /e /f\\rz\\rmkdir d\\rls d\\rrmdir /bin\\rrm d\\r\"", NULL, NULL},
     {"fgets_empty", "--file /dst=" T "img_empty.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      BOOT "\"fg\\r\"", NULL, NULL},
@@ -281,25 +284,28 @@ static const ImageCase image_cases[] = {
     /* The monitor's help text is the OS's; without the OS, h says so */
     {"mon_help", "", BOOT "\"mon\\rh\\r\"", NULL, NULL},
     {"mon_help_noos", "", BOOT "\"mon\\re 1000\\rh\\r\"", NULL, NULL},
+    /* The shell's help is /bin/help.txt, shown as cat shows a file */
+    {"help", SYS, BOOT "\"help\\r\"", NULL, NULL},
+    {"help_missing", "", BOOT "\"help\\r\"", NULL, NULL},
     /* The native assembler (asm) and the host assembler produce the same
        executable from the syntax they share */
     {"native_asm",
-     "--file /src/t.s=" IMAGE_DIR "/native.s --file /h=" T "img_native.asm",
+     SYS "--file /src/t.s=" IMAGE_DIR "/native.s --file /h=" T "img_native.asm",
      " --max 200000000 --type \"asm /src/t.s /t\\rls\\r\"", "/t=@/h", NULL},
     /* Writing an existing file replaces it only when it is closed: write
        gives /n new contents, and a RESET at any of the 24 flash writes
        leaves either the old contents or the new ones, never a partial
        file (a sweep agreed; the kernel before this emptied /n at writes
        17-20 and left part of the new text at 21-22) */
-    {"overwrite", "--file /n=" T "img_notes.txt",
+    {"overwrite", SYS "--file /n=" T "img_notes.txt",
      BOOT "\"write /n\\rZZ\\r.\\r\"", "/n=" T "img_zz.txt", NULL},
-    {"overwrite_reset_a", "--file /n=" T "img_notes.txt",
+    {"overwrite_reset_a", SYS "--file /n=" T "img_notes.txt",
      " --max 30000000 --reset-after-writes 17 --type \"write /n\\rZZ\\r.\\r\"",
      "/n=" T "img_notes.txt", NULL},
-    {"overwrite_reset_b", "--file /n=" T "img_notes.txt",
+    {"overwrite_reset_b", SYS "--file /n=" T "img_notes.txt",
      " --max 30000000 --reset-after-writes 21 --type \"write /n\\rZZ\\r.\\r\"",
      "/n=" T "img_notes.txt", NULL},
-    {"overwrite_reset_c", "--file /n=" T "img_notes.txt",
+    {"overwrite_reset_c", SYS "--file /n=" T "img_notes.txt",
      " --max 30000000 --reset-after-writes 24 --type \"write /n\\rZZ\\r.\\r\"",
      "/n=" T "img_zz.txt", NULL},
     /* The text editor saves through /.edit.tmp: an edit is saved whole; on
@@ -307,13 +313,13 @@ static const ImageCase image_cases[] = {
        while the copy is written leaves the old file (and a partial copy),
        and one after the old file is deleted leaves the new text in
        /.edit.tmp (a sweep of all 76 flash writes of a save agreed) */
-    {"edit_save", "--file /n=" T "img_notes.txt",
+    {"edit_save", SYS "--file /n=" T "img_notes.txt",
      BOOT "\"edit /n\\rZZ\\x1bs\\x1bq\\r\"", "/n=" T "img_notes_zz.txt", NULL},
-    {"edit_full", "--file /n=" T "img_notes.txt --file /filler=" T "img_fill93.bin",
+    {"edit_full", SYS "--file /n=" T "img_notes.txt --file /filler=" T "img_fill77.bin",
      BOOT "\"edit /n\\rZZ\\x1bs\\x1bq\\x1bq\\r\"", "/n=" T "img_notes.txt", NULL},
-    {"edit_reset_a", "--file /n=" T "img_notes.txt",
+    {"edit_reset_a", SYS "--file /n=" T "img_notes.txt",
      " --max 30000000 --reset-after-writes 30 --type \"edit /n\\rZZ\\x1bs\"", NULL, NULL},
-    {"edit_reset_b", "--file /n=" T "img_notes.txt",
+    {"edit_reset_b", SYS "--file /n=" T "img_notes.txt",
      " --max 30000000 --reset-after-writes 60 --type \"edit /n\\rZZ\\x1bs\"",
      "/.edit.tmp=" T "img_notes_zz.txt", NULL},
     /* k_uptime and k_edline return with PAGE 0 */
@@ -321,7 +327,7 @@ static const ImageCase image_cases[] = {
     /* k_edline restores the program's cursor setting */
     {"cursor", "--file /bin/cu=" IMAGE_DIR "/cursor.asm",
      BOOT "\"cu\\rab\\r\" --show-output", NULL, NULL},
-    {"write", "", BOOT "\"write w\\rGP-8 notes\\rfirst line\\rsecond line\\r.\\rls\\r\"",
+    {"write", SYS "", BOOT "\"write w\\rGP-8 notes\\rfirst line\\rsecond line\\r.\\rls\\r\"",
      "/w=" T "img_notes.txt", NULL},
 };
 #undef T
@@ -820,7 +826,8 @@ static void make_image_inputs(void)
         {"img_notes.txt", 0, 0, "GP-8 notes\nfirst line\nsecond line\n"},
         {"img_empty.txt", 0, 4, NULL}, {"img_ff.bin", 5000, 1, NULL},
         {"img_mixed.bin", 9000, 2, NULL}, {"img_3580.bin", 3580, 3, NULL},
-        {"img_3581.bin", 3581, 3, NULL}, {"img_filler.bin", 335800, 4, NULL},
+        {"img_3581.bin", 3581, 3, NULL},
+        {"img_sysfiller.bin", 335800 - 16 * 3580, 4, NULL},
         {"img_over.bin", 336521, 4, NULL},
         /* #7: the first line is 53 characters; cut at 47 it would copy to
            /backup/letters/ju */
@@ -832,10 +839,10 @@ static void make_image_inputs(void)
         {"img_script.txt", 0, 0, "ls /bin\nls\n"},
         {"img_autoexec.txt", 0, 0, "ls /bin\n"},
         {"img_256lines.txt", 255, 6, "ls\n"},
-        {"img_fill.txt", 125, 7, "touch t"},
+        {"img_fill.txt", 115, 7, "touch t"},
         {"img_notes_zz.txt", 0, 0, "ZZGP-8 notes\nfirst line\nsecond line\n"},
         {"img_zz.txt", 0, 0, "ZZ\n"},
-        {"img_fill93.bin", 93 * 3580, 4, NULL},
+        {"img_fill77.bin", 77 * 3580, 4, NULL},
         {"img_native.asm", 0, 8, IMAGE_DIR "/native.s"},  /* for gp8fs */
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {

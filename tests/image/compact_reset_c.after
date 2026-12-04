@@ -1,5 +1,15 @@
-autoexec  1267
+autoexec  1157
 bin/
+  asm  7891
+  cp  1318
+  df  973
+  edit  7755
+  help.txt  850
+  hexedit  7755
+  mv  842
+  recv  1062
+  touch  871
+  write  939
 t1  0
 t10  0
 t100  0
@@ -19,17 +29,7 @@ t112  0
 t113  0
 t114  0
 t115  0
-t116  0
-t117  0
-t118  0
-t119  0
 t12  0
-t120  0
-t121  0
-t122  0
-t123  0
-t124  0
-t125  0
 t13  0
 t14  0
 t15  0
@@ -125,4 +125,4 @@ t97  0
 t98  0
 t99  0
 exit 0
-file system checksum 9A0001E9
+file system checksum 7B19C95C

@@ -1,0 +1,33 @@
+files (paths: /a/b, a/b, .., .)
+ ls [dir]     list a directory
+ cd [dir]     change directory
+ pwd          where am I
+ mkdir d      make directory
+ rmdir d      remove if empty
+ rm f         remove a file
+ mv a b       rename / move
+ cp [-f] a b  copy (b: file/dir)
+ touch f      new empty file
+ df           free space
+show
+ cat f        print (long: view)
+ more f, view f  scroll a file
+ xd f         hex dump
+ dis f        disassemble
+ os [part]    inspect the OS
+  (arrows PgUp PgDn, q = back)
+make
+ write f      type lines, '.' ends
+ recv f       paste, ESC ends
+ edit f       text editor
+ hexedit f    hex editor
+ asm src [out]  assembler
+run
+ prog [args]  from . or /bin
+ run p [args] any path
+system
+ format       erase all
+ mon          monitor (o: back)
+ cls          clear screen
+line: arrows, Home/End, Del,
+ Up = last line, Esc = clear

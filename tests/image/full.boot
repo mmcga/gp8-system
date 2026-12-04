@@ -5,9 +5,9 @@
 |no space                        |
 |/> ls                           |
 |bin/                            |
-|filler        327K              |
+|filler        271K              |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=4249 A=03 B=84 SEL=A DEPTH=2 instructions=517959
+state=EXECUTE/WAIT PC=4249 A=03 B=84 SEL=A DEPTH=2 instructions=578481
 waiting for input (INP) and no more input queued
 exit 3

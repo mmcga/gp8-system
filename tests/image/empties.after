@@ -1,7 +1,17 @@
 bin/
+  asm  7891
+  cp  1318
+  df  973
+  edit  7755
+  help.txt  850
+  hexedit  7755
+  mv  842
+  recv  1062
+  touch  871
+  write  939
   z  0
 d/
 e  0
 f  0
 exit 0
-file system checksum 72480574
+file system checksum F22B52C4

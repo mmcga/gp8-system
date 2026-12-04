@@ -26,13 +26,11 @@
         .var sh_ch
         .var sh_cap             ; 1: the running command's output is captured
         .var sh_flag            ; flags of the command (table)
-        .var sh_prev            ; recv: the previous byte
         .var sh_tp, 2           ; table pointer
         .var sh_off, 2          ; xd offset
         .var sh_n
         .var sh_ln, 2           ; script lines still to read (sc_next)
         .var sh_zero
-        .var sh_force           ; cp -f
         .pool main
 
 .macro SHPUT base               ; RAM[base + RAM[sh_i]] <- X  (X kept)
@@ -386,15 +384,6 @@ sh_noarg:
         ENDIF
         RET
 
-sh_need2:
-        CALL sh_need1
-        LD sh_w2
-        IFZ
-            KPRINTLN "2 arguments?"
-            J sh_main
-        ENDIF
-        RET
-
 ; print the message for error K_A (if any) and return to the prompt
 sh_check:
         LD K_A
@@ -427,20 +416,20 @@ sh_perr:
 
 ; ---- commands ---------------------------------------------------------------------------
 
-c_help:                         ; (captured: shown by the viewer)
-        SET16 K_P, sh_help
+c_help:                         ; the help text is a file, shown as cat
+        SET16 sh_tp, .path      ; shows one
+        STI sh_i, 0
         DO
-            CALL k_puts         ; (k_puts leaves K_P as it is)
-            KNEWLINE
-            DO                  ; next line: skip past the NUL
-                LPMP K_P
-                PSH
-                INC16 K_P
-                POP
-            WHILENZ
-            LPMP K_P
-        WHILENZ
-        J sh_main
+            LPMP sh_tp
+            SHPUT sh_cmd
+            BREAKZ
+            INC16 sh_tp
+            INCM sh_i
+        FOREVER
+        STI sh_w1, sh_cmd
+        STI sh_flag, 2
+        J sh_view1
+.path:  .asciz "/bin/help.txt"
 
 c_cls:
         KPUTI FF
@@ -508,24 +497,6 @@ sh_stat1:
         BNZ sh_check
         RET
 
-c_mv:
-        CALL sh_need2
-        MOVM K_P, sh_w1
-        MOVM K_N, sh_w2
-        CALL f_rename
-        J sh_check
-
-c_touch:
-        CALL sh_need1
-        MOVM K_P, sh_w1
-        STI K_N, sh_info
-        CALL f_stat
-        IFZ
-            JP sh_main          ; exists: nothing to do
-        ENDIF
-        CALL sh_open1w
-        J sh_main
-
 ; open sh_w1 for reading -> sh_h1
 sh_open1r:
         MOVM K_P, sh_w1
@@ -533,21 +504,6 @@ sh_open1r:
         CALL f_open
         BNZ sh_check
         MOVM sh_h1, K_B
-        RET
-
-; open sh_w1 for writing -> sh_h1
-sh_open1w:
-        MOVM K_P, sh_w1
-        STI K_A, 1
-        CALL f_open
-        BNZ sh_check
-        MOVM sh_h1, K_B
-        RET
-
-; X = byte from sh_h1, K_B = status
-sh_get1:
-        MOVM K_A, sh_h1
-        CALL f_getc
         RET
 
 c_cat:                          ; print a short file, view a long one
@@ -563,6 +519,7 @@ c_dis:                          ; instruction disassembly (always paged)
         STI sh_flag, 4
 sh_view:
         CALL sh_need1
+sh_view1:
         CALL sh_stat1
         LD sh_info+FI_TYPE
         EQI T_DIR
@@ -587,281 +544,6 @@ sh_view:
         MOVM K_P, sh_info+FI_SIZE+2
         STI K_T0, sh_info       ; title: the file's name
         CALL vw_start
-        J sh_main
-
-; write f: lines from the keyboard until a line "."
-c_write:
-        CALL sh_need1
-        CALL sh_open1w
-        MOVM sh_p, sh_w1        ; the lines are read into sh_line, where
-        STI sh_i, 0             ; the name is: keep it in sh_cmd, for
-        DO                      ; sh_fail1 (f_open took it: it fits)
-            LDP sh_p
-            SHPUT sh_cmd
-            BREAKZ
-            INCM sh_i
-            INCM sh_p
-        FOREVER
-        STI sh_w1, sh_cmd
-        DO
-            STI K_P, sh_line
-            STI K_B, 47
-            CALL k_readln
-            LD sh_line
-            EQI '.'
-            PSH
-            LD sh_line+1
-            ISZ
-            POPY
-            AND
-            BREAKNZ
-            MOVM K_A, sh_h1
-            STI K_P, sh_line
-            CALL f_puts
-            BNZ sh_fail1
-            MOVM K_A, sh_h1
-            STI K_B, LF
-            CALL f_putc
-            BNZ sh_fail1
-        FOREVER
-        J sh_main
-
-; a write into a new file failed (error K_A): close it and delete it, so
-; that no partial file is left behind
-sh_fail1:                       ; the file sh_w1
-        MOVM K_P, sh_w1
-        J sh_wfail
-sh_fail2:                       ; the file sh_w2
-        MOVM K_P, sh_w2
-sh_wfail:                       ; the file K_P
-        MOVM sh_n, K_A
-        CALL sh_closeall
-        CALL f_delete
-        MOVM K_A, sh_n
-        J sh_check
-
-; recv f: raw text until ESC (CR and CR LF become LF)
-c_recv:
-        CALL sh_need1
-        CALL sh_open1w
-        KPRINTLN "send; ESC ends"
-        STI sh_off, 0
-        STI sh_off+1, 0
-        STI sh_prev, 0
-        STI sh_n, 0             ; an error: the rest is read, not written
-        DO
-            CALL k_getc
-            ST sh_ch
-            EQI ESC
-            BREAKNZ
-            LD sh_ch
-            EQI LF
-            IFNZ                ; LF right after CR: already written
-                LD sh_prev
-                EQI CR
-                IFNZ
-                    STI sh_prev, LF
-                    J .next
-                ENDIF
-            ENDIF
-            MOVM sh_prev, sh_ch
-            EQI CR
-            IFNZ
-                STI sh_ch, LF
-            ENDIF
-            LD sh_n
-            BNZ .next
-            MOVM K_A, sh_h1
-            MOVM K_B, sh_ch
-            CALL f_putc
-            ST sh_n
-            BNZ .next
-            INC16 sh_off
-.next:
-        FOREVER
-        MOVM K_N, sh_off
-        MOVM K_N+1, sh_off+1
-        CALL k_putdec16
-        KPRINTLN " bytes"
-        MOVM K_A, sh_n
-        BNZ sh_fail1
-        J sh_main
-
-; cp [-f] a b  (b may be a directory; -f: replace an existing file)
-c_cp:
-        STI sh_force, 0
-        MOVM sh_p, sh_argp
-        LDP sh_p
-        EQI '-'
-        IFNZ
-            INCM sh_p
-            LDP sh_p
-            EQI 'f'
-            IFNZ
-                INCM sh_p
-                LDP sh_p
-                EQI ' '
-                IFNZ
-                    STI sh_force, 1
-                    CALL sh_skipsp
-                    MOVM sh_argp, sh_p
-                ENDIF
-            ENDIF
-        ENDIF
-        CALL sh_need2
-        CALL sh_open1r
-        MOVM K_P, sh_w2         ; into a directory: b/<name of a>
-        STI K_N, sh_info
-        CALL f_stat
-        IFZ
-            LD sh_info+FI_TYPE
-            EQI T_DIR
-            IFNZ
-                CALL sh_join
-                MOVM K_P, sh_w2
-                STI K_N, sh_info
-                CALL f_stat
-            ENDIF
-        ENDIF
-        IFZ                     ; (X = 0: the destination exists)
-            LD sh_force
-            IFZ
-                STI K_A, E_EXIST
-                J sh_check
-            ENDIF
-        ENDIF
-        MOVM K_P, sh_w2
-        STI K_A, 1
-        CALL f_open
-        BNZ sh_check
-        MOVM sh_h2, K_B
-        DO                      ; 16-byte blocks (one handle switch each)
-            STI sh_n, 0
-            DO
-                CALL sh_get1
-                ST sh_ch
-                LD K_B
-                ST sh_prev      ; (the read status)
-                BREAKNZ
-                LD sh_ch
-                PSH
-                LD sh_n
-                ADDI sh_info
-                SEL
-                CPY
-                SEL
-                POP
-                WRI
-                INCM sh_n
-                EQI 16
-            WHILEZ
-            STI sh_i, 0
-            DO
-                LD2 sh_i, sh_n
-                EQU
-                BREAKNZ
-                MOVM K_A, sh_h2
-                LD sh_i
-                ADDI sh_info
-                RDX
-                ST K_B
-                CALL f_putc
-                BNZ sh_fail2
-                INCM sh_i
-            FOREVER
-            LD sh_n
-            EQI 16
-        WHILENZ
-        LD sh_prev              ; a corrupted source: say so (the copy
-        EQI E_IO                ; keeps what could be read)
-        BZ sh_main
-        STI K_A, E_IO
-        J sh_check
-
-; sh_cmd <- sh_w2 + "/" + last component of sh_w1; sh_w2 <- sh_cmd
-sh_join:
-        STI sh_i, 0
-        MOVM sh_p, sh_w2
-        DO
-            LDP sh_p
-            BREAKZ
-            ST sh_ch
-            CALL .put
-            INCM sh_p
-        FOREVER
-        STI sh_ch, '/'
-        CALL .put
-        MOVM sh_p, sh_w1        ; find the last '/' of sh_w1
-        MOVM sh_n, sh_w1
-        DO
-            LDP sh_p
-            BREAKZ
-            EQI '/'
-            IFNZ
-                LD sh_p
-                INC
-                ST sh_n
-            ENDIF
-            INCM sh_p
-        FOREVER
-        MOVM sh_p, sh_n
-        DO
-            LDP sh_p
-            ST sh_ch
-            CALL .put
-            LD sh_ch
-            BREAKZ
-            INCM sh_p
-        FOREVER
-        STI sh_w2, sh_cmd
-        RET
-.put:                           ; sh_cmd[sh_i++] <- sh_ch
-        LD sh_i
-        EQI PATH_MAX+1
-        BNZ sh_toolong
-        LD sh_ch
-        SHPUT sh_cmd
-        INCM sh_i
-        RET
-
-c_df:
-        CALL f_free
-        BNZ sh_check
-        MOVM sh_n, K_B
-        MOVM sh_i, K_N          ; KB = sectors * 3.5 (3580 bytes each)
-        STI K_N, 0
-        STI K_N+1, 0
-        DO                      ; K_N = 7 * sectors
-            LD sh_i
-            BREAKZ
-            LD K_N
-            ADDI 7
-            ST K_N
-            LTI 7
-            PSH
-            LD K_N+1
-            POPY
-            ADD
-            ST K_N+1
-            DECM sh_i
-        FOREVER
-        LD K_N+1                ; / 2
-        BTS
-        ROR
-        PSH
-        LD K_N
-        SHR
-        POPY
-        BOR
-        ST K_N
-        LD K_N+1
-        SHR
-        ST K_N+1
-        CALL k_putdec16
-        KPRINT "K free, "
-        MOVM K_A, sh_n
-        CALL k_putdec
-        KPRINTLN " entries left"
         J sh_main
 
 ; ls [dir]
@@ -1018,32 +700,6 @@ sh_exec:
 
 ; ---- tables -----------------------------------------------------------------------------
 
-; Resident tools run with the application ABI without rewriting flash.
-c_edit:
-        SET16 K_T0, ed_main
-        J sh_tool
-c_hexedit:
-        SET16 K_T0, hx_main
-        J sh_tool
-c_asm:
-        SET16 K_T0, as_main
-sh_tool:
-        LD K_T0
-        PSH
-        LD K_T1
-        PSH
-        MOVM K_N, sh_argp
-        STI K_SAVBANK, SH_BANK
-        LDX FS_BANK
-        SBK
-        CALL x_setargs
-        CALL fs_closeall
-        POP
-        ST K_T1
-        POP
-        ST K_T0
-        JP os_launch
-
 ; name, handler, flags (bit 0: capture the output)
 sh_cmds:
         .asciz "os"
@@ -1051,15 +707,6 @@ sh_cmds:
         .db 0
         .asciz "dis"
         .dw c_dis
-        .db 0
-        .asciz "hexedit"
-        .dw c_hexedit
-        .db 0
-        .asciz "edit"
-        .dw c_edit
-        .db 0
-        .asciz "asm"
-        .dw c_asm
         .db 0
         .asciz "ls"
         .dw c_ls
@@ -1079,12 +726,6 @@ sh_cmds:
         .asciz "rm"
         .dw c_rm
         .db 0
-        .asciz "mv"
-        .dw c_mv
-        .db 0
-        .asciz "cp"
-        .dw c_cp
-        .db 0
         .asciz "cat"
         .dw c_cat
         .db 0
@@ -1097,18 +738,6 @@ sh_cmds:
         .asciz "xd"
         .dw c_xd
         .db 0
-        .asciz "write"
-        .dw c_write
-        .db 0
-        .asciz "recv"
-        .dw c_recv
-        .db 0
-        .asciz "touch"
-        .dw c_touch
-        .db 0
-        .asciz "df"
-        .dw c_df
-        .db 1
         .asciz "run"
         .dw c_run
         .db 0
@@ -1123,46 +752,10 @@ sh_cmds:
         .db 0
         .asciz "help"
         .dw c_help
-        .db 1
+        .db 0
         .asciz "?"
         .dw c_help
-        .db 1
         .db 0
-
-sh_help:
-        .asciz "files (paths: /a/b, a/b, .., .)"
-        .asciz " ls [dir]     list a directory"
-        .asciz " cd [dir]     change directory"
-        .asciz " pwd          where am I"
-        .asciz " mkdir d      make directory"
-        .asciz " rmdir d      remove if empty"
-        .asciz " rm f         remove a file"
-        .asciz " mv a b       rename / move"
-        .asciz " cp [-f] a b  copy (b: file/dir)"
-        .asciz " touch f      new empty file"
-        .asciz " df           free space"
-        .asciz "show"
-        .asciz " cat f        print (long: view)"
-        .asciz " more f, view f  scroll a file"
-        .asciz " xd f         hex dump"
-        .asciz " dis f        disassemble"
-        .asciz " os [part]    inspect the OS"
-        .asciz "  (arrows PgUp PgDn, q = back)"
-        .asciz "make"
-        .asciz " write f      type lines, '.' ends"
-        .asciz " recv f       paste, ESC ends"
-        .asciz " edit f       text editor"
-        .asciz " hexedit f    hex editor"
-        .asciz " asm src [out]  assembler"
-        .asciz "run"
-        .asciz " prog [args]  from . or /bin"
-        .asciz " run p [args] any path"
-        .asciz "system"
-        .asciz " format       erase all"
-        .asciz " mon          monitor (o: back)"
-        .asciz " cls          clear screen"
-        .asciz "line: arrows, Home/End, Del,"
-        .asciz " Up = last line, Esc = clear"
         .db 0
 
 sh_e0:  .asciz "ok"

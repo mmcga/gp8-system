@@ -1,4 +1,4 @@
 tests/tmp/image_compact_reset_a.bin: 524288 bytes
-GPFS: /autoexec
-GPFS free: 93 of 94 data sectors (325 KiB)
+GPFS: /autoexec, /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write
+GPFS free: 77 of 94 data sectors (269 KiB)
 exit 0

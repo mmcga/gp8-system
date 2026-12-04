@@ -8,6 +8,6 @@
 |corrupted file                  |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=4249 A=03 B=84 SEL=A DEPTH=2 instructions=199929
+state=EXECUTE/WAIT PC=4249 A=03 B=84 SEL=A DEPTH=2 instructions=198791
 waiting for input (INP) and no more input queued
 exit 3

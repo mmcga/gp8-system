@@ -1,5 +1,15 @@
 bin/
-filler  332940
+  asm  7891
+  cp  1318
+  df  973
+  edit  7755
+  help.txt  850
+  hexedit  7755
+  mv  842
+  recv  1062
+  touch  871
+  write  939
+filler  275660
 n  34
 exit 0
-file system checksum 67C3738F
+file system checksum 076B586D

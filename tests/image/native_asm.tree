@@ -1,6 +1,16 @@
 bin/
+  asm  7891
+  cp  1318
+  df  973
+  edit  7755
+  help.txt  850
+  hexedit  7755
+  mv  842
+  recv  1062
+  touch  871
+  write  939
 h  66
 src/
   t.s  909
 exit 0
-file system checksum C4E6A947
+file system checksum 8C5A460F

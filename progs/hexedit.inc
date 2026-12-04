@@ -1,5 +1,5 @@
 ; hexedit file: binary-safe gap buffer, hexadecimal / ASCII overwrite modes.
-; Shared buffer and file primitives live in edit.asm. No flash writes until save.
+; Shared buffer and file primitives live in edit.inc. No flash writes until save.
 hx_loop:
         CALL ed_len
         CALL hx_show

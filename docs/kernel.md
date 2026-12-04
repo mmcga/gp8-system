@@ -57,11 +57,22 @@ it includes.
 | `shell.asm` | The shell |
 | `view.asm` | The viewer and disassembly display |
 | `inspect.asm` | The catalog of installed components |
-| `edit.asm` | The text editor and shared file primitives |
-| `hexedit.asm` | The binary editor |
-| `as.asm` | The native assembler |
-| `as_tables.inc`, `dis_tables.inc` | Opcode tables for the native assembler and disassembler |
+| `dis_tables.inc` | Opcode table for the viewer's disassembly |
 | `../lib/media.inc` | Video, audio and timer register names |
+
+The system's programs are in `progs/`, one entry file per program in
+`/bin`, assembled with `kernel/` on the include path (`gp8fs image
+--system`):
+
+| File | Contents |
+|---|---|
+| `edit.asm`, `hexedit.asm` | The two editors: the same code, started at `ed_main` or `hx_main` |
+| `edit.inc` | The text editor and the file primitives the editors share |
+| `hexedit.inc` | The binary editor |
+| `asm.asm`, `asm.inc`, `as_tables.inc` | The native assembler and its opcode table |
+| `cp.asm`, `mv.asm`, `touch.asm`, `df.asm`, `write.asm`, `recv.asm` | File utilities |
+| `util.inc` | What the utilities share: their arguments and the shell's error messages |
+| `help.txt` | The shell's help text |
 
 `as_tables.inc` and `dis_tables.inc` were generated from the opcode table by
 a tool that is not in this repository yet; until it is, edit them by hand
@@ -91,9 +102,9 @@ be unchanged except where the change means them to be; the counts may move.
 
 The core must end by `0x1000` (`kernel.asm` asserts it); it now ends at
 `0x0F70`, leaving 144 bytes. The system area must end by `0xB000`; it ends at
-`0xAF83`, leaving 125 bytes. Most of the system area's room came from
-sharing the end of the file-system calls (`FSLEAVE` jumps to `fs_leave`);
-moving `sys_script` and the monitor's help text out of the core made room
+`0x6941`, leaving 18,111 bytes, since the editors, the assembler, six file
+utilities and the shell's help text became programs in `/bin`. Moving
+`sys_script` and the monitor's help text out of the core made room
 there. A change to the core before `u_chkbuf`
 moves it: update `chkbufAddr` in `lean/Gp8/Chkbuf.lean` (`make test` says
 so).

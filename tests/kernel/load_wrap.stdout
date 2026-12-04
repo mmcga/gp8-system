@@ -8,5 +8,5 @@
 |>                               |
 |                                |
 +--------------------------------+
-state=EXECUTE/WAIT PC=03B8 A=00 B=B9 SEL=A DEPTH=2 instructions=152958
+state=EXECUTE/WAIT PC=03B8 A=00 B=B9 SEL=A DEPTH=2 instructions=151806
 waiting for input (INP) and no more input queued
