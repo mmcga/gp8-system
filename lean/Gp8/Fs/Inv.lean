@@ -12,7 +12,10 @@ repair to do (spec/kernel.md §6.3):
   twice;
 * the chains of different live slots share no sector;
 * every allocated sector belongs to a live slot's chain (no orphans);
-* every sector of a live chain has its count written;
+* the last sector of every live chain has its count written (`fs_walk`
+  finishes it; a sector before it may lack its count, when a RESET came
+  between linking to the next sector and writing this one's count, and
+  reads in full);
 * allocated sectors are data sectors (18-111).
 
 `view_frame` is the tool the theorems use: writes that leave the slots and
@@ -84,8 +87,28 @@ structure Inv (f : Flash) : Prop where
   disjoint : ∀ i j, i < nSlots → j < nSlots → live f i → live f j → i ≠ j →
     ∀ s ∈ chainOf f i, s ∉ chainOf f j
   orphans : ∀ s, (f.secs s).alloc = true → ∃ i, i < nSlots ∧ live f i ∧ s ∈ chainOf f i
-  finished : ∀ i, i < nSlots → live f i → ∀ s ∈ chainOf f i, (f.secs s).count ≠ none
+  finished : ∀ i, i < nSlots → live f i → ∀ s, (chainOf f i).getLast? = some s →
+    (f.secs s).count ≠ none
   range : ∀ s, (f.secs s).alloc = true → secFirst ≤ s ∧ s < secEnd
+
+/-- A walk reads only the allocation marks and links. -/
+theorem walk_congr {secs secs' : Nat → Sector}
+    (h : ∀ s, (secs' s).alloc = (secs s).alloc ∧ (secs' s).next = (secs s).next) :
+    ∀ n first, walk secs' n first = walk secs n first
+  | 0, _ => rfl
+  | _ + 1, none => rfl
+  | n + 1, some s => by
+    simp only [walk, (h s).1, (h s).2, walk_congr h n]
+
+theorem chainOk_congr {secs secs' : Nat → Sector}
+    (h : ∀ s, (secs' s).alloc = (secs s).alloc ∧ (secs' s).next = (secs s).next) :
+    ∀ {first : Option Nat} {c : List Nat}, ChainOk secs first c → ChainOk secs' first c
+  | none, [], _ => trivial
+  | some s, t :: rest, hc => by
+    obtain ⟨rfl, ha, hn, hr⟩ := hc
+    exact ⟨rfl, by rw [(h s).1]; exact ha, by rw [(h s).2]; exact hn, chainOk_congr h hr⟩
+  | none, _ :: _, hc => by simp [ChainOk] at hc
+  | some _, [], hc => by simp [ChainOk] at hc
 
 theorem walk_length (secs : Nat → Sector) : ∀ n first, (walk secs n first).length ≤ n
   | 0, _ => by simp [walk]

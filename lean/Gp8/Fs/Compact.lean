@@ -1,7 +1,7 @@
 import Gp8.Fs.Rename
 
 /-!
-# GPFS crash safety, part 9: two tables, and compaction
+# GPFS crash safety, part 10: two tables, and compaction
 
 The table of entries lives in one of two flash sectors (16 and 17). Each
 starts with a header, `GPFS` and a generation byte. When the table fills,
@@ -15,8 +15,8 @@ other's; the repair then erases the other (`REP_TAB`).
   `Disk.active` is the table `fs_mount` picks, and `Disk.flash` the
   one-table `Flash` that every other part of the model is about.
 * `runD_active`: every update other than a compaction writes through the
-  active table, so the theorems about `Flash` (replace, delete, rename)
-  hold for the disk as they are.
+  active table, so the theorems about `Flash` (create, replace, delete,
+  rename) hold for the disk as they are.
 * `compact_steps`: with a RESET after any number of a compaction's
   writes, mounting finds the old table or the compacted one
   (`compacted`); `view_compacted` and `compacted_inv`: the compacted table
@@ -138,8 +138,8 @@ theorem runD_op (D : Disk) (t : Bool) (ps : List Prim) :
 
 /-- **Updates are through the active table.** Writes of the one-table
 model through the active table leave it active, and the disk mounts as
-the `Flash` they leave: so `replace_crash`, `delete_crash` and
-`rename_crash` hold for the disk. -/
+the `Flash` they leave: so `create_crash`, `replace_crash`,
+`delete_crash` and `rename_crash` hold for the disk. -/
 theorem runD_active (d : Disk) (ps : List Prim) :
     (runD d (ps.map (.op d.active))).active = d.active ∧
       (runD d (ps.map (.op d.active))).flash = run d.flash ps := by

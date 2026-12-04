@@ -10,13 +10,13 @@ every allocated data sector that no live slot's chain reaches (`fs_walk`
 with `fs_wr` set).
 
 `repair_ok`: on a flash that is `Repairable` (the live slots that are not
-superseded have finished, disjoint chains), the repair leaves a
-well-formed file system (`Inv`), and every file reads as before.
+superseded have disjoint chains), the repair leaves a well-formed file
+system (`Inv`), and every file reads as before.
 
-The kernel's repair also finishes a last sector whose count was never
-written (a file being written when the RESET came); `Repairable` asks for
-written counts, so that step has nothing to do here and is left out until
-new files are modelled. The kernel notes at most four superseded slots;
+Between the kills and the erases, `fs_walk` finishes each live chain's last
+sector whose count was never written (a file being written when the RESET
+came): it writes the count `fs_count` measures, which reads the same
+bytes, and the seal. The kernel notes at most four superseded slots;
 the states these theorems reach have at most one.
 -/
 
@@ -33,23 +33,36 @@ def superseded (f : Flash) (i : Nat) : Bool :=
 def reached (f : Flash) (s : Nat) : Bool :=
   (List.range nSlots).any fun i => decide (live f i) && (chainOf f i).contains s
 
-/-- The repair's writes: the superseded slots killed, then the sectors no
-live chain reaches erased. -/
+/-- The repair's writes: the superseded slots killed; each live chain's
+last sector finished if its count was never written (its count, as
+`fs_count` measures it, then its seal); then the sectors no live chain
+reaches erased. -/
 def killOps (f : Flash) : List Prim := ((List.range nSlots).filter (superseded f)).map Prim.kill
 
 def eraseOps (f : Flash) : List Prim :=
   ((List.range' secFirst (secEnd - secFirst)).filter
     fun s => (f.secs s).alloc && !reached f s).map Prim.erase
 
-def repairOps (f : Flash) : List Prim := killOps f ++ eraseOps (run f (killOps f))
+def finishSec (f : Flash) (s : Nat) : List Prim :=
+  if (f.secs s).count = none then [.count s (f.secs s).data.length, .seal s] else []
+
+def finishOps (f : Flash) : List Prim :=
+  ((List.range nSlots).filter fun i => decide (live f i)).flatMap fun i =>
+    match (chainOf f i).getLast? with
+    | some s => finishSec f s
+    | none => []
+
+def repairOps (f : Flash) : List Prim :=
+  let f1 := run f (killOps f)
+  let f2 := run f1 (finishOps f1)
+  killOps f ++ finishOps f1 ++ eraseOps f2
 
 /-- What a RESET can leave and the repair puts right: the live slots that
-are not superseded have finished chains (counts written) that share no
-sector; allocated sectors are data sectors. -/
+are not superseded have chains (allocated sectors, each linking to the
+next) that share no sector; allocated sectors are data sectors. -/
 structure Repairable (g : Flash) : Prop where
   chain : ∀ i, i < nSlots → live g i → superseded g i = false →
-    ChainOk g.secs (g.slots i).first (chainOf g i) ∧ (chainOf g i).Nodup ∧
-      ∀ s ∈ chainOf g i, (g.secs s).count ≠ none
+    ChainOk g.secs (g.slots i).first (chainOf g i) ∧ (chainOf g i).Nodup
   disjoint : ∀ i j, i < nSlots → j < nSlots → live g i → live g j →
     superseded g i = false → superseded g j = false → i ≠ j → ∀ s ∈ chainOf g i, s ∉ chainOf g j
   range : ∀ s, (g.secs s).alloc = true → secFirst ≤ s ∧ s < secEnd
@@ -107,6 +120,114 @@ theorem superseded_true {f : Flash} {i j : Nat} (hl : live f i) (hj : j < nSlots
     (hlj : live f j) (he : (f.slots j).id = (f.slots i).id) : superseded f i = true := by
   simp only [superseded, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_range]
   exact ⟨hl, j, hj, by simp [hij, hlj, he]⟩
+
+/-! ## Finishing last sectors -/
+
+/-- `g` is `f` with some counts that were never written written as
+measured: the same slots, links, marks and data. -/
+def Finishing (f g : Flash) : Prop :=
+  g.slots = f.slots ∧ ∀ s, (g.secs s).alloc = (f.secs s).alloc ∧
+    (g.secs s).next = (f.secs s).next ∧ (g.secs s).data = (f.secs s).data ∧
+    ((g.secs s).count = (f.secs s).count ∨
+      ((f.secs s).count = none ∧ (g.secs s).count = some (f.secs s).data.length))
+
+theorem finishing_refl (f : Flash) : Finishing f f := ⟨rfl, fun _ => ⟨rfl, rfl, rfl, Or.inl rfl⟩⟩
+
+/-- A finishing write: the measured count of a sector without one, or a
+seal. -/
+def FinishWrite (f : Flash) (p : Prim) : Prop :=
+  ∃ s, (f.secs s).count = none ∧ (p = .count s (f.secs s).data.length ∨ p = .seal s)
+
+theorem finishing_run (f : Flash) : ∀ (g : Flash) (ps : List Prim), Finishing f g →
+    (∀ p ∈ ps, FinishWrite f p) → Finishing f (run g ps)
+  | _, [], h, _ => h
+  | g, p :: ps, h, hps => by
+    apply finishing_run f (apply g p) ps _ (fun q hq => hps q (by simp [hq]))
+    obtain ⟨s, hs, hp⟩ := hps p (by simp)
+    obtain ⟨h1, h2⟩ := h
+    refine ⟨by rw [apply_slots_of_sec g p (by rcases hp with rfl | rfl <;> simp [Prim.sec])]; exact h1,
+      fun u => ?_⟩
+    by_cases e : u = s
+    · subst e
+      obtain ⟨a1, a2, a3, a4⟩ := h2 u
+      rcases hp with rfl | rfl
+      · simp only [apply, Prim.sec, Prim.onSec, upd_same]
+        exact ⟨a1, a2, a3, Or.inr ⟨hs, by simp⟩⟩
+      · simp only [apply, Prim.sec, Prim.onSec, upd_same]
+        exact ⟨a1, a2, a3, a4⟩
+    · rw [apply_secs_other g p u (by rcases hp with rfl | rfl <;> simp [Prim.sec, Ne.symm e])]
+      exact h2 u
+
+theorem Finishing.visible {f g : Flash} (h : Finishing f g) (s : Nat) :
+    (g.secs s).visible = (f.secs s).visible := by
+  obtain ⟨a1, a2, a3, a4⟩ := h.2 s
+  unfold Sector.visible
+  rcases a4 with a4 | ⟨a4, a5⟩
+  · rw [a4, a3]
+  · rw [a4, a5, a3]; simp
+
+theorem Finishing.walk {f g : Flash} (h : Finishing f g) (n : Nat) (first : Option Nat) :
+    walk g.secs n first = walk f.secs n first :=
+  walk_congr (fun s => ⟨(h.2 s).1, (h.2 s).2.1⟩) n first
+
+theorem finishOps_mem (f : Flash) : ∀ p ∈ finishOps f, FinishWrite f p := by
+  intro p hp
+  simp only [finishOps, List.mem_flatMap] at hp
+  obtain ⟨i, -, hp⟩ := hp
+  split at hp
+  · rename_i s _
+    unfold finishSec at hp
+    split at hp
+    · rename_i hc
+      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hp
+      exact ⟨s, hc, hp⟩
+    · simp at hp
+  · simp at hp
+
+/-- Writes of counts and seals never unwrite a count, and a count written
+is there. -/
+theorem run_count (g : Flash) (ps : List Prim)
+    (hps : ∀ p ∈ ps, (∃ s c, p = .count s c) ∨ ∃ s, p = .seal s) (s : Nat)
+    (h : (g.secs s).count ≠ none ∨ ∃ c, Prim.count s c ∈ ps) : ((run g ps).secs s).count ≠ none := by
+  induction ps generalizing g with
+  | nil => rcases h with h | ⟨c, hc⟩; exact h; simp at hc
+  | cons p ps ih =>
+    rw [run_cons]
+    apply ih _ (fun q hq => hps q (by simp [hq]))
+    have keep : (g.secs s).count ≠ none → ((apply g p).secs s).count ≠ none := by
+      intro hg
+      rcases hps p (by simp) with ⟨t, c, rfl⟩ | ⟨t, rfl⟩
+      · by_cases e : s = t
+        · subst e; simp [apply, Prim.sec, Prim.onSec]
+        · rw [apply_secs_other g _ s (by simp [Prim.sec, Ne.symm e])]; exact hg
+      · by_cases e : s = t
+        · subst e; simp [apply, Prim.sec, Prim.onSec]; exact hg
+        · rw [apply_secs_other g _ s (by simp [Prim.sec, Ne.symm e])]; exact hg
+    rcases h with h | ⟨c, hc⟩
+    · exact Or.inl (keep h)
+    · rcases List.mem_cons.mp hc with e | e
+      · subst e; left; simp [apply, Prim.sec, Prim.onSec]
+      · exact Or.inr ⟨c, e⟩
+
+/-- After the finishing writes, every live chain's last sector has its
+count. -/
+theorem finish_last (f : Flash) (i s : Nat) (hi : i < nSlots) (hl : live f i)
+    (hs : (chainOf f i).getLast? = some s) :
+    ((run f (finishOps f)).secs s).count ≠ none := by
+  apply run_count
+  · intro p hp
+    obtain ⟨t, -, hp⟩ := finishOps_mem f p hp
+    rcases hp with rfl | rfl
+    · exact Or.inl ⟨t, _, rfl⟩
+    · exact Or.inr ⟨t, rfl⟩
+  · by_cases hc : (f.secs s).count = none
+    · right
+      refine ⟨(f.secs s).data.length, ?_⟩
+      simp only [finishOps, List.mem_flatMap, List.mem_filter, List.mem_range, decide_eq_true_eq]
+      refine ⟨i, ⟨hi, hl⟩, ?_⟩
+      rw [hs]
+      simp [finishSec, hc]
+    · exact Or.inl hc
 
 /-! ## The repair restores the invariant -/
 
@@ -177,44 +298,66 @@ theorem repair_ok (g : Flash) (hr : Repairable g) : Inv (repair g) ∧ view (rep
     | some w =>
       simp only [Option.map_some, fileAt, contents, k1, (sl1 w).2.1, (sl1 w).2.2.1,
         (sl1 w).2.2.2.1, (sl1 w).2.2.2.2]
+  -- the finishing
+  have fin := finishing_run f1 f1 (finishOps f1) (finishing_refl f1) (finishOps_mem f1)
+  have last3 := finish_last f1
+  generalize hf3 : run f1 (finishOps f1) = f3 at fin last3
+  have walk3 := fin.walk
+  have ch3 : ∀ i, chainOf f3 i = chainOf f1 i := by
+    intro i; unfold chainOf; rw [fin.1, walk3]
+  have hold3 : ∀ x i, holds f3 x i ↔ holds f1 x i := by intro x i; simp [holds, fin.1]
+  have hv3 : view f3 = view f1 := by
+    funext x
+    unfold view
+    rw [winner_congr f1 f3 x (hold3 x)]
+    cases winner f1 x with
+    | none => rfl
+    | some w =>
+      simp only [Option.map_some, fileAt, contents, fin.1, walk3]
+      rw [flatMap_congr' (fun s _ => fin.visible s)]
+  have alloc3 : ∀ s, (f3.secs s).alloc = (g.secs s).alloc := by
+    intro s; rw [(fin.2 s).1, k1]
   -- the erases
-  have hrep : repair g = run f1 (eraseOps f1) := by
-    unfold repair repairOps killOps; rw [run_append, hf1]
+  have hrep : repair g = run f3 (eraseOps f3) := by
+    have hk : run g (killOps g) = f1 := by unfold killOps; exact hf1
+    unfold repair repairOps
+    simp only [run_append, hk, hf3]
   generalize hl : (List.range' secFirst (secEnd - secFirst)).filter
-    (fun s => (f1.secs s).alloc && !reached f1 s) = l
-  have hE : eraseOps f1 = l.map Prim.erase := by unfold eraseOps; rw [hl]
-  obtain ⟨e1, e2⟩ := run_erases f1 l
+    (fun s => (f3.secs s).alloc && !reached f3 s) = l
+  have hE : eraseOps f3 = l.map Prim.erase := by unfold eraseOps; rw [hl]
+  obtain ⟨e1, e2⟩ := run_erases f3 l
   rw [hrep, hE]
-  generalize hf2 : run f1 (l.map Prim.erase) = f2 at e1 e2
+  generalize hf2 : run f3 (l.map Prim.erase) = f2 at e1 e2
+  have live3 : ∀ i, live f3 i ↔ live f1 i := by intro i; simp [live, fin.1]
   -- a live chain's sectors are reached, so not erased
-  have reached_of : ∀ i s, i < nSlots → live f1 i → s ∈ chainOf f1 i → s ∉ l := by
+  have reached_of : ∀ i s, i < nSlots → live f3 i → s ∈ chainOf f3 i → s ∉ l := by
     intro i s hi hl1 hs hm
     rw [← hl] at hm
     simp only [List.mem_filter, Bool.and_eq_true, Bool.not_eq_true'] at hm
-    have : reached f1 s = true := by
+    have : reached f3 s = true := by
       simp only [reached, List.any_eq_true, List.mem_range, Bool.and_eq_true, decide_eq_true_eq,
         List.contains_iff_mem]
       exact ⟨i, hi, hl1, hs⟩
     rw [this] at hm; simp at hm
-  have kch : ∀ i, i < nSlots → live f1 i →
-      ChainOk f1.secs (f1.slots i).first (chainOf f1 i) ∧ (chainOf f1 i).Nodup ∧
-        ∀ s ∈ chainOf f1 i, (f1.secs s).count ≠ none := by
-    intro i hi hl1
-    obtain ⟨hg, hs⟩ := (kept i).mp hl1
-    obtain ⟨c1, c2, c3⟩ := hr.chain i hi hg hs
-    rw [ch1, k1, (sl1 i).2.1]
-    exact ⟨c1, c2, c3⟩
-  have sec2 : ∀ i, i < nSlots → live f1 i → ∀ s ∈ chainOf f1 i, f2.secs s = f1.secs s := by
+  have kch : ∀ i, i < nSlots → live f3 i →
+      ChainOk f3.secs (f3.slots i).first (chainOf f3 i) ∧ (chainOf f3 i).Nodup := by
+    intro i hi hl3
+    obtain ⟨hg, hs⟩ := (kept i).mp ((live3 i).mp hl3)
+    obtain ⟨c1, c2⟩ := hr.chain i hi hg hs
+    rw [ch3, ch1, fin.1, (sl1 i).2.1]
+    refine ⟨chainOk_congr (fun s => ?_) c1, c2⟩
+    rw [(fin.2 s).1, (fin.2 s).2.1, k1]; exact ⟨rfl, rfl⟩
+  have sec2 : ∀ i, i < nSlots → live f3 i → ∀ s ∈ chainOf f3 i, f2.secs s = f3.secs s := by
     intro i hi hl1 s hs; rw [e2 s]; simp [reached_of i s hi hl1 hs]
-  have ch2 : ∀ i, i < nSlots → live f1 i → chainOf f2 i = chainOf f1 i := by
+  have ch2 : ∀ i, i < nSlots → live f3 i → chainOf f2 i = chainOf f3 i := by
     intro i hi hl1
     exact chainOf_frame (kch i hi hl1).1 (by rw [e1]) (sec2 i hi hl1)
-  have live2 : ∀ i, live f2 i ↔ live f1 i := by intro i; simp [live, e1]
+  have live2 : ∀ i, live f2 i ↔ live f3 i := by intro i; simp [live, e1]
   refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · -- one live slot per file
     intro x i j hi hj hhi hhj
-    have hi1 : holds f1 x i := by simpa [holds, e1] using hhi
-    have hj1 : holds f1 x j := by simpa [holds, e1] using hhj
+    have hi1 : holds f1 x i := (hold3 x i).mp (by simpa [holds, e1] using hhi)
+    have hj1 : holds f1 x j := (hold3 x j).mp (by simpa [holds, e1] using hhj)
     obtain ⟨hgi, hsi⟩ := (kept i).mp hi1.1
     obtain ⟨hgj, hsj⟩ := (kept j).mp hj1.1
     have he : (g.slots j).id = (g.slots i).id := by
@@ -224,16 +367,16 @@ theorem repair_ok (g : Flash) (hr : Repairable g) : Inv (repair g) ∧ view (rep
     · exact h
     · rw [superseded_true hgj hi h hgi he.symm] at hsj; cases hsj
   · intro i hi hl2
-    have hl1 := (live2 i).mp hl2
-    rw [ch2 i hi hl1]
-    obtain ⟨c1, c2, _⟩ := kch i hi hl1
-    exact ⟨by rw [e1]; exact chainOk_frame c1 (sec2 i hi hl1), c2⟩
+    have hl3 := (live2 i).mp hl2
+    rw [ch2 i hi hl3]
+    obtain ⟨c1, c2⟩ := kch i hi hl3
+    exact ⟨by rw [e1]; exact chainOk_frame c1 (sec2 i hi hl3), c2⟩
   · intro i j hi hj hli hlj hij s hs
-    have hli1 := (live2 i).mp hli
-    have hlj1 := (live2 j).mp hlj
-    rw [ch2 i hi hli1] at hs; rw [ch2 j hj hlj1]
-    obtain ⟨hgi, hsi⟩ := (kept i).mp hli1
-    obtain ⟨hgj, hsj⟩ := (kept j).mp hlj1
+    have hli3 := (live2 i).mp hli
+    have hlj3 := (live2 j).mp hlj
+    rw [ch2 i hi hli3, ch3] at hs; rw [ch2 j hj hlj3, ch3]
+    obtain ⟨hgi, hsi⟩ := (kept i).mp ((live3 i).mp hli3)
+    obtain ⟨hgj, hsj⟩ := (kept j).mp ((live3 j).mp hlj3)
     rw [ch1] at hs ⊢
     exact hr.disjoint i j hi hj hgi hgj hsi hsj hij s hs
   · intro s hs
@@ -241,8 +384,8 @@ theorem repair_ok (g : Flash) (hr : Repairable g) : Inv (repair g) ∧ view (rep
     by_cases hm : s ∈ l
     · simp [hm] at hs
     · simp only [hm, ite_false] at hs
-      have hrange := hr.range s (by rw [← k1]; exact hs)
-      cases hreach : reached f1 s with
+      have hrange := hr.range s (by rw [← alloc3]; exact hs)
+      cases hreach : reached f3 s with
       | false =>
         exfalso; apply hm; rw [← hl]
         simp only [List.mem_filter, List.mem_range'_1, Bool.and_eq_true, Bool.not_eq_true']
@@ -253,18 +396,19 @@ theorem repair_ok (g : Flash) (hr : Repairable g) : Inv (repair g) ∧ view (rep
         obtain ⟨i, hi, hl1, hsi⟩ := hreach
         exact ⟨i, hi, (live2 i).mpr hl1, by rw [ch2 i hi hl1]; exact hsi⟩
   · intro i hi hl2 s hs
-    have hl1 := (live2 i).mp hl2
-    rw [ch2 i hi hl1] at hs
-    rw [sec2 i hi hl1 s hs]
-    exact (kch i hi hl1).2.2 s hs
+    have hl3 := (live2 i).mp hl2
+    rw [ch2 i hi hl3] at hs
+    rw [sec2 i hi hl3 s (List.mem_of_getLast? hs)]
+    rw [ch3] at hs
+    exact last3 i s hi ((live3 i).mp hl3) hs
   · intro s hs
     rw [e2 s] at hs
     by_cases hm : s ∈ l
     · simp [hm] at hs
     · simp only [hm, ite_false] at hs
-      exact hr.range s (by rw [← k1]; exact hs)
+      exact hr.range s (by rw [← alloc3]; exact hs)
   · -- the view
-    rw [← hv1]
+    rw [← hv1, ← hv3]
     apply view_frame' e1
     intro x w hw
     obtain ⟨hw', hh⟩ := mem_of_winner hw
@@ -296,9 +440,7 @@ theorem repairable_map {f g : Flash} (hinv : Inv f) (src : Nat → Nat)
     obtain ⟨c1, c2⟩ := ch i hi hl hs
     obtain ⟨h1, h2, -⟩ := hsrc i hi hl hs
     rw [c1]
-    refine ⟨c2, (hinv.chain (src i) h1 h2).2, fun s hm => ?_⟩
-    rw [hsec i hi hl hs s hm]
-    exact hinv.finished (src i) h1 h2 s hm
+    exact ⟨c2, (hinv.chain (src i) h1 h2).2⟩
   · intro i j hi hj hli hlj hsi hsj hij s hs
     rw [(ch i hi hli hsi).1] at hs
     rw [(ch j hj hlj hsj).1]

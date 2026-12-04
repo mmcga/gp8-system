@@ -348,8 +348,7 @@ theorem repairable_old {f g : Flash} (hinv : Inv f) (S : List Nat)
     have hl' := (hlive i).mp hl
     rw [ch i hi hl', hslot i hl']
     obtain ⟨c1, c2⟩ := hinv.chain i hi hl'
-    refine ⟨chainOk_frame c1 (fun s hs => hsec s (out i hi hl' s hs)), c2, fun s hs => ?_⟩
-    rw [hsec s (out i hi hl' s hs)]; exact hinv.finished i hi hl' s hs
+    exact ⟨chainOk_frame c1 (fun s hs => hsec s (out i hi hl' s hs)), c2⟩
   · intro i j hi hj hli hlj _ _ hij s hs
     rw [ch i hi ((hlive i).mp hli)] at hs; rw [ch j hj ((hlive j).mp hlj)]
     exact hinv.disjoint i j hi hj ((hlive i).mp hli) ((hlive j).mp hlj) hij s hs
@@ -467,19 +466,16 @@ theorem replace_repair (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
       rcases (live_r w).mp hl with ewj | ⟨ewi, hlf⟩ | ⟨ewi, hli⟩
       · rw [ewj, chain_j]
         have hf : (r.slots j).first = first := by rw [rslots, hsl j (by omega), n1]
-        refine ⟨?_, hnd, ?_⟩
-        · rw [hf]; apply chainOk_frame g1c
-          intro s hs'; rw [e2 s (fun hm => live_out i hi hx.1 s hm hs'), hs]
-        · intro s hs'
-          rw [e2 s (fun hm => live_out i hi hx.1 s hm hs'), hs]; exact g1n s hs'
+        refine ⟨?_, hnd⟩
+        rw [hf]; apply chainOk_frame g1c
+        intro s hs'; rw [e2 s (fun hm => live_out i hi hx.1 s hm hs'), hs]
       · have ewj : w ≠ j := by intro e; subst e; exact hjf hlf
         rw [chain_r w ewi ewj hlf hw]
         have hfw : (r.slots w).first = (f.slots w).first := by rw [rslots, hsl w ewi, n2 w ewj, g1sl]
         obtain ⟨c1, c2⟩ := hinv.chain w hw hlf
         have agree : ∀ s ∈ chainOf f w, r.secs s = f.secs s := fun s hs' => by
           rw [e2 s (hinv.disjoint w i hw hi hlf hx.1 ewi s hs'), hs, g1o s (live_out w hw hlf s hs')]
-        refine ⟨by rw [hfw]; exact chainOk_frame c1 agree, c2, fun s hs' => ?_⟩
-        rw [agree s hs']; exact hinv.finished w hw hlf s hs'
+        exact ⟨by rw [hfw]; exact chainOk_frame c1 agree, c2⟩
       · rw [ewi, i_sup hli] at hsup; cases hsup
     · intro a b ha hb hla hlb hsa hsb hab s hsa'
       have kept : ∀ w, w < nSlots → live r w → superseded r w = false →

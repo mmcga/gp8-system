@@ -15,6 +15,10 @@ The kernel's writes, in its order (`kernel/fs.asm`):
 * `replaceOps`: `f_close` of a file opened to replace an existing one
   (`fs_commit`): the new contents, the new entry (with the old one's id,
   parent and name), then the old entry killed, then its sectors erased.
+* `createOps`: `f_open` of a new file and its writes to `f_close`: the
+  entry, with no first sector (`fs_newent`); at the first byte, the first
+  sector allocated and recorded in the entry (`fs_wbyte`); then the data as
+  `writeChain` writes it.
 * `deleteOps`: `f_delete` (`sys_fdelete`): the entry killed, then its
   sectors erased (`fs_freechain`).
 * `renameOps`: `f_rename` (`sys_frename`): a new entry with the old one's
@@ -52,6 +56,12 @@ def replaceOps (i j x parent : Nat) (name : String) (pairs : List (Nat × List B
     (old : List Nat) : List Prim :=
   writeChain pairs ++ newEntry j x parent .file name (pairs.head?.map Prod.fst) ++ [.kill i] ++
     old.map .erase
+
+/-- A new file `x`, its entry in slot `j`, written with `pairs`. -/
+def createOps (j x parent : Nat) (name : String) : List (Nat × List Byte) → List Prim
+  | [] => newEntry j x parent .file name none
+  | (s, d) :: rest => newEntry j x parent .file name none ++ [.alloc s, .field j (.first s)] ++
+      (secBytes s d ++ writeRest s d rest)
 
 /-- `f_delete` of the entry in slot `i`, whose chain is `old`. -/
 def deleteOps (i : Nat) (old : List Nat) : List Prim := .kill i :: old.map .erase
