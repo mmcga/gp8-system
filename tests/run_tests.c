@@ -269,6 +269,10 @@ static const ImageCase image_cases[] = {
      BOOT "\"df\\rrm /b\\rdf\\r\"", NULL, "14001=13"},
     {"cross_link_b", "--file /a=" T "img_3581.bin --file /b=" T "img_notes.txt " SYS,
      BOOT "\"rm /b\\rmon\\ro\\rmkdir /d\\rdf\\rls\\r\"", "/a=" T "img_3581.bin", "14001=13"},
+    /* The table's header overwritten: no file system. Every file command
+       fails with "no file system" and the shell carries on */
+    {"nofs", "--file /a=" T "img_notes.txt", BOOT "\"ls\\rcat /a\\rmkdir /d\\rcd /\\rls\\r\"",
+     NULL, "10000=00"},
     /* /b's directory (id $77) does not exist: mounting names b as lost */
     {"lost", "--file /a=" T "img_3581.bin --file /b=" T "img_notes.txt " SYS,
      BOOT "\"ls\\r\"", NULL, "10062=77"},
@@ -941,15 +945,14 @@ static int run_log(const char *what, const char *cmd, const char *log)
 }
 
 /* The listing of an image's file system, and an FNV-1a checksum of the
- * file-system area (flash pages 1-6), into path. */
+ * file-system area (flash pages 1-6), into path. A listing that fails (an
+ * image with no file system) is recorded like any other, with its exit
+ * status. */
 static bool list_image(const char *what, const char *image, const char *path)
 {
     char cmd[CMDBUF];
     snprintf(cmd, sizeof cmd, "%s tree %s", fs_exe, image);
-    if (run_log(what, cmd, path) != 0) {
-        fail("%s: gp8fs tree failed (see %s)", what, path);
-        return false;
-    }
+    run_log(what, cmd, path);
     size_t n;
     char *flash = read_all(image, &n);
     if (!flash || n != 0x80000)

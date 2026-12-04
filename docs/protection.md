@@ -123,8 +123,9 @@ left.
 The system area is `0x1000`–`0x5FFF` and programs get `0x6000`–`0xFFFF`,
 40KiB: what moving the tools to `/bin` freed, and `CAL`, went to programs.
 The fault report took 256 bytes of the OS, the mount's damage checks
-(spec/kernel.md §6.3) 256 more and `f_read`/`f_write` about 110; it has
-185 left.
+(spec/kernel.md §6.3) 256 more and `f_read`/`f_write` about 110; turning the viewer's constant output
+and the file calls' prologue into calls won back 350, and it has 537
+left.
 
 ## What the Lean model proves
 

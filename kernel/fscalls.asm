@@ -290,8 +290,7 @@ os_launch:
 ; ---- open / close / read / write ---------------------------------------------------
 
 sys_fopen:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         LD K_A                  ; mode 0 = read, 1 = write; nothing else
         GTI 1
         IFNZ
@@ -406,8 +405,7 @@ sys_fopen:
         FSLEAVE
 
 sys_fclose:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         CALL fs_gethandle
         ERRLEAVE
         CALL fs_close
@@ -415,6 +413,21 @@ sys_fclose:
 
 ; the end of every file-system call (FSLEAVE): X = K_A, PAGE 0, the
 ; caller's bank
+; system-call prologue for the calls that need a mounted file system:
+; FSENTER, then leave the call itself with E_NOFS unless mounted
+fs_enter:
+        GBK
+        ST K_SAVBANK
+        LDX FS_BANK
+        SBK
+        LD fs_ok
+        IFNZ
+            RET
+        ENDIF
+        POP                     ; (our return address)
+        POP
+        LDX E_NOFS
+        ST K_A
 fs_leave:
         CLR
         SPG
@@ -606,8 +619,7 @@ fs_rdfail:                      ; (f_getc, f_gets: the error is in K_B)
 
 ; move the reader K_A to byte K_B:K_N (24 bit); beyond the end: the end
 sys_fseek:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         CALL fs_gethandle
         ERRLEAVE
         LD w_mode
@@ -728,8 +740,7 @@ sys_fseek:
 ; ---- names ----------------------------------------------------------------------------
 
 sys_fdelete:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         CALL fs_prepare
         MOVM K_T0, K_P
         CALL fs_lookup
@@ -776,8 +787,7 @@ sys_fdelete:
 
 ; rename / move K_P -> K_N
 sys_frename:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         CALL fs_prepare
         MOVM K_T0, K_P
         CALL fs_lookup
@@ -885,8 +895,7 @@ sys_frename:
         FSLEAVE
 
 sys_fmkdir:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         CALL fs_prepare
         MOVM K_T0, K_P
         CALL fs_lookup
@@ -911,8 +920,7 @@ sys_fmkdir:
 ; ---- directories ------------------------------------------------------------------------
 
 sys_freaddir:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         MOVM K_T0, K_N          ; the 17-byte info buffer must fit
         STI K_T1, FI_LEN
         CALL u_chkbuf
@@ -969,8 +977,7 @@ sys_freaddir:
         FSLEAVE
 
 sys_fstat:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         MOVM K_T0, K_N          ; the 17-byte info buffer must fit
         STI K_T1, FI_LEN
         CALL u_chkbuf
@@ -992,8 +999,7 @@ sys_fstat:
         FSLEAVE
 
 sys_fchdir:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         MOVM K_T0, K_P
         CALL fs_lookup
         ERRLEAVE
@@ -1014,8 +1020,7 @@ sys_fchdir:
 
 ; the current directory as an absolute path into K_P (K_B bytes)
 sys_fgetcwd:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         LD K_B
         IFNZ
             MOVM K_T0, K_P
@@ -1080,8 +1085,7 @@ sys_fgetcwd:
 
 ; K_N <- free data sectors, K_B <- free table entries
 sys_ffree:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         STI K_N, 0
         STI K_N+1, 0
         STI fs_s, SEC_FIRST
@@ -1201,8 +1205,7 @@ x_ah    = x_a+1
 
 ; run the program file K_P with arguments K_N
 sys_exec:
-        FSENTER
-        NEEDFS
+        CALL fs_enter           ; (E_NOFS unless mounted)
         MOVM K_T0, K_P
         CALL fs_lookup
         ERRLEAVE

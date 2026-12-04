@@ -56,6 +56,7 @@ VW_ROWS  = 7                    ; content rows
         .var vw_origin, 2       ; displayed code address (G8 header / flash)
         .var vw_skip            ; file header bytes omitted from disassembly
         .var vw_size            ; decoded instruction size: 1 or 2
+        .var vw_ret, 2          ; vw_outi: its return address
         .pool main
 
 .macro VOUT                     ; output X (raw or through the console)
@@ -63,9 +64,9 @@ VW_ROWS  = 7                    ; content rows
         CALL vw_out
 .endm
 
-.macro VOUTI c
-        LDX \c
-        VOUT
+.macro VOUTI c                  ; output the constant c
+        CALL vw_outi
+        .db \c
 .endm
 
 ; ---- entry from the shell ---------------------------------------------------
@@ -298,6 +299,17 @@ vw_done:
 
 ; ---- helpers ----------------------------------------------------------------
 
+; output the byte that follows the CALL (VOUTI), and return after it
+vw_outi:
+        SAVERET vw_ret
+        LD2 vw_ret+1, vw_ret
+        LPM                     ; (PAGE is 0 in the viewer)
+        ST vw_o
+        INC16 vw_ret
+        LD vw_ret+1
+        PSH
+        LD vw_ret
+        PSH
 vw_out:
         LD vw_sink
         IFNZ

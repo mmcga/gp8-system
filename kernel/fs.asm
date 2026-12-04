@@ -142,14 +142,6 @@ SH_ARGMAX = 47
         J fs_leave              ; (one copy of the rest)
 .endm
 
-.macro NEEDFS                   ; fail with E_NOFS unless mounted
-        LD fs_ok
-        IFZ
-            LDX E_NOFS
-            FSLEAVE
-        ENDIF
-.endm
-
 .macro ERRLEAVE                 ; X != 0: leave with that error
         IFNZ
             FSLEAVE

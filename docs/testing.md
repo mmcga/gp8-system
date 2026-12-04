@@ -119,7 +119,9 @@ Some cases go further:
   into another's: the boot names it, and deleting it frees nothing.
   `cross_link_b` deletes it, mounts again (`mon`, `o`), and shows the first
   write reclaiming its sector while the other file stays whole (read back).
-  `lost` gives a file a directory that does not exist.
+  `lost` gives a file a directory that does not exist. `nofs` has no
+  file system at all: every file command fails with "no file system", and
+  the shell carries on.
 - **Block reads and writes.** `block` reads a file with `f_read` in blocks
   across its end, makes the calls `f_read` and `f_write` reject, and writes
   a file with one `f_write`; `cp` copies with them, so `files` (read back),
