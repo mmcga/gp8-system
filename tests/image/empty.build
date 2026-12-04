@@ -1,0 +1,4 @@
+tests/tmp/image_empty.bin: 524288 bytes
+GPFS: (no files)
+GPFS free: 94 of 94 data sectors (328 KiB)
+exit 0

@@ -7,9 +7,9 @@ make test
 ```
 
 The only tool needed is a C compiler (and `make`). The suite drives the
-`gp8asm`, `gp8dis` and `gp8` programs that `make` builds in `bin/`, and the
-kernel image `bin/kernel.bin`, as separate processes, so no test framework
-or scripting language is required.
+`gp8asm`, `gp8dis`, `gp8` and `gp8fs` programs that `make` builds in
+`bin/`, and the kernel image `bin/kernel.bin`, as separate processes, so no
+test framework or scripting language is required.
 
 ## Layout
 
@@ -25,6 +25,8 @@ or scripting language is required.
 | `tests/golden/kernel.stdout`, `.stderr`, `.exit` | Recorded kernel boot into the monitor. |
 | `tests/kernel/*.asm` | Programs that run on the kernel. |
 | `tests/kernel/*.stdout`, `*.stderr`, `*.exit` | Their recorded output. |
+| `tests/image/*.asm` | Programs put into flash images. |
+| `tests/image/*.build`, `*.tree`, `*.boot`, `*.after` | Recorded image builds, listings and boots. |
 | `tests/tmp/` | Per-run output (ignored by git). |
 
 ## What is checked
@@ -58,6 +60,24 @@ read), and compares the display, final state and exit status with the
 recorded output. A kernel fix adds a program here that fails before the fix
 and passes after it.
 
+**Flash images.** Each image case builds a 512KiB image with `gp8fs image`
+from the programs in `tests/image` and data files that the runner writes
+into `tests/tmp` (text, `0xFF` bytes, files of exactly one sector and one
+byte more, and files that fill the disk or overflow it). It compares:
+- the build's output and exit status (`NAME.build`), including the error
+  cases: a full disk, a name too long, a program outside the application
+  area;
+- the `gp8fs tree` listing with a checksum of the file-system area, pages
+  1–6 (`NAME.tree`), which pins every byte the builder wrote;
+- for the cases that boot: the display after typing the case's commands
+  (`NAME.boot`), and the listing and checksum of the flash the simulator
+  saved (`NAME.after`), which pins what the kernel wrote.
+
+The `files` case also has the kernel copy a file with `cp` and requires the
+copy, read back with `gp8fs cat`, to equal the original byte for byte. The
+images were checked byte for byte against the original toolchain's image
+builder when `gp8fs` was written.
+
 Text products are recorded with LF line endings. The tools write listings,
 HEX files and messages in text mode, so the runner turns CR LF into LF before
 comparing; the binary is compared byte for byte.
@@ -68,7 +88,9 @@ The assembler and simulator goldens were recorded from the build before the
 assembler modules were split (the later `quirks` case was checked against
 that build separately). For those tools an output change is a bug, not a
 test update. The kernel goldens change whenever the kernel is changed on
-purpose. When an output change is intended, regenerate the goldens with:
+purpose, and so do the image boots, whose displays and instruction counts
+come from the kernel. When an output change is intended, regenerate the
+goldens with:
 
 ```
 bin/run_tests --record

@@ -1,0 +1,4 @@
+tests/tmp/image_files.bin: 524288 bytes
+GPFS: /data/a, /data/b, /data/ff, /data/mixed, /e, /notes, /r
+GPFS free: 84 of 94 data sectors (293 KiB)
+exit 0

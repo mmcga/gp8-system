@@ -1,0 +1,2 @@
+gp8fs: cannot put /abcdefghijklm (34 bytes) on the disk: bad name abcdefghijklm
+exit 1

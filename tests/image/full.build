@@ -1,0 +1,4 @@
+tests/tmp/image_full.bin: 524288 bytes
+GPFS: /filler
+GPFS free: 0 of 94 data sectors (0 KiB)
+exit 0

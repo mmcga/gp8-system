@@ -1,0 +1,11 @@
+bin/
+data/
+  a  3580
+  b  3581
+  ff  5000
+  mixed  9000
+e  0
+notes  34
+r  34
+exit 0
+file system checksum E3D9D84B

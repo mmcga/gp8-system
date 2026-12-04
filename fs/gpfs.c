@@ -1,0 +1,393 @@
+/* gpfs.c - the GP8K flash file system, host side (see gpfs.h). */
+#include "gpfs.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_ENTRIES (GPFS_SLOTS - 1)
+
+static bool fail(Gpfs *fs, const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(fs->err, sizeof fs->err, fmt, ap);
+    va_end(ap);
+    return false;
+}
+
+/* Programming NOR flash can only clear bits. */
+static void prog(Gpfs *fs, long addr, uint8_t value)
+{
+    fs->f[addr] &= value;
+}
+
+static long sector_addr(int s)
+{
+    return (long)s * GPFS_SECTOR;
+}
+
+static long entry_addr(Gpfs *fs, int slot)
+{
+    return sector_addr(GPFS_TAB0 + fs->tab) + slot * 32L;
+}
+
+/* A sector number that lies inside the flash (corrupt links may not). */
+static bool in_flash(int s)
+{
+    return s >= 0 && sector_addr(s) < GPFS_FLASH_SIZE;
+}
+
+/* ---- the table ---------------------------------------------------------- */
+
+void gpfs_format(uint8_t *flash)
+{
+    memset(flash + sector_addr(GPFS_TAB0), 0xFF,
+           (size_t)(GPFS_SEC_END - GPFS_TAB0) * GPFS_SECTOR);
+    memcpy(flash + sector_addr(GPFS_TAB0), "GPFS\0", 5);
+}
+
+bool gpfs_mount(Gpfs *fs, uint8_t *flash)
+{
+    bool ok[2];
+    int gen[2];
+    fs->f = flash;
+    fs->err[0] = 0;
+    for (int t = 0; t < 2; t++) {
+        const uint8_t *h = flash + sector_addr(GPFS_TAB0 + t);
+        ok[t] = memcmp(h, "GPFS", 4) == 0;
+        gen[t] = h[4];
+    }
+    if (!ok[0] && !ok[1])
+        return fail(fs, "no file system");
+    if (ok[0] && ok[1])
+        fs->tab = gen[1] == ((gen[0] + 1) & 0xFF) ? 1 : 0;
+    else
+        fs->tab = ok[0] ? 0 : 1;
+    return true;
+}
+
+static void decode(Gpfs *fs, int slot, GpfsEntry *e)
+{
+    const uint8_t *p = fs->f + entry_addr(fs, slot);
+    e->slot = slot;
+    e->id = p[1];
+    e->parent = p[2];
+    e->type = p[3];
+    e->first = p[4];
+    memcpy(e->name, p + 8, GPFS_NAMELEN);
+    e->name[GPFS_NAMELEN] = 0;          /* the name ends at its first NUL */
+}
+
+/* The live entries, in table order. */
+static int entries(Gpfs *fs, GpfsEntry *out)
+{
+    int n = 0;
+    for (int slot = 1; slot < GPFS_SLOTS; slot++)
+        if (fs->f[entry_addr(fs, slot)] == GPFS_LIVE)
+            decode(fs, slot, &out[n++]);
+    return n;
+}
+
+static void root(GpfsEntry *e)
+{
+    memset(e, 0, sizeof *e);
+    e->type = GPFS_T_DIR;
+    e->first = GPFS_FREE;
+    strcpy(e->name, "/");
+}
+
+/* The entry with this id; when ids repeat (a corrupt table), the last. */
+static const GpfsEntry *by_id(const GpfsEntry *ents, int n, int id)
+{
+    const GpfsEntry *found = NULL;
+    for (int i = 0; i < n; i++)
+        if (ents[i].id == id)
+            found = &ents[i];
+    return found;
+}
+
+bool gpfs_lookup(Gpfs *fs, const char *path, GpfsEntry *out)
+{
+    GpfsEntry ents[MAX_ENTRIES], node;
+    int n = entries(fs, ents);
+    bool have = true;
+    root(&node);
+    for (const char *p = path; *p;) {
+        if (*p == '/') {
+            p++;
+            continue;
+        }
+        size_t len = strcspn(p, "/");
+        if (!have || node.type != GPFS_T_DIR)
+            return false;
+        if (len == 1 && p[0] == '.') {
+            /* stay */
+        } else if (len == 2 && p[0] == '.' && p[1] == '.') {
+            if (node.parent == 0 || node.id == 0) {
+                root(&node);
+            } else {
+                const GpfsEntry *up = by_id(ents, n, node.parent);
+                if (!up)
+                    return false;
+                node = *up;
+            }
+        } else {
+            have = false;
+            for (int i = 0; i < n; i++)
+                if (ents[i].parent == node.id && strlen(ents[i].name) == len &&
+                    !memcmp(ents[i].name, p, len)) {
+                    node = ents[i];
+                    have = true;
+                    break;
+                }
+        }
+        p += len;
+    }
+    if (have && out)
+        *out = node;
+    return have;
+}
+
+int gpfs_children(Gpfs *fs, int id, GpfsEntry *out)
+{
+    GpfsEntry ents[MAX_ENTRIES];
+    int n = entries(fs, ents), k = 0;
+    for (int i = 0; i < n; i++)
+        if (ents[i].parent == id)
+            out[k++] = ents[i];
+    return k;
+}
+
+/* ---- data --------------------------------------------------------------- */
+
+/* The sectors of a chain, at most GPFS_SEC_END of them. */
+static int chain(Gpfs *fs, int first, int *out)
+{
+    int n = 0;
+    for (int s = first; s != GPFS_FREE && n < GPFS_SEC_END && in_flash(s);
+         s = fs->f[sector_addr(s) + 1])
+        out[n++] = s;
+    return n;
+}
+
+/* The data bytes in sector s. An unfinalized sector is measured as the
+ * kernel measures it: up to its last byte that is not 0xFF, or its last
+ * cleared 0xFF marker, whichever is later. */
+static int count(Gpfs *fs, int s)
+{
+    const uint8_t *b = fs->f + sector_addr(s);
+    int n = b[2] | b[3] << 8;
+    if (n != 0xFFFF)
+        return n < GPFS_DATA ? n : GPFS_DATA;
+    n = 0;
+    for (int i = GPFS_DATA - 1; i >= 0; i--)
+        if (b[GPFS_DATA_OFF + i] != 0xFF) {
+            n = i + 1;
+            break;
+        }
+    for (int i = GPFS_DATA - 1; i >= 0; i--)
+        if (!(b[4 + i / 8] & (1 << (i % 8)))) {
+            if (i + 1 > n)
+                n = i + 1;
+            break;
+        }
+    return n;
+}
+
+long gpfs_size(Gpfs *fs, const GpfsEntry *e)
+{
+    int secs[GPFS_SEC_END];
+    long total = 0;
+    if (e->type != GPFS_T_FILE)
+        return 0;
+    for (int i = 0, n = chain(fs, e->first, secs); i < n; i++)
+        total += count(fs, secs[i]);
+    return total;
+}
+
+uint8_t *gpfs_read(Gpfs *fs, const GpfsEntry *e, size_t *len)
+{
+    int secs[GPFS_SEC_END];
+    if (e->type != GPFS_T_FILE)
+        return NULL;
+    uint8_t *data = malloc((size_t)gpfs_size(fs, e) + 1);
+    size_t at = 0;
+    if (!data)
+        return NULL;
+    for (int i = 0, n = chain(fs, e->first, secs); i < n; i++) {
+        int c = count(fs, secs[i]);
+        memcpy(data + at, fs->f + sector_addr(secs[i]) + GPFS_DATA_OFF, (size_t)c);
+        at += (size_t)c;
+    }
+    *len = at;
+    return data;
+}
+
+int gpfs_free_sectors(Gpfs *fs)
+{
+    int n = 0;
+    for (int s = GPFS_SEC_FIRST; s < GPFS_SEC_END; s++)
+        n += fs->f[sector_addr(s)] == GPFS_FREE;
+    return n;
+}
+
+/* ---- writing ------------------------------------------------------------ */
+
+static int free_slot(Gpfs *fs)
+{
+    for (int slot = 1; slot < GPFS_SLOTS; slot++) {
+        const uint8_t *p = fs->f + entry_addr(fs, slot);
+        int k = 0;
+        while (k < 32 && p[k] == 0xFF)
+            k++;
+        if (k == 32)
+            return slot;
+    }
+    return -1;
+}
+
+static int new_id(Gpfs *fs)
+{
+    GpfsEntry ents[MAX_ENTRIES];
+    int n = entries(fs, ents);
+    for (int id = 1; id < 255; id++) {
+        int i = 0;
+        while (i < n && ents[i].id != id)
+            i++;
+        if (i == n)
+            return id;
+    }
+    return -1;
+}
+
+static int alloc_sector(Gpfs *fs)
+{
+    for (int s = GPFS_SEC_FIRST; s < GPFS_SEC_END; s++)
+        if (fs->f[sector_addr(s)] == GPFS_FREE) {
+            prog(fs, sector_addr(s), GPFS_LIVE);
+            return s;
+        }
+    return -1;
+}
+
+/* Add an entry to directory parent. */
+static bool add(Gpfs *fs, int parent, const char *name, int type, int first)
+{
+    size_t len = strlen(name);
+    if (len < 1 || len > GPFS_NAMELEN || strchr(name, '/'))
+        return fail(fs, "bad name %s", name);
+    int slot = free_slot(fs);
+    if (slot < 0)
+        return fail(fs, "file table full (compaction is done by the GP-8)");
+    int eid = new_id(fs);
+    if (eid < 0)
+        return fail(fs, "out of ids");
+    long a = entry_addr(fs, slot);
+    uint8_t head[8] = {0xFF, (uint8_t)eid, (uint8_t)parent, (uint8_t)type,
+                       (uint8_t)first, 0xFF, 0xFF, 0xFF};
+    for (int i = 0; i < 8; i++)
+        prog(fs, a + i, head[i]);
+    for (int i = 0; i < GPFS_NAMELEN; i++)
+        prog(fs, a + 8 + i, (size_t)i < len ? (uint8_t)name[i] : 0);
+    prog(fs, a, GPFS_LIVE);
+    return true;
+}
+
+#define PATH_MAX_LEN 1024
+
+/* The directory a new entry at path goes in, and the entry's name (empty
+ * when the path names the root; add() checks it). */
+static bool parent_of(Gpfs *fs, const char *path, int *parent, char *name)
+{
+    const char *start = path, *end = path + strlen(path);
+    while (*start == '/')
+        start++;
+    while (end > start && end[-1] == '/')
+        end--;
+    if (end - start >= PATH_MAX_LEN)
+        return fail(fs, "path too long: %s", path);
+    const char *slash = end;
+    while (slash > start && slash[-1] != '/')
+        slash--;
+    /* The directory is "/" + path[start, slash - 1); the name [slash, end). */
+    char head[PATH_MAX_LEN + 1];
+    size_t hl = slash > start ? (size_t)(slash - 1 - start) : 0;
+    head[0] = '/';
+    memcpy(head + 1, start, hl);
+    head[hl + 1] = 0;
+    GpfsEntry d;
+    if (!gpfs_lookup(fs, head, &d) || d.type != GPFS_T_DIR)
+        return fail(fs, "no such directory: %s", head);
+    memcpy(name, slash, (size_t)(end - slash));
+    name[end - slash] = 0;
+    *parent = d.id;
+    return true;
+}
+
+bool gpfs_mkdir(Gpfs *fs, const char *path)
+{
+    GpfsEntry e;
+    int parent;
+    char name[PATH_MAX_LEN];
+    if (gpfs_lookup(fs, path, &e)) {
+        if (e.type == GPFS_T_DIR)
+            return true;
+        return fail(fs, "exists: %s", path);
+    }
+    return parent_of(fs, path, &parent, name) &&
+           add(fs, parent, name, GPFS_T_DIR, GPFS_FREE);
+}
+
+bool gpfs_makedirs(Gpfs *fs, const char *path)
+{
+    char cur[1024];
+    size_t n = 0;
+    for (const char *p = path; *p;) {
+        if (*p == '/') {
+            p++;
+            continue;
+        }
+        size_t len = strcspn(p, "/");
+        if (n + 1 + len + 1 > sizeof cur)
+            return fail(fs, "path too long: %s", path);
+        cur[n++] = '/';
+        memcpy(cur + n, p, len);
+        n += len;
+        cur[n] = 0;
+        if (!gpfs_mkdir(fs, cur))
+            return false;
+        p += len;
+    }
+    return true;
+}
+
+bool gpfs_write(Gpfs *fs, const char *path, const uint8_t *data, size_t len)
+{
+    int parent, first = GPFS_FREE, prev = -1;
+    char name[PATH_MAX_LEN];
+    if (gpfs_lookup(fs, path, NULL))
+        return fail(fs, "exists: %s", path);
+    if (!parent_of(fs, path, &parent, name))
+        return false;
+    for (size_t at = 0; at < len; at += GPFS_DATA) {
+        size_t n = len - at < GPFS_DATA ? len - at : GPFS_DATA;
+        int s = alloc_sector(fs);
+        if (s < 0)
+            return fail(fs, "flash full");
+        long base = sector_addr(s);
+        memcpy(fs->f + base + GPFS_DATA_OFF, data + at, n);
+        for (size_t k = 0; k < n; k++)
+            if (data[at + k] == 0xFF)
+                prog(fs, base + 4 + (long)(k / 8), (uint8_t)~(1u << (k % 8)));
+        prog(fs, base + 2, (uint8_t)(n & 0xFF));
+        prog(fs, base + 3, (uint8_t)(n >> 8));
+        if (prev < 0)
+            first = s;
+        else
+            prog(fs, sector_addr(prev) + 1, (uint8_t)s);
+        prev = s;
+    }
+    return add(fs, parent, name, GPFS_T_FILE, first);
+}

@@ -11,7 +11,10 @@
  *   - kernel: compare bin/kernel.bin with its golden, boot it and enter the
  *     monitor;
  *   - kernel programs: run the programs under tests/kernel on the kernel, with
- *     typed input, and compare as for the simulator.
+ *     typed input, and compare as for the simulator;
+ *   - flash images: build images with gp8fs, compare the build output and the
+ *     file system's listing and checksum, boot them, and read back what the
+ *     kernel wrote.
  *
  * Run from the repository root; "make test" does. The tools are driven as
  * separate processes, so the suite needs only a C compiler.
@@ -28,6 +31,7 @@
  */
 #include <errno.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,6 +50,7 @@
 #define GOLDEN_DIR "tests/golden"
 #define SIM_DIR    "tests/sim"
 #define KERNEL_DIR "tests/kernel"
+#define IMAGE_DIR  "tests/image"
 #define TMP_DIR    "tests/tmp"
 #define KERNEL_BIN "bin/kernel.bin"
 #define PATHLEN    1024
@@ -57,10 +62,12 @@
 #define ASM_BASE ".\\bin\\gp8asm"
 #define DIS_BASE ".\\bin\\gp8dis"
 #define SIM_BASE ".\\bin\\gp8"
+#define FS_BASE  ".\\bin\\gp8fs"
 #else
 #define ASM_BASE "bin/gp8asm"
 #define DIS_BASE "bin/gp8dis"
 #define SIM_BASE "bin/gp8"
+#define FS_BASE  "bin/gp8fs"
 #endif
 
 typedef struct {
@@ -74,6 +81,14 @@ typedef struct {
     const char *name;       /* program and golden file stem */
     const char *args;       /* extra gp8 simulator arguments */
 } SimCase;
+
+typedef struct {
+    const char *name;       /* golden file stem under IMAGE_DIR */
+    const char *args;       /* gp8fs image arguments */
+    const char *boot;       /* gp8 arguments to boot the image, or NULL */
+    const char *readback;   /* after booting, "FSPATH=FILE": the file the
+                               kernel wrote must hold FILE's bytes */
+} ImageCase;
 
 static const AsmCase asm_cases[] = {
     {"basics",        "basics",        "",                                true},
@@ -115,10 +130,33 @@ static const SimCase kernel_cases[] = {
     {"load_err",    "--type \"mon\\rl\\r:30000000D1000\\ri\\r\" --show-output"},
 };
 
+/* Inputs named img_* are made in TMP_DIR by make_image_inputs(). */
+#define T TMP_DIR "/"
+#define BOOT " --max 30000000 --type "
+static const ImageCase image_cases[] = {
+    {"empty", "", BOOT "\"ls\\r\"", NULL},
+    {"files",
+     "--file /notes=" T "img_notes.txt --file /r=" T "img_ff.bin --file /e=" T "img_empty.txt"
+     " --file /data/ff=" T "img_ff.bin --file /data/mixed=" T "img_mixed.bin"
+     " --file /data/a=" T "img_3580.bin --file /data/b=" T "img_3581.bin"
+     " --file /r=" T "img_notes.txt",
+     BOOT "\"cat /notes\\rcat /r\\rls /data\\rcp /data/mixed /m2\\r\"",
+     "/m2=" T "img_mixed.bin"},
+    {"programs", "--file /bin/hello=" IMAGE_DIR "/hello.asm",
+     BOOT "\"ls /bin\\rhello\\r\"", NULL},
+    {"app", "--app " IMAGE_DIR "/hello.asm", BOOT "\"mon\\rr\\r\"", NULL},
+    {"full", "--file /filler=" T "img_filler.bin", BOOT "\"cp /filler /x\\rls\\r\"", NULL},
+    {"over", "--file /over=" T "img_over.bin", NULL, NULL},
+    {"badname", "--file /abcdefghijklm=" T "img_notes.txt", NULL, NULL},
+    {"outside", "--file /bin/low=" IMAGE_DIR "/low.asm", NULL, NULL},
+};
+#undef T
+#undef BOOT
+
 static int checks, failures;
 static bool recording;
-static const char *asm_exe, *dis_exe, *sim_exe;
-static char exe_buf[3][PATHLEN];
+static const char *asm_exe, *dis_exe, *sim_exe, *fs_exe;
+static char exe_buf[4][PATHLEN];
 
 static void die(const char *fmt, ...)
 {
@@ -592,6 +630,139 @@ static void run_kernel_test(void)
     printf("%s kernel (boot + monitor)\n", failures == before ? "PASS" : "FAIL");
 }
 
+/* The data files the image cases put on disk, made here so that their
+ * bytes do not depend on how the checkout stores text. */
+static void make_image_inputs(void)
+{
+    static const struct {
+        const char *name;
+        size_t len;
+        int kind;           /* 0 text, 1 0xFF, 2 mixed, 3 pattern, 4 'x' */
+    } inputs[] = {
+        {"img_notes.txt", 0, 0}, {"img_empty.txt", 0, 4}, {"img_ff.bin", 5000, 1},
+        {"img_mixed.bin", 9000, 2}, {"img_3580.bin", 3580, 3}, {"img_3581.bin", 3581, 3},
+        {"img_filler.bin", 335800, 4}, {"img_over.bin", 336521, 4},
+    };
+    static const char notes[] = "GP-8 notes\nfirst line\nsecond line\n";
+    for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {
+        size_t len = inputs[i].kind == 0 ? sizeof notes - 1 : inputs[i].len;
+        char *data = xmalloc(len + 1), path[PATHLEN];
+        uint32_t x = 8;
+        for (size_t k = 0; k < len; k++) {
+            x = x * 1103515245u + 12345u;
+            switch (inputs[i].kind) {
+            case 0: data[k] = notes[k]; break;
+            case 1: data[k] = (char)0xFF; break;
+            case 2: data[k] = (char)((x >> 16) % 4 == 0 ? 0xFF : (x >> 8) & 0xFF); break;
+            case 3: data[k] = (char)(k * 7 + 3); break;
+            default: data[k] = 'x'; break;
+            }
+        }
+        snprintf(path, sizeof path, TMP_DIR "/%s", inputs[i].name);
+        if (!write_all(path, data, len))
+            die("cannot write %s", path);
+        free(data);
+    }
+}
+
+/* Run a command with standard output and error into log, then add a line
+ * with its exit status. */
+static int run_log(const char *what, const char *cmd, const char *log)
+{
+    char full[CMDBUF + PATHLEN + 32];
+    snprintf(full, sizeof full, "%s > %s 2>&1", cmd, log);
+    int rc = system(full);
+    if (rc == -1) {
+        fail("%s: could not start the command", what);
+        return -1;
+    }
+    int st = status_code(rc);
+    FILE *f = fopen(log, "ab");
+    if (!f)
+        die("cannot write %s", log);
+    fprintf(f, "exit %d\n", st);
+    fclose(f);
+    return st;
+}
+
+/* The listing of an image's file system, and an FNV-1a checksum of the
+ * file-system area (flash pages 1-6), into path. */
+static bool list_image(const char *what, const char *image, const char *path)
+{
+    char cmd[CMDBUF];
+    snprintf(cmd, sizeof cmd, "%s tree %s", fs_exe, image);
+    if (run_log(what, cmd, path) != 0) {
+        fail("%s: gp8fs tree failed (see %s)", what, path);
+        return false;
+    }
+    size_t n;
+    char *flash = read_all(image, &n);
+    if (!flash || n != 0x80000)
+        die("%s is not a 512KiB image", image);
+    uint32_t h = 2166136261u;
+    for (size_t i = 0x10000; i < 0x70000; i++)
+        h = (h ^ (uint8_t)flash[i]) * 16777619u;
+    free(flash);
+    FILE *f = fopen(path, "ab");
+    if (!f)
+        die("cannot write %s", path);
+    fprintf(f, "file system checksum %08lX\n", (unsigned long)h);
+    fclose(f);
+    return true;
+}
+
+/* A flash image (image_cases): build it, list it, boot it, list it again. */
+static void run_image_case(const ImageCase *c)
+{
+    char img[PATHLEN], after[PATHLEN], log[PATHLEN], golden[PATHLEN], cmd[CMDBUF];
+    int before = failures, st;
+
+    snprintf(img, sizeof img, TMP_DIR "/image_%s.bin", c->name);
+    snprintf(after, sizeof after, TMP_DIR "/image_%s.after.bin", c->name);
+    remove(img);
+    remove(after);
+
+    snprintf(log, sizeof log, TMP_DIR "/image_%s.build", c->name);
+    snprintf(cmd, sizeof cmd, "%s image -o %s %s", fs_exe, img, c->args);
+    st = run_log(c->name, cmd, log);
+    snprintf(golden, sizeof golden, IMAGE_DIR "/%s.build", c->name);
+    check_file("image build", log, golden, true);
+
+    if (st == 0) {
+        snprintf(log, sizeof log, TMP_DIR "/image_%s.tree", c->name);
+        snprintf(golden, sizeof golden, IMAGE_DIR "/%s.tree", c->name);
+        if (list_image(c->name, img, log))
+            check_file("image listing", log, golden, true);
+    }
+    if (st == 0 && c->boot) {
+        snprintf(log, sizeof log, TMP_DIR "/image_%s.boot", c->name);
+        snprintf(cmd, sizeof cmd, "%s %s --save-flash %s%s", sim_exe, img, after, c->boot);
+        run_log(c->name, cmd, log);
+        snprintf(golden, sizeof golden, IMAGE_DIR "/%s.boot", c->name);
+        check_file("image boot", log, golden, true);
+
+        snprintf(log, sizeof log, TMP_DIR "/image_%s.after", c->name);
+        snprintf(golden, sizeof golden, IMAGE_DIR "/%s.after", c->name);
+        if (list_image(c->name, after, log))
+            check_file("image listing after boot", log, golden, true);
+    }
+    if (st == 0 && c->boot && c->readback) {
+        char fspath[PATHLEN], out[PATHLEN], err[PATHLEN], label[2 * PATHLEN + 32];
+        const char *eq = strchr(c->readback, '=');
+        snprintf(fspath, sizeof fspath, "%.*s", (int)(eq - c->readback), c->readback);
+        snprintf(out, sizeof out, TMP_DIR "/image_%s.readback", c->name);
+        snprintf(err, sizeof err, TMP_DIR "/image_%s.readback.err", c->name);
+        snprintf(cmd, sizeof cmd, "%s cat %s %s", fs_exe, after, fspath);
+        if (run_cmd(c->name, cmd, out, err) != 0) {
+            fail("%s: gp8fs cat %s failed", c->name, fspath);
+        } else {
+            snprintf(label, sizeof label, "%s: %s as the kernel wrote it", c->name, fspath);
+            compare_file(label, eq + 1, out, false);
+        }
+    }
+    printf("%s %s (flash image)\n", failures == before ? "PASS" : "FAIL", c->name);
+}
+
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -610,7 +781,8 @@ int main(int argc, char **argv)
     asm_exe = resolve_exe(ASM_BASE, 0);
     dis_exe = resolve_exe(DIS_BASE, 1);
     sim_exe = resolve_exe(SIM_BASE, 2);
-    if (!asm_exe || !dis_exe || !sim_exe)
+    fs_exe = resolve_exe(FS_BASE, 3);
+    if (!asm_exe || !dis_exe || !sim_exe || !fs_exe)
         die("the tools are not built; run make first");
     if (MKDIR(TMP_DIR) != 0 && errno != EEXIST)
         die("cannot create %s", TMP_DIR);
@@ -622,12 +794,16 @@ int main(int argc, char **argv)
     run_kernel_test();
     for (size_t i = 0; i < sizeof kernel_cases / sizeof kernel_cases[0]; i++)
         run_kernel_case(&kernel_cases[i]);
+    make_image_inputs();
+    for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
+        run_image_case(&image_cases[i]);
 
     printf("\n%u assembler case(s), %u simulator case(s), 1 kernel boot, "
-           "%u kernel program(s), %d check(s), %d failure(s)\n",
+           "%u kernel program(s), %u flash image(s), %d check(s), %d failure(s)\n",
            (unsigned)(sizeof asm_cases / sizeof asm_cases[0]),
            (unsigned)(sizeof sim_cases / sizeof sim_cases[0]),
-           (unsigned)(sizeof kernel_cases / sizeof kernel_cases[0]), checks, failures);
+           (unsigned)(sizeof kernel_cases / sizeof kernel_cases[0]),
+           (unsigned)(sizeof image_cases / sizeof image_cases[0]), checks, failures);
     if (recording)
         puts("golden files recorded");
     return failures ? 1 : 0;

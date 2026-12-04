@@ -1,0 +1,12 @@
+bin/
+data/
+  a  3580
+  b  3581
+  ff  5000
+  mixed  9000
+e  0
+m2  9000
+notes  34
+r  34
+exit 0
+file system checksum C5A8BEAB

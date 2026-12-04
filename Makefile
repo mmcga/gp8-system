@@ -22,6 +22,7 @@ endif
 SIM_BIN = bin/gp8$(EXE)
 ASM_BIN = bin/gp8asm$(EXE)
 DIS_BIN = bin/gp8dis$(EXE)
+FS_BIN = bin/gp8fs$(EXE)
 TEST_BIN = bin/run_tests$(EXE)
 KERNEL_BIN = bin/kernel.bin
 KERNEL_LST = bin/kernel.lst
@@ -42,12 +43,14 @@ ASM_LIB = asm/asm.c asm/expr.c asm/util.c asm/lexer.c asm/symbols.c \
           asm/directives.c asm/alloc.c asm/output.c
 ASM_SRC = asm/gp8asm.c $(ASM_LIB)
 ASM_HDR = asm/asm.h asm/asm_internal.h asm/util.h sim/opcodes.h
+FS_SRC = fs/gp8fs.c fs/gpfs.c $(ASM_LIB)
+FS_HDR = fs/gpfs.h $(ASM_HDR)
 
 # The GP8K kernel and resident OS (kernel/); see docs/kernel.md.
 KERNEL_SRC = $(wildcard kernel/*.asm) $(wildcard kernel/*.inc) lib/media.inc
 
-# gp8asm finds lib/prelude.inc at ../lib from its own directory.
-all: $(SIM_BIN) $(ASM_BIN) $(DIS_BIN)
+# gp8asm and gp8fs find lib/prelude.inc at ../lib from their directory.
+all: $(SIM_BIN) $(ASM_BIN) $(DIS_BIN) $(FS_BIN)
 
 bin:
 	mkdir bin
@@ -60,6 +63,10 @@ $(ASM_BIN): $(ASM_SRC) $(ASM_HDR) | bin
 
 $(DIS_BIN): asm/gp8dis.c sim/opcodes.h | bin
 	$(CC) -Isim $(CFLAGS) -o $@ asm/gp8dis.c
+
+# The image builder links the assembler to assemble .asm files itself.
+$(FS_BIN): $(FS_SRC) $(FS_HDR) | bin
+	$(CC) -Isim -Iasm $(CFLAGS) -o $@ $(FS_SRC)
 
 # Assemble the kernel top-level file; its .include files are dependencies.
 $(KERNEL_BIN): $(KERNEL_SRC) $(ASM_BIN) | bin

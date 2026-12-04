@@ -1,0 +1,2 @@
+gp8fs: cannot put /over (336521 bytes) on the disk: flash full
+exit 1
