@@ -80,6 +80,15 @@ bin/gp8 bin/kernel.bin --type 'mon\ri\r'     # boot the kernel, open the monitor
   Every proof is checked by the Lean kernel and uses only the standard
   axioms.
 
+## How this was built
+
+I designed the GP-8: its instruction set, its memory and bank layout and its
+devices, and a circuit board to build it on. The board has not been built
+yet, and its design is not yet in this repository. The machine began as an earlier project with a Python simulator
+and assembler and the GP8K kernel.
+
+This repository was written with AI assistance, under my direction.
+
 ## Roadmap
 
 1. **Kernel deviations from [spec/kernel.md](spec/kernel.md).** Fix each with
