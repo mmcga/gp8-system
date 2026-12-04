@@ -101,4 +101,8 @@ it by 16. Assembling the core alone (stop the source at `kernel_end` with
 `.end`) shows exactly where it ends.
 
 Every buffer check, in the core and in the OS, goes through `u_chkbuf`, so
-the rule of spec/kernel.md §3.1 is implemented once.
+the rule of spec/kernel.md §3.1 is implemented once. Its machine code is
+proved correct in `lean/Gp8/Chkbuf.lean`, which holds a copy of its bytes and
+its address; `make test` fails if the kernel's `u_chkbuf` differs from that
+copy. A change to `u_chkbuf`, or one that moves it, needs the copy updated
+and the proof rebuilt (`make lean`).

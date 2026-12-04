@@ -91,6 +91,10 @@ Some cases go further:
 - **Every system call.** `calls` checks BANK, SEL, PAGE and the stack depth
   after every system call that returns.
 
+**Proved code.** `lean/Gp8/Chkbuf.lean` proves properties of `u_chkbuf` from a
+copy of its bytes. The runner checks that copy, and the address it starts
+at, against `bin/kernel.bin` and `bin/kernel.lst`.
+
 The images were checked byte for byte against the original toolchain's
 image builder when `gp8fs` was written.
 

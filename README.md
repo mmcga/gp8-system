@@ -85,6 +85,16 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   every bank below 64 or from 128 except bank 1, where the window aliases
   the common area.
 
+- **Proved in Lean about the kernel's own machine code** (`lean/Gp8/Chkbuf.lean`):
+  the buffer check `u_chkbuf`, which every system call runs before it writes
+  into its caller's RAM. Executed on the CPU model from its 107 bytes in the
+  kernel image, for every start, length, bank and SEL, with no interrupt
+  taken while it runs, it returns to its caller with the stack, SEL and
+  BANK as they were, and it accepts a buffer only if every byte of it is a
+  cell a call may write: never an ABI cell and never a kernel bank.
+  `make test` checks that the bytes the proof is about are the ones in the
+  kernel that is built.
+
   Every proof is checked by the Lean kernel and uses only the standard
   axioms.
 
@@ -113,10 +123,9 @@ any moment does not corrupt files already written.
    machine.
 4. **File-system hardening:** a file replaced only when its new contents
    are complete, a consistency checker, and checksums.
-5. **Proofs.** Use the Lean CPU model to prove properties of the kernel's
-   own machine code, starting with the buffer check `u_chkbuf` (no call can
-   write the ABI cells or a kernel bank), then the protection properties of
-   the CPU.
+5. **Proofs.** More of the kernel's own machine code, proved against its
+   specification on the Lean CPU model as `u_chkbuf` is, then the
+   protection properties of the CPU.
 6. **The FPGA design and the circuit board.**
 7. **Toolchain, libraries and applications:** the standard libraries,
    BASIC, Forth, the shell utilities and games.

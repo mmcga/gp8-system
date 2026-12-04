@@ -78,8 +78,8 @@ kernel: $(KERNEL_BIN)
 # against the C library. Run from the repository root; it finds the tools in
 # bin/ and tests/golden, tests/sim and tests/tmp relative to the working
 # directory.
-$(TEST_BIN): tests/run_tests.c | bin
-	$(CC) $(CFLAGS) -o $@ tests/run_tests.c
+$(TEST_BIN): tests/run_tests.c sim/opcodes.h | bin
+	$(CC) -Isim $(CFLAGS) -o $@ tests/run_tests.c
 
 test: all $(TEST_BIN) $(KERNEL_BIN)
 	$(TEST_BIN)

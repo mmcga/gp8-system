@@ -14,7 +14,9 @@
  *     typed input, and compare as for the simulator;
  *   - flash images: build images with gp8fs, compare the build output and the
  *     file system's listing and checksum, boot them, and read back what the
- *     kernel wrote.
+ *     kernel wrote;
+ *   - proved code: the machine code the Lean proofs are about (lean/Gp8) is
+ *     the code in bin/kernel.bin, at the address the kernel's listing gives.
  *
  * Run from the repository root; "make test" does. The tools are driven as
  * separate processes, so the suite needs only a C compiler.
@@ -36,6 +38,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "opcodes.h"
 
 #ifdef _WIN32
 #include <direct.h>
@@ -977,6 +981,89 @@ static void run_image_case(const ImageCase *c)
     printf("%s %s (flash image)\n", failures == before ? "PASS" : "FAIL", c->name);
 }
 
+/* ---- proved code -------------------------------------------------------- */
+
+static const struct {
+    const char *name;
+    int code;
+} opcode_names[] = {
+#define OPNAME(code, mnemonic, length) {#mnemonic, code},
+    GP8_OPCODES(OPNAME)
+#undef OPNAME
+};
+
+/* The value of a Lean `Op.xxx.byte`, or -1. */
+static int lean_opcode(const char *name, size_t len)
+{
+    for (size_t i = 0; i < sizeof opcode_names / sizeof opcode_names[0]; i++) {
+        const char *m = opcode_names[i].name;
+        size_t k = 0;
+        while (k < len && m[k] && (m[k] | 0x20) == name[k])
+            k++;
+        if (k == len && !m[k])
+            return opcode_names[i].code;
+    }
+    return -1;
+}
+
+/* lean/Gp8/Chkbuf.lean proves things about the bytes in chkbufCode at
+ * chkbufAddr: they must be u_chkbuf as the kernel was built. */
+static void run_proof_code_check(void)
+{
+    const char *lean_path = "lean/Gp8/Chkbuf.lean";
+    size_t nl, nk, nst;
+    char *lean = read_all(lean_path, &nl);
+    char *kern = read_all(KERNEL_BIN, &nk);
+    char *lst = read_all("bin/kernel.lst", &nst);
+    int before = failures;
+    checks++;
+    if (!lean || !kern || !lst)
+        die("cannot read %s, %s or bin/kernel.lst", lean_path, KERNEL_BIN);
+    const char *a = strstr(lean, "def chkbufAddr : Word := 0x");
+    const char *c = strstr(lean, "def chkbufCode : List Byte :=");
+    const char *sym = strstr(lst, "  u_chkbuf ");
+    if (!a || !c || !sym)
+        die("%s or bin/kernel.lst: chkbufAddr, chkbufCode or u_chkbuf not found", lean_path);
+    unsigned long addr = strtoul(a + strlen("def chkbufAddr : Word := 0x"), NULL, 16);
+    const char *dollar = strchr(sym, '$');
+    unsigned long at = dollar ? strtoul(dollar + 1, NULL, 16) : 0;
+    if (at != addr)
+        fail("proved code: chkbufAddr is 0x%04lX but u_chkbuf is at 0x%04lX", addr, at);
+    const char *p = strchr(c, '[');
+    const char *end = p ? strchr(p, ']') : NULL;
+    size_t n = 0;
+    if (p)
+        p++;
+    while (p && p < end) {                  /* items: Op.xxx.byte or 0xNN */
+        while (p < end && strchr(" \t\r\n,", *p))
+            p++;
+        if (p >= end)
+            break;
+        int v;
+        if (!strncmp(p, "Op.", 3)) {
+            const char *q = p + 3, *dot = strchr(q, '.');
+            v = dot ? lean_opcode(q, (size_t)(dot - q)) : -1;
+        } else {
+            v = (int)strtol(p, NULL, 16);
+        }
+        if (v < 0 || addr + n >= nk || (uint8_t)kern[addr + n] != v) {
+            fail("proved code: byte %u of chkbufCode (0x%04lX) is not the kernel's",
+                 (unsigned)n, addr + n);
+            break;
+        }
+        n++;
+        while (p < end && *p != ',')
+            p++;
+    }
+    if (n == 0)
+        fail("proved code: chkbufCode is empty");
+    printf("%s u_chkbuf (the code lean/Gp8/Chkbuf.lean proves, %u bytes)\n",
+           failures == before ? "PASS" : "FAIL", (unsigned)n);
+    free(lean);
+    free(kern);
+    free(lst);
+}
+
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -1008,6 +1095,7 @@ int main(int argc, char **argv)
     run_kernel_test();
     for (size_t i = 0; i < sizeof kernel_cases / sizeof kernel_cases[0]; i++)
         run_kernel_case(&kernel_cases[i]);
+    run_proof_code_check();
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);
