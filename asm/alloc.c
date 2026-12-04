@@ -124,6 +124,15 @@ int alloc_ram(Asm *a, int64_t size, Line *line, const char *what, bool common, i
     if (common) {
         if ((at = fit(blocked, 0, 0x80, size)) < 0)
             return asm_fail(a, line, "common RAM ($00-$7F) exhausted by .cvar %s", what);
+    } else if (strcmp(a->pool, "main")) {
+        /* A named pool is its bank's window: a .var there that fell into
+           the common area would be shared with every bank. */
+        at = a->rbase >= 0x80 ? fit(blocked, a->rbase, 0x100, size) : -1;
+        if (at < 0)
+            at = fit(blocked, 0x80, 0x100, size);
+        if (at < 0)
+            return asm_fail(a, line, "the window of pool %s ($80-$FF) is full at .var %s",
+                            a->pool, what);
     } else {
         at = a->rbase ? fit(blocked, a->rbase, 0x100, size) : -1;
         if (at < 0)

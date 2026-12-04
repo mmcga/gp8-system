@@ -271,6 +271,12 @@ static const ImageCase image_cases[] = {
      BOOT "\"big\\r\"", NULL, "12001=30"},
     {"exec_loop", "--file /bin/big=" IMAGE_DIR "/big.asm",
      BOOT "\"big\\r\"", NULL, "12001=12"},
+    /* A k_exec refused after the checks of its sectors (a byte of big's
+       second sector, 19, changed: E_IO) leaves the caller's common RAM
+       $00-$03 as it was (the kernel before this kept exec's variables
+       there) */
+    {"exec_keep", "--file /bin/big=" IMAGE_DIR "/big.asm --file /bin/ek=" IMAGE_DIR "/exec_keep.asm",
+     BOOT "\"ek\\r\"", NULL, "13210=55"},
     /* A file whose first sector (18) links to itself: reading stops with
        E_IO (cp says "corrupted file" and keeps what it read), and rm
        still deletes it. (The system's files go after /f, so /f keeps its

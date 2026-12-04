@@ -1,0 +1,4 @@
+tests/tmp/image_exec_keep.bin: 524288 bytes
+GPFS: /bin/big, /bin/ek
+GPFS free: 91 of 94 data sectors (318 KiB)
+exit 0

@@ -1,0 +1,8 @@
+bin/
+  big  4033
+  ek  147
+exit 0
+damaged: /bin/big: sector 19 fails its checksum
+2 files, 1 directory, 3 sectors in use: damaged
+exit 1
+file system checksum CF6C7527

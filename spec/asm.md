@@ -267,7 +267,11 @@ do not initialize the RAM. Allocation is first fit:
 
 - **`.cvar`** searches the common area, `0x00`–`0x7F`.
 - **`.var`** searches from the `.rorg` address (when one is set and nonzero)
-  up to `0xFF`, then `0x80`–`0xFF`, then `0x00`–`0xFF`.
+  up to `0xFF`, then `0x80`–`0xFF`, then `0x00`–`0xFF`. In a pool other
+  than `main` it searches only the window, `0x80`–`0xFF` (from the `.rorg`
+  address when that is in the window): a variable there that fell into the
+  common area would be shared with every bank, so a full window is an
+  error.
 
 A candidate must avoid:
 - common addresses allocated in any pool;

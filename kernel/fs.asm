@@ -123,15 +123,16 @@ w_first = w_blk+5               ; H_REPL: first sector of the new contents
         .var fs_etype
         .var fs_efirst
         .var fs_sz, 3           ; file size (24 bit)
-        .var o_id               ; rename: the entry being moved
-        .var o_type
-        .var o_first
-        .var fs_wmode           ; f_open: H_WRITE or H_REPL
+        .var fs_sh, 4           ; shared by calls that never run together:
+o_id    = fs_sh                 ; rename: the entry being moved
+o_type  = fs_sh+1
+o_first = fs_sh+2               ; (also fs_commit, f_delete)
+fs_wmode = fs_sh+3              ; f_open: H_WRITE or H_REPL
+x_d     = fs_sh                 ; exec: stack depth before a sector (2)
+x_pad   = fs_sh+2               ; exec: filler bytes after a sector
+x_h     = fs_sh+3               ; exec: page being copied
         .var x_load, 2          ; exec: load address
         .var x_a, 2             ; exec: code RAM address of the next sector
-        .var x_d, 2             ; exec: stack depth before a sector
-        .var x_pad              ; exec: filler bytes after a sector
-        .var x_h                ; exec: page being copied
         .pool fs2               ; ---- bank FS2_BANK ------------------------
         .var fs_hand, NHANDLES*8
         .var fs_refmap, 16      ; fs_check: one bit per sector
