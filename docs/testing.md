@@ -136,9 +136,10 @@ Some cases go further:
   `exec_badlink` and `exec_loop` show the damaged program or file named at
   boot.
 
-**Proved code.** `lean/Gp8/Chkbuf.lean` proves properties of `u_chkbuf` from a
-copy of its bytes. The runner checks that copy, and the address it starts
-at, against `bin/kernel.bin` and `bin/kernel.lst`.
+**Proved code.** `lean/Gp8/Chkbuf.lean` and `lean/Gp8/Entry.lean` prove
+properties of `u_chkbuf` and `u_entry` from copies of their bytes. The
+runner checks each copy, and the address it starts at, against
+`bin/kernel.bin` and `bin/kernel.lst`.
 
 The images were checked byte for byte against the original toolchain's
 image builder when `gp8fs` was written.

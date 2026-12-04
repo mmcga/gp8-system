@@ -124,4 +124,7 @@ the rule of spec/kernel.md §3.1 is implemented once. Its machine code is
 proved correct in `lean/Gp8/Chkbuf.lean`, which holds a copy of its bytes and
 its address; `make test` fails if the kernel's `u_chkbuf` differs from that
 copy. A change to `u_chkbuf`, or one that moves it, needs the copy updated
-and the proof rebuilt (`make lean`).
+and the proof rebuilt (`make lean`). The same holds for the kernel entry
+`u_entry` at `0x0080` and `lean/Gp8/Entry.lean` (`entryCode`); its targets
+(`uFault`, `uSethook`, `uBadcall`, `uRte`) are addresses in the proof, so a
+change that moves them needs them updated too.

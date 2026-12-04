@@ -1089,11 +1089,17 @@ static int lean_opcode(const char *name, size_t len)
     return -1;
 }
 
-/* lean/Gp8/Chkbuf.lean proves things about the bytes in chkbufCode at
- * chkbufAddr: they must be u_chkbuf as the kernel was built. */
-static void run_proof_code_check(void)
+/* The proofs about the kernel's own machine code (lean/Gp8/Chkbuf.lean,
+ * Entry.lean) hold a copy of its bytes and its address: they must be the
+ * kernel's as it was built. `file` defines `<name>Addr` and `<name>Code`,
+ * and `sym` is the routine's label in bin/kernel.lst. */
+static void run_proof_code_check(const char *file, const char *name, const char *sym_name)
 {
-    const char *lean_path = "lean/Gp8/Chkbuf.lean";
+    char lean_path[PATHLEN], addr_def[64], code_def[64], sym_key[64];
+    snprintf(lean_path, sizeof lean_path, "lean/Gp8/%s", file);
+    snprintf(addr_def, sizeof addr_def, "def %sAddr : Word := 0x", name);
+    snprintf(code_def, sizeof code_def, "def %sCode : List Byte :=", name);
+    snprintf(sym_key, sizeof sym_key, "  %s ", sym_name);
     size_t nl, nk, nst;
     char *lean = read_all(lean_path, &nl);
     char *kern = read_all(KERNEL_BIN, &nk);
@@ -1102,16 +1108,17 @@ static void run_proof_code_check(void)
     checks++;
     if (!lean || !kern || !lst)
         die("cannot read %s, %s or bin/kernel.lst", lean_path, KERNEL_BIN);
-    const char *a = strstr(lean, "def chkbufAddr : Word := 0x");
-    const char *c = strstr(lean, "def chkbufCode : List Byte :=");
-    const char *sym = strstr(lst, "  u_chkbuf ");
+    const char *a = strstr(lean, addr_def);
+    const char *c = strstr(lean, code_def);
+    const char *sym = strstr(lst, sym_key);
     if (!a || !c || !sym)
-        die("%s or bin/kernel.lst: chkbufAddr, chkbufCode or u_chkbuf not found", lean_path);
-    unsigned long addr = strtoul(a + strlen("def chkbufAddr : Word := 0x"), NULL, 16);
+        die("%s or bin/kernel.lst: %sAddr, %sCode or %s not found", lean_path, name, name,
+            sym_name);
+    unsigned long addr = strtoul(a + strlen(addr_def), NULL, 16);
     const char *dollar = strchr(sym, '$');
     unsigned long at = dollar ? strtoul(dollar + 1, NULL, 16) : 0;
     if (at != addr)
-        fail("proved code: chkbufAddr is 0x%04lX but u_chkbuf is at 0x%04lX", addr, at);
+        fail("proved code: %sAddr is 0x%04lX but %s is at 0x%04lX", name, addr, sym_name, at);
     const char *p = strchr(c, '[');
     const char *end = p ? strchr(p, ']') : NULL;
     size_t n = 0;
@@ -1130,8 +1137,8 @@ static void run_proof_code_check(void)
             v = (int)strtol(p, NULL, 16);
         }
         if (v < 0 || addr + n >= nk || (uint8_t)kern[addr + n] != v) {
-            fail("proved code: byte %u of chkbufCode (0x%04lX) is not the kernel's",
-                 (unsigned)n, addr + n);
+            fail("proved code: byte %u of %sCode (0x%04lX) is not the kernel's",
+                 (unsigned)n, name, addr + n);
             break;
         }
         n++;
@@ -1139,9 +1146,9 @@ static void run_proof_code_check(void)
             p++;
     }
     if (n == 0)
-        fail("proved code: chkbufCode is empty");
-    printf("%s u_chkbuf (the code lean/Gp8/Chkbuf.lean proves, %u bytes)\n",
-           failures == before ? "PASS" : "FAIL", (unsigned)n);
+        fail("proved code: %sCode is empty", name);
+    printf("%s %s (the code lean/Gp8/%s proves, %u bytes)\n",
+           failures == before ? "PASS" : "FAIL", sym_name, file, (unsigned)n);
     free(lean);
     free(kern);
     free(lst);
@@ -1178,7 +1185,8 @@ int main(int argc, char **argv)
     run_kernel_test();
     for (size_t i = 0; i < sizeof kernel_cases / sizeof kernel_cases[0]; i++)
         run_kernel_case(&kernel_cases[i]);
-    run_proof_code_check();
+    run_proof_code_check("Chkbuf.lean", "chkbuf", "u_chkbuf");
+    run_proof_code_check("Entry.lean", "entry", "u_entry");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);

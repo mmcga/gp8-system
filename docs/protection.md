@@ -148,6 +148,10 @@ interrupt entry clears it, as the hardware's own act, not the program's.
 The simulator implements the same rules, and on the 34 misbehaving programs
 of `tests/sim/user.asm` the two give identical traces.
 
-Together with proofs about the kernel's own code at `0x0080`, like the one
-for `u_chkbuf`, they give guarantee 1 for the machine as a whole; guarantee
-2 also needs that code to end a faulting program and return to the shell.
+`lean/Gp8/Entry.lean` proves the other side of `user_entry`: what the
+kernel does once it is entered at `0x0080`. For every `CAUSE`, the entry's
+code goes only to the fault path, `k_sethook`, the bad-call path or the
+slot of a call that exists, changing nothing a program can see but
+`K_T0`. Together with the user-mode theorems this gives guarantee 1 at the
+boundary between a program and the kernel; what each call does after its
+slot, and the tick handler, are still to be proved.

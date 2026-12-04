@@ -107,15 +107,26 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   And for the reference devices, it changes none of the kernel's RAM banks
   (56–63 and 255), the private ABI cells, the flash or the tick period.
 
-- **Proved in Lean about the kernel's own machine code** (`lean/Gp8/Chkbuf.lean`):
-  the buffer check `u_chkbuf`, which every system call runs before it writes
-  into its caller's RAM. Executed on the CPU model from its 107 bytes in the
-  kernel image, for every start, length, bank and SEL, with no interrupt
-  taken while it runs, it returns to its caller with the stack, SEL and
-  BANK as they were, and it accepts a buffer only if every byte of it is a
-  cell a call may write: never an ABI cell and never a kernel bank.
-  `make test` checks that the bytes the proof is about are the ones in the
-  kernel that is built.
+- **Proved in Lean about the kernel's own machine code**, executed on the
+  CPU model from its bytes in the kernel image, with no interrupt taken
+  while it runs:
+  - the kernel entry `u_entry` at `0x0080` (`lean/Gp8/Entry.lean`), where
+    every system call and every fault of a program arrives: for every
+    `CAUSE`, accumulator and SEL it goes only to the fault path,
+    `k_sethook`, the bad-call path or the slot of a call that exists (with
+    its `RTE` pushed for the call's return), and on the way it changes only
+    `K_T0` and the kernel stack: BANK, SEL, EPC, SMODE and the program's
+    ABI cells are as they were. The `RTE` returns to `EPC` in the saved
+    mode. Its model of RAM holds for the reference devices;
+  - the buffer check `u_chkbuf` (`lean/Gp8/Chkbuf.lean`), which every
+    system call runs before it writes into its caller's RAM: for every
+    start, length, bank and SEL it returns to its caller with the stack,
+    SEL and BANK as they were, and it accepts a buffer only if every byte
+    of it is a cell a call may write: never an ABI cell and never a kernel
+    bank.
+
+  `make test` checks that the bytes the proofs are about are the ones in
+  the kernel that is built.
 
   Every proof is checked by the Lean kernel and uses only the standard
   axioms.
@@ -156,9 +167,9 @@ any moment does not corrupt files already written.
    ([spec/kernel.md](spec/kernel.md) §6.3); and each data sector carries a
    checksum, checked before its data is read or run (§6.2).
 5. **Proofs.** More of the kernel's own machine code, proved against its
-   specification on the Lean CPU model as `u_chkbuf` is: first the kernel
-   entry at `0x0080`, so that the protection theorems cover the machine as
-   a whole.
+   specification on the Lean CPU model as `u_chkbuf` is. Done: the kernel
+   entry at `0x0080`. Next: the tick handler, so that the proofs need not
+   assume no interrupt; the program start `u_start`; the checksum.
 6. **The FPGA design and the circuit board.**
 7. **Toolchain, libraries and applications:** the standard libraries,
    BASIC, Forth, the shell utilities and games.
