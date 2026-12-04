@@ -1,0 +1,1303 @@
+; ============================================================================
+; kernel.asm - GP8K 2.1, the resident kernel for the GP-8 (top-level file)
+;
+;   python3 tools/gp8k.py kernel        (or gp8asm.py kernel/kernel.asm)
+;
+; Flash layout of the build:
+;   $0000-$0FFF  the CORE, in the write-protected loader sector (this file):
+;                reset vector, system-call table $0010 + 8*n, boot (cold /
+;                warm, RESET recovery), console services and line editor,
+;                raw data-flash calls (page 7), and the MONITOR with an
+;                Intel HEX loader that can (re)install everything else
+;   $1000-$AFFF  the SYSTEM AREA (included at the end): "GPOS" signature,
+;                OS call table $1010 + 8*n, file system (fs.asm,
+;                fscalls.asm), console, shell, viewer, editor and assembler
+;   $B000-$FFFF  the application area (k_exec loads programs into its code RAM)
+;
+; Execution model: one application at a time.  A tick interrupt every
+; TICK_MS keeps the uptime (and runs an application's hook); it saves and
+; restores everything it touches.  Each kernel
+; part has its own RAM bank (core 63, file system 62/60, shell 61); every
+; system call saves the caller's BANK, switches, and restores it on return;
+; PAGE is 0 outside system calls.  Applications start with BANK 0, PAGE 0,
+; SEL 0, an empty stack plus a return address into the kernel, so a
+; top-level RET ends the program with exit code X.
+;
+; See docs/KERNEL.md, docs/FILESYSTEM.md and docs/TOOLS.md.
+; ============================================================================
+
+        .include "kernel.inc"
+        .include "media.inc"     ; (bank 127: the video and audio registers)
+
+MAGIC0  = $A5
+MAGIC1  = $5A
+LINEMAX = 47                    ; longest line the editor accepts
+
+; ---- kernel private RAM (window $80-$FF, valid while BANK = K_BANK) -------
+        .var k_line, LINEMAX+1  ; line buffer; also the HEX record buffer
+        .var k_sp, 2            ; string pointer (puts / putsi)
+        .var k_h                ; byte for puthex
+        .var k_n, 2             ; number for putdec16
+        .var k_p, 2             ; place value for putdec16
+        .var k_d                ; current decimal digit
+        .var k_any              ; a non-zero digit has been printed
+        .var k_len              ; readln: characters in the line
+        .var k_max              ; readln: maximum characters
+        .var k_ch               ; readln / parser: current character
+        .var k_pos              ; parser: RAM address in k_line
+        .var k_arg, 3           ; parser: 20-bit hex argument (page:addr)
+        .var k_nd               ; parser: number of hex digits read
+        .var k_dv               ; parser: digit value
+        .var k_cmd              ; shell: command letter
+        .var k_i                ; loop counter
+        .var k_erased, 16       ; loader: one bit per 4 KiB flash sector
+        .var k_lpage            ; loader: current page (type 04 records)
+        .var k_sum              ; loader: record checksum
+        .var k_rlen             ; loader: record length
+        .var k_radr, 2          ; loader: record address
+        .var k_rtype            ; loader: record type
+        .var k_cnt, 2           ; loader: bytes programmed
+        .var k_ptr              ; loader: pointer into the record data
+        .var k_sec              ; loader: sector number page*16 + addr>>12
+        .var k_boots            ; resets since power-on (RAM survives RESET)
+        .var k_con              ; 1: output goes through the OS console
+        .var k_oret, 2          ; i_cout: return address
+        .var k_reason           ; boot: 0 cold, 1 warm, 2 program stopped
+        .pool osx               ; ---- bank OSX_BANK: the shell's script --
+        .var sc_on              ; 1 while a script runs (sc_next)
+        .var sc_line            ; lines run so far
+        .var sc_path, PATH_MAX+1 ; its path
+        .rorg K_TICKS           ; the tick's cells (fixed: kernel.inc)
+        .var tk_ticks
+        .var tk_secs, 4
+        .var tk_hook, 2
+        .rorg 0
+        .assert tk_ticks == K_TICKS && tk_hook == K_HOOK, "tick cells moved"
+        .pool main
+
+; ---- private macros --------------------------------------------------------
+
+.macro ENTER                    ; system call prologue: switch to kernel bank
+        GBK                     ; (and PAGE 0: strings are read with LPM)
+        ST K_SAVBANK
+        LDX K_BANK
+        SBK
+        CLR
+        SPG
+.endm
+
+.macro LEAVE                    ; epilogue: restore bank, X <- K_A, return
+        LD K_SAVBANK
+        SBK
+        LD K_A
+        RET
+.endm
+
+.macro MSG str                  ; print an inline string (kernel context)
+        CALL i_putsi
+        .asciz \str
+.endm
+
+.macro MSGLN str
+        CALL i_putsi
+        .ascii \str
+        .db LF, 0
+.endm
+
+.macro COUT                     ; output X through the console (or raw)
+        PSH
+        CALL i_cout
+.endm
+
+.macro NORMSEL                  ; force SEL = 0 (A/B clobbered)
+        CLR                     ; X <- 0
+        LDY 1                   ; Y <- 1
+        LDA                     ; X <- A: 0 if SEL=0 (A is X), 1 if SEL=1
+        SKZ
+        SEL
+.endm
+
+; ============================================================================
+; Reset vector and system-call table
+; ============================================================================
+        .org $0000
+        JP boot
+        .org IRQ_VECTOR         ; the tick interrupt (A selected)
+        PSH                     ; A and B first: the jump needs them
+        SEL
+        PSH                     ; B (SEL = 1 from here)
+        JP irq
+        .assert $ <= k_exit, "interrupt vector overflow"
+
+        .org k_exit
+        JP sys_exit
+        .org k_putc
+        JP sys_putc
+        .org k_getc
+        INP
+        ST K_A
+        RET
+        .org k_kbhit
+        IEM
+        NOTB
+        ST K_A
+        RET
+        .org k_puts
+        JP sys_puts
+        .org k_putsi
+        JP sys_putsi
+        .org k_puthex
+        JP sys_puthex
+        .org k_putdec
+        JP sys_putdec
+        .org k_putdec16
+        JP sys_putdec16
+        .org k_readln
+        JP sys_readln
+        .org k_fread
+        JP sys_fread
+        .org k_fwrite
+        JP sys_fwrite
+        .org k_ferase
+        JP sys_ferase
+        .org k_version
+        JP sys_version
+        .assert $ <= $80, "system-call table overflow"
+
+; ============================================================================
+; Boot
+; ============================================================================
+boot:
+        LDX K_BANK
+        SBK
+        CLR
+        SPG
+        EMP
+        STI k_con, 0            ; raw output until the OS takes over
+        LD K_MAGIC              ; RAM survives RESET but not power-on
+        EQI MAGIC0
+        PSH
+        LD K_MAGIC+1
+        EQI MAGIC1
+        POPY
+        AND
+        IFZ                     ; ---- cold boot
+            STI K_MAGIC, MAGIC0
+            STI K_MAGIC+1, MAGIC1
+            STI K_RUN, 0
+            STI K_EXITCODE, 0
+            STI k_boots, 0
+            STI k_reason, 0
+            CLI
+            LDX OSX_BANK        ; power-on runs the script /autoexec
+            SBK
+            STI K_TICKS, 0      ; (and the uptime starts)
+            STI K_SECS, 0
+            STI K_SECS+1, 0
+            STI K_SECS+2, 0
+            STI K_SECS+3, 0
+            STI K_T0, sc_path-1
+            SET16 K_P, k_auto-1
+            DO
+                INCM K_P
+                INCM K_T0
+                LPMP K_P
+                STP K_T0
+            WHILENZ
+            CALL i_script
+        ELSE                    ; ---- warm boot (RESET)
+            LDX OSX_BANK        ; RESET stops a script
+            SBK
+            STI sc_on, 0
+            LDX K_BANK
+            SBK
+            INCM k_boots
+            STI k_reason, 1
+            LD K_RUN
+            IFNZ
+                STI K_RUN, 0
+                STI K_EXITCODE, $FF
+                STI k_reason, 2
+            ENDIF
+            IEM                 ; recovery: ESC typed before RESET skips
+            IFZ                 ; the operating system
+                INP
+                EQI ESC
+                BNZ mon_boot
+            ENDIF
+        ENDIF
+        CALL i_unhook           ; the tick: CPU RESET stopped it
+        CALL i_hasos
+        BZ mon_boot
+os_enter:                       ; start (or restart) the operating system
+        STI k_con, 1
+        MOVM K_A, k_reason
+        JP OS_BOOT
+
+mon_enter:                      ; from the OS shell (mon)
+        LDX K_BANK
+        SBK
+        CLR
+        SPG
+        EMP
+        STI k_reason, 3
+mon_boot:                       ; the monitor, with raw LCD output
+        STI k_con, 0
+        CLR                     ; forget the program k_exec loaded: the
+        PSH                     ; loader may rewrite the code RAM
+        LDY lo(OS_LOADED+1)
+        LDX hi(OS_LOADED)
+        SCM
+        PUTI FF
+        LD k_reason
+        EQI 2
+        IFNZ
+            MSGLN "*app stopped: RESET"
+        ENDIF
+        LD k_reason
+        EQI 1
+        IFNZ
+            MSGLN "*kernel restarted"
+        ENDIF
+        MSGLN "GP8K 2.1 monitor  h = help"
+        JP shell
+
+; k_script (OS call $10A0): K_P = path of a script in the caller's RAM
+; (cut after PATH_MAX characters).  The shell runs its lines, one before
+; each prompt.  Here in the core because booting decides about scripts.
+sys_script:
+        GBK
+        ST K_SAVBANK
+        STI K_T0, sc_path
+        DO
+            LD K_SAVBANK
+            SBK
+            LDP K_P
+            PSH
+            LDX OSX_BANK
+            SBK
+            POP
+            STP K_T0
+            BREAKZ
+            INCM K_P
+            INCM K_T0
+            EQI sc_path+PATH_MAX
+        WHILEZ
+        CLR
+        STP K_T0
+        CALL i_script
+        LD K_SAVBANK
+        SBK
+        CLR
+        ST K_A
+        RET
+
+; start the script sc_path from its first line (BANK = OSX_BANK); the
+; kernel bank is selected afterwards
+i_script:
+        STI sc_line, 0
+        STI sc_on, 1
+        LDX K_BANK
+        SBK
+        RET
+
+k_auto: .asciz "/autoexec"
+        .assert hi(k_auto) == hi(k_auto+9), "k_auto crosses a page"
+
+; X <- 1 if the operating system area is installed ("GPOS" at $1000)
+i_hasos:
+        LPMI OS_MAGIC
+        EQI 'G'
+        IFZ
+            RET
+        ENDIF
+        LPMI OS_MAGIC+1
+        EQI 'P'
+        IFZ
+            RET
+        ENDIF
+        LPMI OS_MAGIC+2
+        EQI 'O'
+        IFZ
+            RET
+        ENDIF
+        LPMI OS_MAGIC+3
+        EQI 'S'
+        RET
+
+; ============================================================================
+; Console primitives (kernel context: BANK = K_BANK, PAGE = 0)
+; ============================================================================
+
+; output the byte on the stack (under the return address): through the
+; OS console while the OS runs, else straight to the LCD
+i_cout:
+        LD k_con
+        BZ .raw
+        JP OS_CONPUT            ; returns to our caller
+.raw:
+        SAVERET k_oret
+        POP
+        OUT
+        ST K_LAST
+        RETFROM k_oret
+
+; print the NUL-terminated page-0 string at k_sp; k_sp ends past the NUL
+i_puts:
+        DO
+            LD2 k_sp+1, k_sp    ; X = high, Y = low
+            LPM
+            PSH
+            INC16 k_sp
+            POP
+            BREAKZ
+            COUT
+        FOREVER
+        RET
+
+; print the string that follows the CALL, return behind it
+i_putsi:
+        SAVERET k_sp
+        CALL i_puts
+        RETFROM k_sp
+
+; print k_h as two hex digits
+i_puthex:
+        LD k_h
+        SWN
+        ANDI $0F
+        LOOKUP16 k_hexdigits
+        COUT
+        LD k_h
+        ANDI $0F
+        LOOKUP16 k_hexdigits
+        COUT
+        RET
+
+; print k_n (16 bits, destroyed) as unsigned decimal
+i_putdec16:
+        STI k_any, 0
+        SET16 k_p, 10000
+        CALL i_decdig
+        SET16 k_p, 1000
+        CALL i_decdig
+        SET16 k_p, 100
+        CALL i_decdig
+        SET16 k_p, 10
+        CALL i_decdig
+        LD k_n
+        ADDI '0'
+        COUT
+        RET
+
+; one decimal digit of k_n for place value k_p, leading zeros suppressed
+i_decdig:
+        STI k_d, '0'
+        DO
+            LD2 k_n+1, k_p+1    ; n < p ?  (high bytes first)
+            LTU
+            BREAKNZ
+            LD2 k_n+1, k_p+1
+            EQU
+            IFNZ
+                LD2 k_n, k_p
+                LTU
+                BREAKNZ
+            ENDIF
+            LD2 k_n, k_p        ; n -= p
+            LTU                 ; borrow from the low byte
+            PSH
+            LD2 k_n, k_p
+            SUB
+            ST k_n
+            LD2 k_n+1, k_p+1
+            SUB
+            POPY
+            SUB
+            ST k_n+1
+            INCM k_d
+        FOREVER
+        LD k_d
+        EQI '0'
+        IFZ
+            STI k_any, 1
+        ENDIF
+        LD k_any
+        IFNZ
+            LD k_d
+            COUT
+        ENDIF
+        RET
+
+; line editor: read up to k_max characters into k_line, echo them,
+; BS/DEL erase, CR or LF ends the line (an LF is echoed).
+; -> k_len = length; k_line NUL-terminated
+i_readln:
+        STI k_len, 0
+        DO
+            INP
+            ST k_ch
+            EQI CR
+            BREAKNZ
+            LD k_ch
+            EQI LF
+            BREAKNZ
+            LD k_ch
+            EQI BS
+            PSH
+            LD k_ch
+            EQI $7F
+            POPY
+            BOR
+            IFNZ                        ; backspace
+                LD k_len
+                IFNZ
+                    DECM k_len
+                    PUTI BS
+                    PUTI ' '
+                    PUTI BS
+                ENDIF
+            ELSE
+                LD k_ch                 ; ignore control bytes, $7F and up,
+                LTI $20                 ; and anything past k_max
+                PSH
+                LD k_ch
+                GTI $7E
+                POPY
+                BOR
+                PSH
+                LD2 k_len, k_max
+                EQU
+                POPY
+                BOR
+                IFZ
+                    LD k_len
+                    ADDI k_line         ; X = address
+                    PSH
+                    LD k_ch
+                    POPY
+                    WRI                 ; RAM[address] <- char
+                    OUT                 ; echo
+                    INCM k_len
+                ENDIF
+            ENDIF
+        FOREVER
+        PUTI LF
+        LD k_len
+        ADDI k_line
+        ZAPX                            ; terminating NUL
+        RET
+
+; X <- value of hex digit k_ch, or $FF
+i_hexval:
+        LD k_ch
+        SUBI '0'
+        PSH
+        LTI 10
+        IFNZ
+            POP
+            RET
+        ENDIF
+        POP
+        LD k_ch
+        ORI $20                         ; lower case
+        SUBI 'a'
+        PSH
+        LTI 6
+        IFNZ
+            POP
+            ADDI 10
+            RET
+        ENDIF
+        POP
+        LDX $FF
+        RET
+
+; parse a hex number at k_pos (leading spaces skipped) into k_arg (20 bits:
+; k_arg+2 = page; unchanged if there are no digits).  X, k_nd <- digits.
+i_parsehex:
+        STI k_nd, 0
+        DO
+            LD k_pos
+            RDX
+            EQI ' '
+            BREAKZ
+            INCM k_pos
+        FOREVER
+        DO
+            LD k_pos
+            RDX
+            ST k_ch
+            CALL i_hexval
+            ST k_dv
+            EQI $FF
+            BREAKNZ
+            LD k_nd             ; first digit: start from 0 (without digits
+            IFZ                 ; k_arg keeps its value, so "d" continues)
+                STI k_arg, 0
+                STI k_arg+1, 0
+                STI k_arg+2, 0
+            ENDIF
+            ; k_arg <<= 4 (24-bit), then OR in the digit
+            LD k_arg+2
+            SWN
+            ANDI $F0
+            PSH
+            LD k_arg+1
+            SWN
+            ANDI $0F
+            POPY
+            BOR
+            ST k_arg+2
+            LD k_arg+1
+            SWN
+            ANDI $F0
+            PSH
+            LD k_arg
+            SWN
+            ANDI $0F
+            POPY
+            BOR
+            ST k_arg+1
+            LD k_arg
+            SWN
+            ANDI $F0
+            PSH
+            LD k_dv
+            POPY
+            BOR
+            ST k_arg
+            INCM k_pos
+            INCM k_nd
+        FOREVER
+        LD k_nd
+        RET
+
+; ============================================================================
+; System calls
+; ============================================================================
+
+sys_exit:                       ; from k_exit (code in K_A) or a top-level RET
+        CALL i_unhook
+        LDX K_BANK
+        SBK
+        EMP
+        CLR
+        SPG
+        NORMSEL
+        STI K_RUN, 0
+        MOVM K_EXITCODE, K_A
+        LD k_con
+        IFNZ                    ; the OS finishes the line and reports
+            JP OS_RETURN        ; the exit code (it knows the cursor)
+        ENDIF
+        LD K_LAST               ; (monitor) finish the app's last line
+        EQI LF
+        IFZ
+            MSG "\n"
+        ENDIF
+        LD K_EXITCODE
+        IFNZ
+            MSG "exit "
+            MOVM k_h, K_EXITCODE
+            CALL i_puthex
+            MSG "\n"
+        ENDIF
+        JP shell                ; started from the monitor
+
+; no application tick hook; the tick runs every TICK_MS, interrupts
+; enabled (a program may have changed them).  BANK kept.
+i_unhook:
+        GBK
+        PSH
+        LDX OSX_BANK
+        SBK
+        STI K_HOOK+1, 0
+        LDX MEDIA_BANK
+        SBK
+        STI TICK_PERIOD, TICK_MS
+        STI IRQ_CONTROL, IRQ_ENABLE
+        POP
+        SBK
+        RET
+
+; ============================================================================
+; The tick interrupt.  Entry pushed the PC, selected A and PAGE 0 and masked
+; interrupts; RTI restores SEL and PAGE and unmasks.  A, B and BANK are
+; saved here; RAM outside bank OSX_BANK is not touched (an application's
+; hook is called with BANK 0 and must save what else it uses).
+; ============================================================================
+irq:    GBK                     ; (A and B are saved at the vector)
+        PSH                     ; BANK
+        LDX OSX_BANK
+        SBK
+        INCM K_TICKS
+        EQI 100
+        IFNZ                    ; a whole second
+            STI K_TICKS, 0
+            INCM K_SECS
+            IFZ
+                INCM K_SECS+1
+                IFZ
+                    INCM K_SECS+2
+                    IFZ
+                        INCM K_SECS+3
+                    ENDIF
+                ENDIF
+            ENDIF
+        ENDIF
+        LD K_HOOK+1
+        IFNZ                    ; the application's hook
+            LDX hi(.back)
+            PSH
+            LDX lo(.back)
+            PSH
+            LD K_HOOK
+            PSH
+            LD K_HOOK+1
+            PSH
+            CLR
+            SBK
+            POP                 ; X = high
+            POPY                ; Y = low
+            GTO
+.back:      NORMSEL
+            SEL
+        ENDIF
+        POP                     ; BANK
+        SBK
+        POP                     ; B
+        SEL
+        POP                     ; A
+        RTI
+
+app_return:                     ; an application's main returned: code = X
+        ST K_A
+        J sys_exit
+
+sys_putc:
+        ENTER
+        LD K_A
+        COUT
+        LEAVE
+
+sys_puts:
+        ENTER
+        MOVM k_sp, K_P
+        MOVM k_sp+1, K_P+1
+        CALL i_puts
+        LEAVE
+
+sys_putsi:
+        ENTER
+        SAVERET k_sp            ; the string starts at the return address
+        CALL i_puts
+        MOVM K_RET, k_sp        ; continue after the NUL
+        MOVM K_RET+1, k_sp+1
+        LD K_SAVBANK
+        SBK
+        RETFROM K_RET
+
+sys_puthex:
+        ENTER
+        STI K_LAST, 0
+        MOVM k_h, K_A
+        CALL i_puthex
+        LEAVE
+
+sys_putdec:
+        ENTER
+        STI K_LAST, 0
+        MOVM k_n, K_A
+        STI k_n+1, 0
+        CALL i_putdec16
+        LEAVE
+
+sys_putdec16:
+        ENTER
+        STI K_LAST, 0
+        MOVM k_n, K_N
+        MOVM k_n+1, K_N+1
+        CALL i_putdec16
+        LEAVE
+
+; read a line into the caller's RAM at K_P (in the caller's bank),
+; at most K_B characters (clipped to LINEMAX); X, K_A <- length
+sys_readln:
+        ENTER
+        LD k_con
+        IFNZ                    ; the OS line editor (k_edline, flags 0)
+            LD K_SAVBANK
+            SBK
+            STI K_A, 0
+            JP k_edline
+        ENDIF
+        MOVM k_max, K_B
+        LTI LINEMAX+1
+        IFZ
+            STI k_max, LINEMAX
+        ENDIF
+        LD2 K_P, k_max          ; the buffer K_P .. K_P+max (NUL) must not
+        ADD                     ; wrap around or reach $70-$7F
+        ST k_i
+        LD2 k_i, K_P
+        LTU
+        PSH
+        LD K_P
+        LTI $80
+        IFNZ
+            LD k_i
+            GTI $6F
+            POPY
+            BOR
+            PSH
+        ENDIF
+        POP
+        IFNZ
+            STI K_A, 0
+            LEAVE
+        ENDIF
+        CALL i_readln
+        STI K_LAST, LF          ; the editor ended the line
+        MOVM K_T0, K_P          ; destination pointer (common RAM)
+        STI K_T1, k_line        ; source pointer
+        DO
+            LD K_T1
+            RDX                 ; byte from the kernel window
+            PSH
+            LD K_SAVBANK
+            SBK
+            POP
+            STP K_T0            ; ... into the caller's window
+            PSH
+            LDX K_BANK
+            SBK
+            INCM K_T0
+            INCM K_T1
+            POP
+        WHILENZ                 ; copied up to and including the NUL
+        MOVM K_A, k_len
+        LEAVE
+
+; X, K_A <- FLASH[(K_B & 7) : K_P]
+sys_fread:
+        ENTER
+        LD K_B
+        GTI 7
+        IFNZ                    ; no such page
+            STI K_B, $FF
+            STI K_A, 0
+            LEAVE
+        ENDIF
+        LD K_B
+        SPG
+        LD2 K_P+1, K_P
+        LPM
+        ST K_A
+        CLR
+        SPG
+        LEAVE
+
+; program K_A at page K_B : K_P.  Page 7 (RAW_PAGE) only; 1-6 hold the
+; file system.  Flash can only clear
+; bits: erase first.  X, K_A <- 0 ok, 1 refused (page 0), 2 verify error
+sys_fwrite:
+        ENTER
+        LD K_B
+        EQI RAW_PAGE
+        IFZ
+            STI K_A, 1
+            LEAVE
+        ENDIF
+        LD K_B
+        SPG
+        LD K_A
+        PSH
+        LD2 K_P+1, K_P
+        SPM                     ; pops the byte, waits for the flash
+        LD2 K_P+1, K_P
+        LPM
+        PSH
+        LD K_A
+        POPY
+        EQU
+        NOTB                    ; 0 if the byte reads back
+        DBL                     ; -> 0 or 2
+        ST K_A
+        CLR
+        SPG
+        LEAVE
+
+; erase the 4 KiB sector holding page K_B : K_P.  Page 7 only.
+; X, K_A <- 0 ok, 1 refused
+sys_ferase:
+        ENTER
+        LD K_B
+        EQI RAW_PAGE
+        IFZ
+            STI K_A, 1
+            LEAVE
+        ENDIF
+        LD K_B
+        SPG
+        LD2 K_P+1, K_P
+        SER                     ; waits about 25 ms
+        CLR
+        SPG
+        STI K_A, 0
+        LEAVE
+
+sys_version:
+        STI K_P, lo(k_name)
+        STI K_P+1, hi(k_name)
+        STI K_A, K_VERSION
+        RET
+
+k_name: .asciz "GP8K"
+
+; ============================================================================
+; Shell
+; ============================================================================
+shell:
+        LDX K_BANK              ; known state after errors and app exits
+        SBK
+        CLR
+        SPG
+        EMP
+        PUTI '>'
+        STI k_max, LINEMAX
+        CALL i_readln
+        LD k_len
+        BZ shell
+        LD k_line
+        ORI $20                 ; commands are case-insensitive
+        ST k_cmd
+        STI k_pos, k_line+1
+        CALL i_parsehex         ; optional argument -> k_arg, k_nd
+        LD k_cmd
+        EQI 'r'
+        BNZ cmd_run
+        LD k_cmd
+        EQI 'l'
+        BNZ cmd_load
+        LD k_cmd
+        EQI 'd'
+        BNZ cmd_dump
+        LD k_cmd
+        EQI 'e'
+        BNZ cmd_erase
+        LD k_cmd
+        EQI 'i'
+        BNZ cmd_info
+        LD k_cmd
+        EQI 'h'
+        BNZ cmd_help
+        LD k_cmd
+        EQI 'o'
+        BNZ cmd_os
+        LD k_cmd
+        EQI '?'
+        BNZ cmd_help
+        MSGLN "? try h"
+        JP shell
+
+cmd_help:
+        MSGLN "r[addr] run  l load"
+        MSGLN "d addr dump  i info"
+        MSGLN "e addr erase sector"
+        MSGLN "o = back to the OS"
+        JP shell
+
+cmd_os:
+        CALL i_hasos
+        BZ cmd_run.none
+        STI k_reason, 3         ; (no boot message)
+        JP os_enter
+
+cmd_info:
+        MSG "GP8K "
+        LDX K_VERSION
+        SWN
+        ANDI $0F
+        ADDI '0'
+        OUT
+        PUTI '.'
+        LDX K_VERSION
+        ANDI $0F
+        ADDI '0'
+        OUT
+        MSG " resets "
+        MOVM k_n, k_boots
+        STI k_n+1, 0
+        CALL i_putdec16
+        PUTI LF
+        MSG "app "
+        LPMI APP_START
+        EQI $FF
+        IFZ
+            MSG "@B000"
+        ELSE
+            MSG "none"
+        ENDIF
+        MSG " exit "
+        MOVM k_h, K_EXITCODE
+        CALL i_puthex
+        PUTI LF
+        JP shell
+
+; ---- r [addr]: run an application ------------------------------------------
+cmd_run:
+        LD k_nd
+        IFZ
+            STI k_arg, lo(APP_START)
+            STI k_arg+1, hi(APP_START)
+            STI k_arg+2, 0
+        ENDIF
+        LD k_arg+2              ; code runs from page 0 only
+        BNZ .bad
+        LD k_arg+1
+        LTI hi(APP_START)
+        BNZ .bad                ; not into the kernel
+        LD2 k_arg+1, k_arg
+        LPM
+        EQI $FF                 ; erased flash = no program
+        BNZ .none
+        MOVM K_T0, k_arg
+        MOVM K_T1, k_arg+1
+        STI K_RUN, 1
+        STI K_EXITCODE, 0
+        STI K_LAST, LF
+        PUTI FF                 ; the app gets a clean screen
+        EMP
+        LDX hi(app_return)      ; a top-level RET lands in the kernel
+        PSH
+        LDX lo(app_return)
+        PSH
+        CLR
+        SBK                     ; BANK 0, as after a CPU reset
+        LD2 K_T1, K_T0
+        GTO                     ; A = high, B = low, SEL = 0, PAGE = 0
+.bad:
+        MSGLN "bad address"
+        JP shell
+.none:
+        MSGLN "no program"
+        JP shell
+
+; ---- d addr: dump 12 bytes of flash (page:addr) ------------------------------
+cmd_dump:
+        LD k_arg+2
+        GTI 7
+        BNZ cmd_run.bad
+        STI k_i, 3
+        DO
+            LD k_arg+2          ; past the end of the flash: stop
+            GTI 7
+            BNZ shell
+            LD k_arg+2
+            ADDI '0'
+            OUT
+            PUTI ':'
+            MOVM k_h, k_arg+1
+            CALL i_puthex
+            MOVM k_h, k_arg
+            CALL i_puthex
+            STI k_cnt, 4
+            DO
+                PUTI ' '
+                LD k_arg+2
+                SPG
+                LD2 k_arg+1, k_arg
+                LPM
+                ST k_h
+                CLR
+                SPG
+                CALL i_puthex
+                INCM k_arg      ; advance page:addr (20 bits)
+                IFZ
+                    INCM k_arg+1
+                    IFZ
+                        INCM k_arg+2
+                    ENDIF
+                ENDIF
+                DECM k_cnt
+            WHILENZ
+            PUTI LF
+            DECM k_i
+        WHILENZ
+        JP shell
+
+; ---- e addr: erase a 4 KiB sector --------------------------------------------
+cmd_erase:
+        LD k_nd
+        BZ cmd_run.bad
+        CALL i_chkaddr
+        BNZ cmd_run.bad
+        LD k_arg+2
+        SPG
+        LD2 k_arg+1, k_arg
+        SER
+        CLR
+        SPG
+        MSGLN "erased"
+        JP shell
+
+; X <- 0 if page k_arg+2 : k_arg+1 may be written, 1 if it is the core
+; (page 0, $0000-$0FFF) or beyond the flash (page > 7).  Everything else,
+; including the system area, can be rewritten: that is how a damaged
+; system is reinstalled.
+i_chkaddr:
+        LD k_arg+2
+        GTI 7
+        IFNZ
+            RET                 ; X = 1
+        ENDIF
+        LD k_arg+2
+        IFNZ
+            CLR
+            RET
+        ENDIF
+        LD k_arg+1
+        LTI hi(OS_START)
+        RET
+
+; ---- l: Intel HEX loader ---------------------------------------------------------
+; Records (":LLAAAATT<data>CC") are read from the input; everything between
+; records is ignored, ESC aborts.  Types: 00 data, 01 end, 04 extended
+; linear address (selects page 0-7); others are ignored.  Every flash
+; sector touched is erased the first time it is touched.  Page 0 below
+; $1000 (the kernel) is refused.  One '.' is echoed per record.
+cmd_load:
+        MSGLN "send HEX, ESC=abort"
+        STI k_i, 16
+        STI k_ptr, k_erased
+        DO                      ; no sector erased yet
+            LD k_ptr
+            ZAPX
+            INCM k_ptr
+            DECM k_i
+        WHILENZ
+        STI k_lpage, 0
+        STI k_cnt, 0
+        STI k_cnt+1, 0
+.record:
+        DO                      ; wait for ':'
+            INP
+            ST k_ch
+            EQI ESC
+            BNZ .abort
+            LD k_ch
+            EQI ':'
+        WHILEZ
+        STI k_sum, 0
+        CALL i_gethex
+        ST k_rlen
+        CALL i_gethex
+        ST k_radr+1
+        CALL i_gethex
+        ST k_radr
+        CALL i_gethex
+        ST k_rtype
+        LD k_rlen
+        GTI LINEMAX
+        BNZ .toolong
+        STI k_ptr, k_line
+        MOVM k_i, k_rlen
+        DO                      ; data bytes -> k_line
+            LD k_i
+            BREAKZ
+            CALL i_gethex
+            STP k_ptr
+            INCM k_ptr
+            DECM k_i
+        FOREVER
+        CALL i_gethex           ; checksum: all bytes sum to 0
+        LD k_sum
+        BNZ .badsum
+        LD k_rtype
+        BZ .data
+        LD k_rtype
+        EQI 1
+        BNZ .end
+        LD k_rtype
+        EQI 4
+        BZ .next                ; other types: ignored
+        LD k_line               ; upper address word: the page (0-7)
+        BNZ .badpage
+        LD k_line+1
+        GTI 7
+        BNZ .badpage
+        MOVM k_lpage, k_line+1
+        J .next
+.badpage:
+        MSGLN "\nbad page"
+        JP shell
+
+.data:
+        STI k_ptr, k_line
+        DO
+            LD k_rlen
+            BREAKZ
+            MOVM k_arg, k_radr
+            MOVM k_arg+1, k_radr+1
+            MOVM k_arg+2, k_lpage
+            CALL i_chkaddr
+            BNZ .protected
+            ; sector = page*16 + addr_hi>>4 ; bit k_sec&7 of k_erased[k_sec>>3]
+            LD k_lpage
+            SWN
+            PSH
+            LD k_radr+1
+            SWN
+            ANDI $0F
+            POPY
+            BOR
+            ST k_sec
+            SHR
+            SHR
+            SHR
+            ADDI k_erased
+            ST k_i              ; k_i = address of the bitmap byte
+            LD k_sec
+            ANDI 7
+            LOOKUP16 k_bits
+            PSH                 ; bit mask
+            LD k_i
+            RDX
+            POPY
+            PSHY                ; keep the mask
+            AND
+            IFZ                 ; not yet erased in this load
+                LD k_lpage
+                SPG
+                LD2 k_radr+1, k_radr
+                SER
+                LD k_i          ; mark it: RAM[k_i] |= mask
+                RDX
+                POPY
+                BOR
+                STP k_i
+            ELSE
+                POP             ; drop the mask
+            ENDIF
+            LD k_lpage
+            SPG
+            LDP k_ptr           ; data byte
+            PSH
+            LD2 k_radr+1, k_radr
+            SPM
+            LDP k_ptr           ; verify
+            PSH
+            LD2 k_radr+1, k_radr
+            LPM
+            POPY
+            EQU
+            BZ .verify
+            CLR
+            SPG
+            INC16 k_radr
+            INC16 k_cnt
+            INCM k_ptr
+            DECM k_rlen
+        FOREVER
+.next:
+        CLR
+        SPG
+        PUTI '.'
+        J .record
+
+.end:
+        CLI                     ; drop the rest of the file (line ends)
+        PUTI LF
+        MSG "loaded "
+        MOVM k_n, k_cnt
+        MOVM k_n+1, k_cnt+1
+        CALL i_putdec16
+        MSGLN " bytes"
+        JP shell
+.abort:
+        MSGLN "\naborted"
+        JP shell
+.toolong:
+        MSGLN "\nrecord too long"
+        JP shell
+.badsum:
+        MSGLN "\nchecksum error"
+        JP shell
+.protected:
+        MSGLN "\nprotected address"
+        JP shell
+.verify:
+        MSGLN "\nverify error"
+        JP shell
+
+; X <- byte from two hex characters of input; adds it to k_sum.
+; A non-hex character aborts the load (the shell empties the stack).
+i_gethex:
+        INP
+        ST k_ch
+        CALL i_hexval
+        ST k_dv
+        EQI $FF
+        BNZ .bad
+        LD k_dv
+        SWN
+        ST k_h
+        INP
+        ST k_ch
+        CALL i_hexval
+        ST k_dv
+        EQI $FF
+        BNZ .bad
+        LD2 k_h, k_dv
+        BOR
+        ST k_h
+        LD k_sum
+        PSH
+        LD k_h
+        POPY
+        ADD
+        ST k_sum
+        LD k_h
+        RET
+.bad:
+        MSGLN "\nbad hex digit"
+        JP shell
+
+; ---- tables ------------------------------------------------------------------
+        .align 16
+k_hexdigits:
+        .ascii "0123456789ABCDEF"
+k_bits: .db 1, 2, 4, 8, 16, 32, 64, 128, 0, 0, 0, 0, 0, 0, 0, 0
+
+kernel_end:
+        .assert kernel_end <= OS_START, "kernel does not fit the loader sector"
+
+; ============================================================================
+; The resident operating system: file system, console, viewer and shell
+; ============================================================================
+        .include "fscalls.asm"
+os_fs_start = OS_START
+        .include "fs.asm"
+os_fs_end:
+os_console_start:
+        .include "console.asm"
+os_console_end:
+os_view_start:
+        .include "view.asm"
+os_view_end:
+os_shell_start:
+        .include "shell.asm"
+        .include "inspect.asm"
+os_shell_end:
+os_edit_start:
+        .include "edit.asm"
+os_edit_end:
+os_hexedit_start:
+        .include "hexedit.asm"
+os_hexedit_end:
+os_asm_start:
+        .include "as.asm"
+os_asm_end:
+os_end:
+        .assert os_end <= APP_START, "system area overflow"

@@ -7,8 +7,9 @@ make test
 ```
 
 The only tool needed is a C compiler (and `make`). The suite drives the
-`gp8asm`, `gp8dis` and `gp8` programs that `make` builds in `bin/`, as
-separate processes, so no test framework or scripting language is required.
+`gp8asm`, `gp8dis` and `gp8` programs that `make` builds in `bin/`, and the
+kernel image `bin/kernel.bin`, as separate processes, so no test framework
+or scripting language is required.
 
 ## Layout
 
@@ -20,6 +21,8 @@ separate processes, so no test framework or scripting language is required.
 | `tests/golden/*.bin`, `*.lst`, `*.hex`, `*.stdout`, `*.stderr`, `*.exit` | Recorded output of the current build. |
 | `tests/sim/*.asm` | Simulator programs. |
 | `tests/sim/*.stdout`, `*.stderr`, `*.exit` | Recorded simulator output. |
+| `tests/golden/kernel.bin` | The kernel image. |
+| `tests/golden/kernel.stdout`, `.stderr`, `.exit` | Recorded kernel boot into the monitor. |
 | `tests/tmp/` | Per-run output (ignored by git). |
 
 ## What is checked
@@ -40,16 +43,22 @@ the display, final state and exit status must match the recorded output.
 Cases cover arithmetic, display and console output, queued input, `--trace`,
 a fault and the waiting-for-input exit status.
 
+**Kernel.** `bin/kernel.bin` must equal `tests/golden/kernel.bin` byte for
+byte. The runner then boots it in the simulator, types `mon` and `i` to enter
+the monitor and show its status, and compares the display, final state and
+exit status with the recorded output.
+
 Text products are recorded with LF line endings. The tools write listings,
 HEX files and messages in text mode, so the runner turns CR LF into LF before
 comparing; the binary is compared byte for byte.
 
 ## Recording
 
-The golden files were recorded from the build before the assembler modules
-were split (the later `quirks` case was checked against that build
-separately), and the rules make output changes bugs rather than test updates.
-If an intentional output change is ever made, regenerate the goldens with:
+The assembler and simulator goldens were recorded from the build before the
+assembler modules were split (the later `quirks` case was checked against
+that build separately). For those tools an output change is a bug, not a
+test update. The kernel goldens change whenever the kernel is changed on
+purpose. When an output change is intended, regenerate the goldens with:
 
 ```
 bin/run_tests --record

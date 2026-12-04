@@ -42,6 +42,7 @@
 #define GOLDEN_DIR "tests/golden"
 #define SIM_DIR    "tests/sim"
 #define TMP_DIR    "tests/tmp"
+#define KERNEL_BIN "bin/kernel.bin"
 #define PATHLEN    1024
 #define CMDBUF     8192
 
@@ -505,6 +506,39 @@ static void run_sim_case(const SimCase *c)
     printf("%s %s (simulator)\n", failures == before ? "PASS" : "FAIL", c->name);
 }
 
+/* The kernel: the Makefile builds bin/kernel.bin; this test pins the image
+ * with a golden file and checks that it boots and enters the monitor. */
+static void run_kernel_test(void)
+{
+    char out[PATHLEN], err[PATHLEN], exitf[PATHLEN], cmd[CMDBUF];
+    int before = failures, st;
+
+    snprintf(out, sizeof out, TMP_DIR "/kernel.stdout");
+    snprintf(err, sizeof err, TMP_DIR "/kernel.stderr");
+    snprintf(exitf, sizeof exitf, TMP_DIR "/kernel.exit");
+    remove(out);
+    remove(err);
+    remove(exitf);
+
+    if (!file_exists(KERNEL_BIN)) {
+        fail("kernel: %s is missing (run make kernel)", KERNEL_BIN);
+        return;
+    }
+    check_file("kernel image", KERNEL_BIN, GOLDEN_DIR "/kernel.bin", false);
+
+    snprintf(cmd, sizeof cmd,
+             "%s %s --type \"mon\\ri\\r\" --max 5000000",
+             sim_exe, KERNEL_BIN);
+    st = run_cmd("kernel boot", cmd, out, err);
+    write_exit(exitf, st);
+    if (st < 0)
+        return;
+    check_file("kernel boot output", out, GOLDEN_DIR "/kernel.stdout", true);
+    check_file("kernel boot error", err, GOLDEN_DIR "/kernel.stderr", true);
+    check_file("kernel boot exit status", exitf, GOLDEN_DIR "/kernel.exit", true);
+    printf("%s kernel (boot + monitor)\n", failures == before ? "PASS" : "FAIL");
+}
+
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -532,10 +566,12 @@ int main(int argc, char **argv)
         run_asm_case(&asm_cases[i]);
     for (size_t i = 0; i < sizeof sim_cases / sizeof sim_cases[0]; i++)
         run_sim_case(&sim_cases[i]);
+    run_kernel_test();
 
-    printf("\n%zu assembler case(s), %zu simulator case(s), %d check(s), %d failure(s)\n",
-           sizeof asm_cases / sizeof asm_cases[0],
-           sizeof sim_cases / sizeof sim_cases[0], checks, failures);
+    printf("\n%u assembler case(s), %u simulator case(s), 1 kernel boot, "
+           "%d check(s), %d failure(s)\n",
+           (unsigned)(sizeof asm_cases / sizeof asm_cases[0]),
+           (unsigned)(sizeof sim_cases / sizeof sim_cases[0]), checks, failures);
     if (recording)
         puts("golden files recorded");
     return failures ? 1 : 0;

@@ -1,0 +1,239 @@
+# GP8K Kernel Interface
+
+This document specifies GP8K, the resident kernel and operating system of
+the GP-8. It covers the flash and RAM layout, the boot sequence, the system
+calls applications use, and the monitor. The machine it runs on is specified
+in [isa.md](isa.md); the assembler that builds it in [asm.md](asm.md). The
+sources are in [`kernel/`](../kernel); `kernel/kernel.inc` defines every
+constant named here, for programs to include.
+
+## 1. Layout
+
+### 1.1 Code RAM and flash
+
+| Range | Contents |
+|---|---|
+| Page 0, `0x0000`–`0x0FFF` | The kernel core: boot, system calls, tick handler and monitor. This sector is protected (isa.md §3.1). The core ends at `0x0FA0` |
+| Page 0, `0x1000`–`0xAFFF` | The system area: the resident OS, shell, editors, viewer and native assembler |
+| Page 0, `0xB000`–`0xFFFF` | The application area, 20KiB: the program that runs |
+| Pages 1–6 | GPFS, the file system: 94 sectors of 4KiB |
+| Page 7 | Raw data for applications (`k_fwrite`, `k_ferase`) |
+
+The current image occupies `0x0000`–`0xAFCB` (45,004 bytes).
+
+### 1.2 Scratch RAM
+
+| Bank | Owner |
+|---|---|
+| 0 | Application (the default window) |
+| 1 | Alias of the common area (isa.md §3.3); not for buffers |
+| 2–55 | Applications. Bank 2 is reserved by `kernel.inc` |
+| 56 | Viewer state and line-editor history |
+| 57 | Console state and line editor |
+| 58–59 | Console screen copy, four rows per bank |
+| 60 | File handles, sector map and program arguments |
+| 61 | Shell |
+| 62 | File system state and path buffer |
+| 63 | Kernel core |
+| 64–71 | Framebuffer |
+| 127 | Media registers |
+| 128–254 | Applications (extended RAM) |
+| 255 | Script state and the tick cells |
+
+Banks 56–63 and 255 are the *kernel banks*.
+
+### 1.3 ABI cells
+
+Common addresses `0x70`–`0x7F` hold the system-call interface. `kernel.inc`
+reserves them so that `.var` and `.cvar` never allocate them.
+
+| Address | Name | Use |
+|---|---|---|
+| `0x70` | `K_A` | Byte argument or result; error code |
+| `0x71` | `K_B` | Second byte argument or result |
+| `0x72`–`0x73` | `K_P` | Pointer argument, little-endian |
+| `0x74`–`0x75` | `K_N` | Number or second pointer, little-endian |
+| `0x76` | `K_SAVBANK` | Caller's bank during a call (kernel private) |
+| `0x77`–`0x78` | `K_RET` | Return address used by `k_putsi` (kernel private) |
+| `0x79` | `K_RUN` | 1 while an application runs (kernel private) |
+| `0x7A`–`0x7B` | `K_MAGIC` | `0xA5 0x5A` once initialized (kernel private) |
+| `0x7C` | `K_EXITCODE` | Exit code of the last application |
+| `0x7D`–`0x7E` | `K_T0`, `K_T1` | Kernel scratch |
+| `0x7F` | `K_LAST` | Last byte printed through a system call |
+
+## 2. Boot
+
+Reset starts at `0x0000`, which jumps to the boot code:
+
+1. Select bank 63 and PAGE 0, and empty the stack.
+2. Compare `K_MAGIC` with `0xA5 0x5A`. A mismatch is a *cold boot*; a match
+   is a *warm reset*, since RAM survives reset (isa.md §11).
+3. Cold boot: initialize the ABI cells, empty the input queue, zero the tick
+   counters, and arrange for the script `/autoexec` to run.
+4. Warm reset: stop any running script and count the reset. If `K_RUN` is
+   set, the reset interrupted an application: clear `K_RUN` and set
+   `K_EXITCODE` to `0xFF`. If the input queue holds ESC, enter the monitor.
+5. Clear the application tick hook, set the tick period to 10ms and enable
+   interrupts.
+6. If the system area begins with the signature `GPOS` (`OS_MAGIC`,
+   `0x1000`), jump to `OS_BOOT` (`0x1004`) with the boot reason in `K_A`;
+   otherwise start the monitor.
+
+| Boot reason | Meaning |
+|---|---|
+| 0 | Cold boot |
+| 1 | Warm reset |
+| 2 | Reset interrupted an application |
+| 3 | Returned from the monitor (`o`) |
+
+## 3. System calls
+
+### 3.1 Conventions
+
+A system call is a `CALL` to a fixed address. Arguments and results pass
+through the ABI cells. Unless a call says otherwise, it:
+- returns its status in X and `K_A` (`E_OK` = 0);
+- preserves the caller's BANK and SEL;
+- returns with PAGE 0.
+
+Strings and buffers are in the caller's bank. A buffer argument is
+*rejected* with `E_RANGE` when it wraps past `0xFF`, when it reaches the ABI
+cells (directly, or through the bank 1 alias), or when the caller's bank is
+a kernel bank.
+
+### 3.2 Core calls (`0x0010 + 8n`)
+
+| Address | Name | Arguments → results |
+|---|---|---|
+| `0x0010` | `k_exit` | `K_A` = exit code. Does not return |
+| `0x0018` | `k_putc` | Print `K_A` |
+| `0x0020` | `k_getc` | Wait for input → X = `K_A` = byte |
+| `0x0028` | `k_kbhit` | → X = `K_A` = 1 if input is waiting |
+| `0x0030` | `k_puts` | Print the NUL-terminated page-0 string at `K_P` |
+| `0x0038` | `k_putsi` | Print the NUL-terminated string that follows the `CALL` |
+| `0x0040` | `k_puthex` | Print `K_A` as two hex digits |
+| `0x0048` | `k_putdec` | Print `K_A` in decimal |
+| `0x0050` | `k_putdec16` | Print `K_N` in decimal; `K_N` kept |
+| `0x0058` | `k_readln` | Read a line into `K_P`, at most `K_B` characters → X = length, `K_B` = CR; a rejected buffer gives length 0 and `K_B` = 0 |
+| `0x0060` | `k_fread` | → X = `K_A` = flash byte at page `K_B`, address `K_P`. Page above 7: X = 0, `K_B` = `0xFF` |
+| `0x0068` | `k_fwrite` | Program `K_A` at page 7, address `K_P` (`K_B` = 7) |
+| `0x0070` | `k_ferase` | Erase the 4KiB sector at page 7, address `K_P` (`K_B` = 7) |
+| `0x0078` | `k_version` | → X = `K_A` = `0x21`, `K_P` = address of the name `GP8K` |
+
+### 3.3 OS calls (`0x1010 + 8n`)
+
+Paths are NUL-terminated strings of at most 39 characters; names have at most
+12. At most four files are open at once, with handles 0–3.
+
+| Address | Name | Arguments → results |
+|---|---|---|
+| `0x1010` | `f_open` | `K_P` = path, `K_A` = mode (0 read, 1 write) → `K_B` = handle |
+| `0x1018` | `f_close` | `K_A` = handle |
+| `0x1020` | `f_getc` | `K_A` = handle → X = `K_A` = byte, `K_B` = status (0, `E_EOF` or an error) |
+| `0x1028` | `f_putc` | `K_A` = handle, `K_B` = byte |
+| `0x1030` | `f_gets` | `K_A` = handle, `K_P` = buffer, `K_B` = maximum → X = `K_A` = length, `K_B` = status (`E_EOF` only when nothing was read). A line ends at LF, CR is dropped, NUL is added; the rest of a long line is skipped, with `K_N` = 1 |
+| `0x1038` | `f_delete` | `K_P` = path of a file or an empty directory |
+| `0x1040` | `f_rename` | `K_P` = old path, `K_N` = new path (renames or moves) |
+| `0x1048` | `f_mkdir` | `K_P` = path |
+| `0x1050` | `f_readdir` | `K_P` = directory, `K_A` = cursor (0 = first), `K_N` = info buffer → `K_B` = next cursor; `E_EOF` at the end |
+| `0x1058` | `f_stat` | `K_P` = path, `K_N` = info buffer |
+| `0x1060` | `f_chdir` | `K_P` = path |
+| `0x1068` | `f_getcwd` | `K_P` = buffer, `K_B` = size |
+| `0x1070` | `f_free` | → `K_N` = free sectors, `K_B` = free file-table entries |
+| `0x1078` | `k_getargs` | `K_P` = buffer, `K_B` = size → X = `K_A` = length |
+| `0x1080` | `k_exec` | `K_P` = program path, `K_N` = argument string (0 = none). Does not return on success |
+| `0x1088` | `f_puts` | `K_A` = handle, `K_P` = NUL-terminated string |
+| `0x1090` | `f_seek` | `K_A` = handle open for reading, position = `K_B ‖ K_N` (24 bits). Past the end: at the end |
+| `0x1098` | `k_edline` | Edit a line on the current row. `K_P` = buffer, `K_B` = maximum (at most 47), `K_A` bit 0 = no new line after, bit 1 = start with the buffer's text → X = `K_A` = length, `K_B` = CR or ESC |
+| `0x10A0` | `k_script` | `K_P` = path of a script; the shell runs one line before each prompt |
+| `0x10A8` | `k_uptime` | → X = `K_A` = hundredths of a second, `K_N` = seconds bits 15–0, `K_P` = seconds bits 31–16 |
+
+`f_readdir` and `f_stat` fill a 17-byte info buffer: the NUL-terminated name
+at offset 0, the size (24 bits, little-endian) at offset 13, and the type at
+offset 16 (1 file, 2 directory).
+
+### 3.4 Error codes
+
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | `E_OK` | Success |
+| 1 | `E_EOF` | End of file, or no more entries |
+| 2 | `E_NOENT` | No such file or directory |
+| 3 | `E_EXIST` | Already exists |
+| 4 | `E_NOTDIR` | Not a directory |
+| 5 | `E_ISDIR` | Is a directory |
+| 6 | `E_NOTEMPTY` | Directory not empty |
+| 7 | `E_NOSPC` | Flash or file table full |
+| 8 | `E_NAME` | Bad name, or path too long |
+| 9 | `E_BADF` | Bad file handle |
+| 10 | `E_BUSY` | File open, or directory in use |
+| 11 | `E_INVAL` | Invalid request |
+| 12 | `E_MFILE` | Too many open files |
+| 13 | `E_NOFS` | No file system |
+| 14 | `E_NOEXEC` | Not an executable, or too large |
+| 15 | `E_RANGE` | Buffer rejected (§3.1) |
+| 16 | `E_IO` | Corrupted data (a broken sector chain) |
+
+### 3.5 The tick
+
+The kernel programs the tick interrupt (isa.md §8) for every 10ms. Its
+handler, at `0x0008`, counts time in bank 255:
+
+| Address | Name | Contents |
+|---|---|---|
+| `0xF8` | `K_TICKS` | Hundredths of a second, 0–99 |
+| `0xF9`–`0xFC` | `K_SECS` | Seconds since the cold boot, 32 bits, little-endian |
+| `0xFD`–`0xFE` | `K_HOOK` | An application's tick routine; high byte 0 = none |
+
+An application installs a hook by writing the low byte, then the high byte.
+The kernel clears the hook when the application ends or `k_exec` replaces
+it.
+
+## 4. The resident OS
+
+The system area holds the services behind the OS calls and the programs that
+run without loading the application area:
+
+- **console:** a 32×8 copy of the display that system-call output keeps up to
+  date, with scrolling and `k_edline`. Programs that write with `OUT` bypass
+  it; the shell redraws the screen after they end;
+- **GPFS:** the file system on pages 1–6. Each file is a chain of 4KiB
+  sectors, written from the start;
+- **the shell,** which finds programs in the current directory, then in
+  `/bin`;
+- **the text and binary editors, the viewer, and the native assembler.**
+
+## 5. The monitor
+
+The monitor is a recovery console in the protected core. It writes straight
+to the display, without the OS console. It starts when:
+- the shell command `mon` is given;
+- ESC is waiting during a warm reset;
+- the system area has no `GPOS` signature at boot.
+
+| Command | Operation |
+|---|---|
+| `h` | Print help |
+| `i` | Print the version, reset count, application status and last exit code |
+| `r [addr]` | Run code RAM at `addr` (default `0xB000`; at least `0xB000`) |
+| `l` | Load Intel HEX from the input |
+| `d [addr]` | Dump 12 bytes of flash |
+| `e addr` | Erase the 4KiB flash sector at `addr` |
+| `o` | Return to the OS |
+
+The HEX loader accepts data records of up to 47 bytes and type 04 records
+that select flash pages 0–7. It erases each 4KiB sector the first time a
+record touches it, then programs and verifies each byte. Page 0 below
+`0x1000` is refused, so the core cannot be overwritten; the system area can
+be rewritten to recover a damaged OS.
+
+## 6. Limits
+
+- One application runs at a time. The tick runs the kernel's handler and the
+  application's hook; there is no preemption.
+- An application is at most 20KiB (`0xB000`–`0xFFFF`).
+- Files are written from the start, and read sequentially or with `f_seek`.
+- After a reset, the fault code and the PC of a fault are lost.
+
+The kernel in `kernel/` implements this specification, except where an open
+issue on the repository records a deviation.

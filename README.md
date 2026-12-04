@@ -1,0 +1,102 @@
+# GP-8
+
+The GP-8 is an 8-bit computer with two accumulators, a separate hardware
+stack, banked RAM and a 512KiB flash. This repository specifies it and
+builds its software up from the instruction set:
+
+- **Specifications** of the instruction set, the assembly language and the
+  kernel interface.
+- **A cycle-exact simulator, an assembler and a disassembler** in C99, with
+  no other dependencies.
+- **GP8K,** the resident kernel and operating system: file system, shell,
+  editors, a native assembler and a recovery monitor.
+- **A Lean 4 model of the CPU** with machine-checked proofs about it.
+
+## Build and test
+
+```sh
+make            # bin/gp8, bin/gp8asm, bin/gp8dis
+make kernel     # bin/kernel.bin, bin/kernel.lst
+make test       # the whole test suite
+make lean       # the Lean model and proofs (needs Lean 4.36), bin/gp8lean
+```
+
+On Windows, use `mingw32-make` (with `CC=gcc` if `cc` is not available).
+Everything builds into `bin/`.
+
+```sh
+bin/gp8asm program.asm -o program.bin -l program.lst
+bin/gp8 program.bin --trace
+bin/gp8dis program.bin
+bin/gp8 bin/kernel.bin --type 'mon\ri\r'     # boot the kernel, open the monitor
+```
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `spec/` | The specifications |
+| `sim/` | The simulator |
+| `asm/` | The assembler and disassembler |
+| `lib/` | The assembler's standard macros, and shared definitions |
+| `kernel/` | The GP8K kernel and resident OS |
+| `lean/` | The Lean model of the CPU, and the proofs |
+| `tests/` | The test runner and its recorded outputs |
+| `docs/` | Notes on working on the sources |
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [spec/isa.md](spec/isa.md) | The instruction set and the machine, cycle by cycle |
+| [spec/asm.md](spec/asm.md) | The assembly language and its tools |
+| [spec/kernel.md](spec/kernel.md) | The kernel: memory layout, boot, system calls, monitor |
+| [docs/assembler.md](docs/assembler.md) | How the assembler sources are organized |
+| [docs/kernel.md](docs/kernel.md) | How the kernel sources are organized, built and run |
+| [docs/testing.md](docs/testing.md) | The test suite |
+
+## How it is checked
+
+- **Simulator, assembler and disassembler:** `make test` compares their
+  output with recorded results, round-trips every assembled program through
+  the disassembler, and boots the kernel.
+- **The Lean model and the C simulator** produce identical instruction
+  traces, including tens of thousands of instructions of kernel boot.
+- **Proved in Lean** (`lean/Gp8`), for any implementation of the devices:
+  - the opcode table is a bijection onto `0x00`–`0x3C`; every other byte is
+    invalid;
+  - the shifts and rotates match the specification's bit-field definitions;
+  - a halted or faulted machine takes no cycle;
+  - after a fault, PC holds the address of the faulting instruction;
+  - `PLL` and `PPC` always run together and return to the address on the
+    stack, leaving A, B and SEL unchanged;
+  - `PSH` then `POP` restores X and the stack depth, when no interrupt comes
+    between them.
+
+  And for the reference devices: scratch RAM behaves as plain memory in
+  every bank below 64 or from 128 except bank 1, where the window aliases
+  the common area.
+
+  Every proof is checked by the Lean kernel and uses only the standard
+  axioms.
+
+## Roadmap
+
+1. **Kernel deviations from [spec/kernel.md](spec/kernel.md).** Fix each with
+   a test that fails before the fix:
+   - in the monitor, `k_readln` does not set `K_B` as specified;
+   - in the monitor, `k_readln` accepts buffers it must reject: in bank 1
+     they reach the ABI cells, and in kernel banks they reach kernel RAM;
+   - after a HEX load error, the rest of the input runs as monitor commands.
+2. **Kernel proofs.** Use the Lean CPU model to prove properties of the
+   kernel's own machine code against its specification, starting with the
+   buffer check: no system call can write the ABI cells or a kernel bank.
+3. **A flash image builder,** in C, to make a formatted file system with
+   programs on it, for tests and for running the full system.
+4. **Applications and libraries:** the standard libraries (console output,
+   arithmetic, decimal and floating-point conversion), BASIC, Forth, the
+   shell utilities and games.
+5. **The rest of the kernel's tests:** the file system, shell, editors,
+   native assembler, fault recovery and loader.
+6. **More of the toolchain:** the generator for the kernel's opcode tables,
+   uploading images through the monitor, and a scripted session driver.

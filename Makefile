@@ -23,6 +23,17 @@ SIM_BIN = bin/gp8$(EXE)
 ASM_BIN = bin/gp8asm$(EXE)
 DIS_BIN = bin/gp8dis$(EXE)
 TEST_BIN = bin/run_tests$(EXE)
+KERNEL_BIN = bin/kernel.bin
+KERNEL_LST = bin/kernel.lst
+
+# A command that runs the assembler from a recipe. cmd.exe will split an
+# unqualified forward-slash path, so the Windows form starts with ".\".
+ASM_RUN = $(ASM_BIN)
+ifeq ($(OS),Windows_NT)
+ifeq ($(findstring /,$(SHELL)),)
+ASM_RUN = .\bin\gp8asm.exe
+endif
+endif
 
 SIM_SRC = sim/cpu.c sim/bus.c sim/display.c sim/media.c sim/main.c
 SIM_HDR = sim/gp8.h sim/bus.h sim/devices.h sim/opcodes.h
@@ -31,6 +42,9 @@ ASM_LIB = asm/asm.c asm/expr.c asm/util.c asm/lexer.c asm/symbols.c \
           asm/directives.c asm/alloc.c asm/output.c
 ASM_SRC = asm/gp8asm.c $(ASM_LIB)
 ASM_HDR = asm/asm.h asm/asm_internal.h asm/util.h sim/opcodes.h
+
+# The GP8K kernel and resident OS (kernel/); see docs/kernel.md.
+KERNEL_SRC = $(wildcard kernel/*.asm) $(wildcard kernel/*.inc) lib/media.inc
 
 # gp8asm finds lib/prelude.inc at ../lib from its own directory.
 all: $(SIM_BIN) $(ASM_BIN) $(DIS_BIN)
@@ -47,6 +61,12 @@ $(ASM_BIN): $(ASM_SRC) $(ASM_HDR) | bin
 $(DIS_BIN): asm/gp8dis.c sim/opcodes.h | bin
 	$(CC) -Isim $(CFLAGS) -o $@ asm/gp8dis.c
 
+# Assemble the kernel top-level file; its .include files are dependencies.
+$(KERNEL_BIN): $(KERNEL_SRC) $(ASM_BIN) | bin
+	$(ASM_RUN) kernel/kernel.asm -o $@ -l $(KERNEL_LST)
+
+kernel: $(KERNEL_BIN)
+
 # The test runner drives the tools as separate processes, so it links only
 # against the C library. Run from the repository root; it finds the tools in
 # bin/ and tests/golden, tests/sim and tests/tmp relative to the working
@@ -54,7 +74,7 @@ $(DIS_BIN): asm/gp8dis.c sim/opcodes.h | bin
 $(TEST_BIN): tests/run_tests.c | bin
 	$(CC) $(CFLAGS) -o $@ tests/run_tests.c
 
-test: all $(TEST_BIN)
+test: all $(TEST_BIN) $(KERNEL_BIN)
 	$(TEST_BIN)
 
 # The Lean model and its proofs (needs Lean 4 with lake; see lean/).
@@ -66,4 +86,4 @@ clean:
 	-$(RM_BIN)
 	-$(TMP_CLEAN)
 
-.PHONY: all test lean clean
+.PHONY: all test kernel lean clean
