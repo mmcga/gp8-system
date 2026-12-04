@@ -543,7 +543,11 @@ sh_view1:
         MOVM K_P, sh_info+FI_SIZE+2
         STI K_T0, sh_info       ; title: the file's name
         CALL vw_start
-        J sh_main
+        LD K_A                  ; a damaged file: "corrupted file"
+        IFNZ
+            STI K_A, E_IO
+        ENDIF
+        J sh_check
 
 ; ls [dir]
 c_ls:

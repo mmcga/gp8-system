@@ -8,6 +8,6 @@
 |/> cp /data/mixed /m2           |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=3DBB A=03 B=84 SEL=A DEPTH=2 instructions=3318632
+state=EXECUTE/WAIT PC=3F24 A=03 B=84 SEL=A DEPTH=2 instructions=3903483
 waiting for input (INP) and no more input queued
 exit 3

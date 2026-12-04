@@ -57,6 +57,7 @@ VW_ROWS  = 7                    ; content rows
         .var vw_skip            ; file header bytes omitted from disassembly
         .var vw_size            ; decoded instruction size: 1 or 2
         .var vw_ret, 2          ; vw_outi: its return address
+        .var vw_err             ; E_IO once a read found the file damaged
         .pool main
 
 .macro VOUT                     ; output X (raw or through the console)
@@ -74,10 +75,12 @@ VW_ROWS  = 7                    ; content rows
 ;   bit 1 inline, bit 2 disassembly, bit 3 flash), K_N + K_P (high byte) =
 ;   length, K_T0 = title (RAM address in the shell's bank).
 ;   For flash, K_P is the base and K_N is the 16-bit length.
-;   Returns with BANK = SH_BANK.
+;   Returns with BANK = SH_BANK and K_A = E_IO if the file is damaged
+;   (a read of it failed), else 0.
 vw_start:
         LDX VIEW_BANK
         SBK
+        STI vw_err, 0
         MOVM vw_h, K_A
         MOVM vw_flags, K_B
         ANDI 1
@@ -293,6 +296,7 @@ vw_start:
         SBK
         CALL con_redraw
 vw_done:
+        MOVM K_A, vw_err
         LDX SH_BANK
         SBK
         RET
@@ -498,6 +502,11 @@ vw_get:
         MOVM K_A, vw_h
         CALL f_getc
         PSH
+        LD K_B                  ; a damaged file: say so at the end
+        EQI E_IO
+        IFNZ
+            ST vw_err           ; (X = 1: a non-zero mark)
+        ENDIF
         CALL vw_inc
         MOVM vw_fpos, vw_pos
         MOVM vw_fpos+1, vw_pos+1

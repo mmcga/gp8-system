@@ -273,6 +273,15 @@ static const ImageCase image_cases[] = {
        fails with "no file system" and the shell carries on */
     {"nofs", "--file /a=" T "img_notes.txt", BOOT "\"ls\\rcat /a\\rmkdir /d\\rcd /\\rls\\r\"",
      NULL, "10000=00"},
+    /* Checksums: a byte changed in /a (sector 18) and in /bin/hello (19).
+       cat and cp say "corrupted file" (cp keeps nothing: the bad sector
+       is refused whole), and the program does not run */
+    {"checksum", "--file /a=" T "img_notes.txt --file /bin/hello=" IMAGE_DIR "/hello.asm " SYS,
+     BOOT "\"cat /a\\rcp /a /b\\rhello\\r\"", NULL, "12205=51 13210=00"},
+    /* A sector without the seal (as in an image from before checksums) is
+       not checked: the changed byte is read as it is */
+    {"unsealed", "--file /a=" T "img_notes.txt " SYS,
+     BOOT "\"cat /a\\r\"", NULL, "12205=51 121C6=00"},
     /* /b's directory (id $77) does not exist: mounting names b as lost */
     {"lost", "--file /a=" T "img_3581.bin --file /b=" T "img_notes.txt " SYS,
      BOOT "\"ls\\r\"", NULL, "10062=77"},
@@ -327,7 +336,7 @@ static const ImageCase image_cases[] = {
     {"native_call", SYS "--file /c.s=" IMAGE_DIR "/native_call.s",
      " --max 200000000 --type \"asm /c.s /bin/c\\rc\\r\"", NULL, NULL},
     /* Writing an existing file replaces it only when it is closed: write
-       gives /n new contents, and a RESET at any of the 24 flash writes
+       gives /n new contents, and a RESET at any of the 27 flash writes
        leaves either the old contents or the new ones, never a partial
        file (a sweep agreed; the kernel before this emptied /n at writes
        17-20 and left part of the new text at 21-22) */
@@ -340,13 +349,13 @@ static const ImageCase image_cases[] = {
      " --max 30000000 --reset-after-writes 21 --type \"write /n\\rZZ\\r.\\r\"",
      "/n=" T "img_notes.txt", NULL},
     {"overwrite_reset_c", SYS "--file /n=" T "img_notes.txt",
-     " --max 30000000 --reset-after-writes 24 --type \"write /n\\rZZ\\r.\\r\"",
+     " --max 30000000 --reset-after-writes 27 --type \"write /n\\rZZ\\r.\\r\"",
      "/n=" T "img_zz.txt", NULL},
     /* The text editor saves through /.edit.tmp: an edit is saved whole; on
        a full disk the save fails and the file keeps its old text; a RESET
        while the copy is written leaves the old file (and a partial copy),
        and one after the old file is deleted leaves the new text in
-       /.edit.tmp (a sweep of all 76 flash writes of a save agreed) */
+       /.edit.tmp (a sweep of all 79 flash writes of a save agreed) */
     {"edit_save", SYS "--file /n=" T "img_notes.txt",
      BOOT "\"edit /n\\rZZ\\x1bs\\x1bq\\r\"", "/n=" T "img_notes_zz.txt", NULL},
     {"edit_full", SYS "--file /n=" T "img_notes.txt --file /filler=" T "img_fill80.bin",
@@ -354,7 +363,7 @@ static const ImageCase image_cases[] = {
     {"edit_reset_a", SYS "--file /n=" T "img_notes.txt",
      " --max 30000000 --reset-after-writes 30 --type \"edit /n\\rZZ\\x1bs\"", NULL, NULL},
     {"edit_reset_b", SYS "--file /n=" T "img_notes.txt",
-     " --max 30000000 --reset-after-writes 60 --type \"edit /n\\rZZ\\x1bs\"",
+     " --max 30000000 --reset-after-writes 63 --type \"edit /n\\rZZ\\x1bs\"",
      "/.edit.tmp=" T "img_notes_zz.txt", NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},

@@ -103,7 +103,7 @@ be unchanged except where the change means them to be; the counts may move.
 The core must end by `0x1000` (`kernel.asm` asserts it); it now ends at
 `0x0F60`, leaving 160 bytes. The system area must end by `0x6000`
 (`APP_START`, the user-mode boundary of spec/isa.md §12); it ends at
-`0x5DE7`, leaving 537 bytes. It fits because the editors, the assembler,
+`0x5F6F`, leaving 145 bytes. It fits because the editors, the assembler,
 six file utilities and the shell's help text became programs in `/bin`,
 and because the `CALL` macro's use of `CAL` (5 bytes instead of 9 or 11)
 took a quarter off both the OS and the core. Moving `sys_script` and the

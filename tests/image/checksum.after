@@ -1,0 +1,16 @@
+a  34
+b  0
+bin/
+  asm  6728
+  cp  1062
+  df  806
+  edit  6801
+  hello  54
+  help.txt  850
+  hexedit  6801
+  mv  679
+  recv  837
+  touch  696
+  write  747
+exit 0
+file system checksum 5395A404

@@ -70,8 +70,8 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   output with recorded results, round-trips every assembled program through
   the disassembler, and boots the kernel.
 - **Flash images:** `make test` builds images, boots them, runs programs
-  from the disk, and reads back what the kernel wrote. The builder's images
-  match the original toolchain's byte for byte.
+  from the disk, and reads back what the kernel wrote. The builder writes
+  the kernel's format, checksums included, and the kernel reads it.
 - **The Lean model and the C simulator** produce identical instruction
   traces, including tens of thousands of instructions of kernel boot, 34
   misbehaving programs on a test kernel, and the kernel running programs
@@ -153,8 +153,8 @@ any moment does not corrupt files already written.
    RESET at chosen points of file writes, table compactions and editor
    saves (`--reset-after-writes`); and mounting names damaged and lost
    files and erases no data while there is damage
-   ([spec/kernel.md](spec/kernel.md) §6.3). Next: a checksum in each data
-   sector, checked on reading.
+   ([spec/kernel.md](spec/kernel.md) §6.3); and each data sector carries a
+   checksum, checked before its data is read or run (§6.2).
 5. **Proofs.** More of the kernel's own machine code, proved against its
    specification on the Lean CPU model as `u_chkbuf` is: first the kernel
    entry at `0x0080`, so that the protection theorems cover the machine as

@@ -1228,8 +1228,6 @@ sys_exec:
         ENDIF
         CALL x_open             ; header -> x_lo/x_hi, size -> fs_sz
         ERRLEAVE
-        CALL x_setargs
-        CALL i_unhook           ; the caller's tick hook goes with it
         ; Loaded from this very entry?  Entries are never rewritten: a
         ; changed file gets a new slot (and compaction a new generation).
         ; The mark is kept in the code RAM, which power-on and every
@@ -1251,7 +1249,10 @@ sys_exec:
         POPY
         AND
         IFZ
-            PSH                 ; (X = 0: a RESET while loading leaves none)
+            CALL x_verify       ; every sector's checksum, before anything
+            ERRLEAVE            ; changes
+            CLR
+            PSH                 ; (a RESET while loading leaves none)
             LDY lo(OS_LOADED+1)
             LDX hi(OS_LOADED)
             SCM
@@ -1267,6 +1268,8 @@ sys_exec:
             LDX hi(OS_LOADED)
             SCM
         ENDIF
+        CALL x_setargs
+        CALL i_unhook           ; the caller's tick hook goes with it
         CALL fs_closeall        ; the caller is replaced
         MOVM K_T0, x_lo
         MOVM K_T1, x_hi
@@ -1378,6 +1381,22 @@ x_copy:
         ENDIF
         RET
 
+; X <- 0 if every sector of the program reader w_blk (fs_nsec of them,
+; from w_sec) checks out, else E_IO
+x_verify:
+        MOVM fs_s, w_sec
+        MOVM x_h, fs_nsec
+        DO
+            CALL fs_verify
+            IFNZ
+                RET             ; (X = E_IO)
+            ENDIF
+            RDH 1
+            ST fs_s
+            DECM x_h
+        WHILENZ
+        RET
+
 ; open the program at fs_tid as reader w_blk, read the 4-byte header
 ; "G8" lo hi.  fs_sz <- number of code bytes.  X <- E_OK / E_NOEXEC / E_IO
 x_open:
@@ -1401,6 +1420,11 @@ x_open:
         DEC
         ST w_cnt
         CALL fs_loadend
+        MOVM fs_s, w_sec        ; a damaged header is E_IO, not E_NOEXEC
+        CALL fs_verify
+        IFNZ
+            RET
+        ENDIF
         CALL fs_rbyte
         EQI 'G'
         BZ .noexec

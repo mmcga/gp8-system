@@ -208,6 +208,41 @@ static int count(Gpfs *fs, int s)
     return n;
 }
 
+/* The checksum of sector s, as the kernel computes it: a = the count's low
+ * byte, b = its high byte, then for each data byte d, a += d and b += a,
+ * modulo 256. */
+static void checksum(Gpfs *fs, int s, uint8_t *a, uint8_t *b)
+{
+    const uint8_t *p = fs->f + sector_addr(s);
+    int n = p[2] | p[3] << 8;
+    *a = p[2];
+    *b = p[3];
+    for (int i = 0; i < n && i < GPFS_DATA; i++) {
+        *a = (uint8_t)(*a + p[GPFS_DATA_OFF + i]);
+        *b = (uint8_t)(*b + *a);
+    }
+}
+
+int gpfs_sector_ok(Gpfs *fs, int s)
+{
+    const uint8_t *p = fs->f + sector_addr(s);
+    uint8_t a, b;
+    if (p[GPFS_CS_SEAL] != GPFS_SEALED)
+        return -1;
+    checksum(fs, s, &a, &b);
+    return p[GPFS_CS_A] == a && p[GPFS_CS_B] == b;
+}
+
+/* Write sector s's checksum and seal; its count is written. */
+static void seal(Gpfs *fs, int s)
+{
+    uint8_t a, b;
+    checksum(fs, s, &a, &b);
+    prog(fs, sector_addr(s) + GPFS_CS_A, a);
+    prog(fs, sector_addr(s) + GPFS_CS_B, b);
+    prog(fs, sector_addr(s) + GPFS_CS_SEAL, GPFS_SEALED);
+}
+
 long gpfs_size(Gpfs *fs, const GpfsEntry *e)
 {
     int secs[GPFS_SEC_END];
@@ -395,6 +430,7 @@ bool gpfs_write(Gpfs *fs, const char *path, const uint8_t *data, size_t len)
                 prog(fs, base + 4 + (long)(k / 8), (uint8_t)~(1u << (k % 8)));
         prog(fs, base + 2, (uint8_t)(n & 0xFF));
         prog(fs, base + 3, (uint8_t)(n >> 8));
+        seal(fs, s);
         if (prev < 0)
             first = s;
         else

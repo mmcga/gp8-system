@@ -36,6 +36,10 @@
 #define GPFS_SEC_END    112         /* one past the last data sector */
 #define GPFS_DATA_OFF   0x204       /* data offset within a sector */
 #define GPFS_DATA       (GPFS_SECTOR - GPFS_DATA_OFF)
+#define GPFS_CS_A       0x1C4       /* the sector's checksum (spec/kernel.md */
+#define GPFS_CS_B       0x1C5       /* section 6.2) ... */
+#define GPFS_CS_SEAL    0x1C6       /* ... and 0x55 here once it is written */
+#define GPFS_SEALED     0x55
 #define GPFS_SLOTS      128         /* slot 0 is the table header */
 #define GPFS_NAMELEN    12
 
@@ -74,5 +78,8 @@ int gpfs_free_sectors(Gpfs *fs);
 bool gpfs_mkdir(Gpfs *fs, const char *path);       /* an existing one is fine */
 bool gpfs_makedirs(Gpfs *fs, const char *path);
 bool gpfs_write(Gpfs *fs, const char *path, const uint8_t *data, size_t len);
+
+/* Sector s's checksum: 1 if it matches, 0 if not, -1 if it is not sealed. */
+int gpfs_sector_ok(Gpfs *fs, int s);
 
 #endif

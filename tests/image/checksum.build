@@ -1,0 +1,4 @@
+tests/tmp/image_checksum.bin: 524288 bytes
+GPFS: /a, /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/hello, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write
+GPFS free: 79 of 94 data sectors (276 KiB)
+exit 0

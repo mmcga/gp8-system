@@ -122,6 +122,11 @@ Some cases go further:
   `lost` gives a file a directory that does not exist. `nofs` has no
   file system at all: every file command fails with "no file system", and
   the shell carries on.
+- **Checksums.** `checksum` changes a byte in a file and one in a program:
+  `cat` and `cp` say "corrupted file" and the program does not run.
+  `unsealed` changes a byte in a sector without the seal, which is read as
+  it is. The RESET cases cover the seal's writes: a sweep of every write of
+  `write` and of an editor save found every file readable at every point.
 - **Block reads and writes.** `block` reads a file with `f_read` in blocks
   across its end, makes the calls `f_read` and `f_write` reject, and writes
   a file with one `f_write`; `cp` copies with them, so `files` (read back),

@@ -425,13 +425,29 @@ sectors:
 | 0 | `0x55`: allocated (`0xFF`: free, erased) |
 | 1 | The next sector of the file; `0xFF` for the last |
 | 2–3 | The number of data bytes, little-endian; `0xFFFF` while the sector is being written |
-| 4–515 | Markers: bit `i % 8` of byte `4 + i / 8` is cleared when data byte `i` is `0xFF` |
+| 4–451 | Markers: bit `i % 8` of byte `4 + i / 8` is cleared when data byte `i` is `0xFF` |
+| 452–453 (`0x1C4`–`0x1C5`) | The checksum, `a` and `b` (below) |
+| 454 (`0x1C6`) | `0x55` once the checksum is written: the sector is *sealed* |
+| 455–515 | Unused (`0xFF`) |
 | 516–4095 | Data, up to 3580 bytes |
 
 A sector whose count was never written (because of a RESET during a write)
 is measured from its contents: its length runs to its last byte that is not
 `0xFF` or to its last cleared marker, whichever is later. A data byte of
 `0xFF` looks the same as unwritten flash, and the markers tell them apart.
+
+**Checksums.** When a sector's count is written (the sector is full, its
+file is closed, or a repair finalizes it), its checksum is written after
+it, and the seal last. With `c` the count's low byte, `h` its high byte and
+`d₀ … dₙ₋₁` its data: `a = c`, `b = h`, then for each byte in order
+`a ← a + dᵢ`, `b ← b + a`, modulo 256. A sector is checked before the
+first of its bytes is read (by `f_getc`, `f_gets`, `f_read`, after
+`f_seek`, and by `k_exec` for every sector of a program before it copies
+any): if the sums differ, the read stops there with `E_IO`, and `k_exec`
+returns `E_IO` without running the program. A sector without the seal is
+not checked: a RESET between the count and the seal leaves one, and so do
+images written before checksums. Mounting does not check data: that would
+read the whole flash.
 
 ### 6.3 Mounting, repair and damage
 

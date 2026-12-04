@@ -19,6 +19,8 @@
 ;                  +2/+3 number of data bytes (LE, $FFFF = not finalized),
 ;                  +4..+515 $FF markers (bit i clear: data byte i is $FF),
 ;                  +516..4095 data (3580 bytes).  A free sector is erased.
+;                  +$1C4/+$1C5 checksum, +$1C6 $55 once it is written (the
+;                  seal): see fs_csum.  Unsealed sectors are not checked.
 ;   (spec/kernel.md §6 describes the format in full.)
 ;
 ; Every flash byte is programmed at most once between erases, so no RAM
@@ -47,6 +49,10 @@ NHANDLES  = 4
 DATA_OFF  = $0204               ; data start: header (4) + $FF markers (512)
 DATA_MAX  = $1000 - DATA_OFF    ; 3580 data bytes per sector
 MAP_END   = 4 + DATA_MAX/8      ; last byte of the marker bitmap ($1C3)
+CS_A      = $1C4                ; the checksum (fs_csum), after the markers
+CS_B      = $1C5
+CS_SEAL   = $1C6                ; $55: the checksum is written
+SEALED    = $55
 H_READ    = 1
 H_WRITE   = 2
 H_REPL    = 3                   ; writing new contents for an existing file
@@ -78,6 +84,11 @@ H_REPL    = 3                   ; writing new contents for an existing file
         .var fs_u
         .var fs_v               ; byte argument
         .var fs_x               ; USTX: the byte to store
+        .var fs_ka              ; fs_csum: the two sums
+        .var fs_kb
+        .var fs_kp, 2           ; ... the data pointer
+        .var fs_kn, 2           ; ... bytes left
+        .var fs_vsec            ; the last sector fs_verify passed ($FF none)
         .var fs_st              ; status of fs_rbyte
         .var fs_c0
         .var fs_c1
@@ -257,6 +268,7 @@ fs_sec:
 
 ; erase data/table sector fs_s (page 1-6 only)
 fs_erase:
+        STI fs_vsec, $FF        ; (it may be this one)
         LD fs_s
         LTI 16
         IFNZ
@@ -1204,6 +1216,7 @@ fs_close:
                 POPY
                 SUB
                 WRH 3
+                CALL fs_seal
             ENDIF
         ENDIF
         LD w_mode
@@ -1314,6 +1327,13 @@ fs_rbyte:
                 CALL fs_loadend
             ENDIF
         FOREVER
+        LD2 w_sec, fs_vsec      ; a sector not checked yet: check it
+        EQU                     ; before any byte of it is read
+        IFZ
+            MOVM fs_s, w_sec
+            CALL fs_verify
+            BNZ .bad
+        ENDIF
         MOVM fs_s, w_sec
         CALL fs_sec
         LD2 fs_shi, w_offh
@@ -1373,6 +1393,7 @@ fs_wbyte:
                 WRH 2
                 LDX hi(DATA_MAX)
                 WRH 3
+                CALL fs_seal
                 POP
                 ST w_sec
                 STI w_offl, lo(DATA_OFF)
@@ -1551,6 +1572,7 @@ fs_hdrgen:
 
 ; mount the file system.  X <- E_OK / E_NOFS.  No flash writes.
 fs_mount:
+        STI fs_vsec, $FF
         STI fs_ok, 0
         STI fs_rep, 0
         STI fs_nign, 0
@@ -1876,6 +1898,7 @@ fs_walk:
                                 WRH 2
                                 LD fs_c1
                                 WRH 3
+                                CALL fs_seal
                             ELSE
                                 LD fs_rep
                                 ORI REP_FIN
@@ -1975,6 +1998,124 @@ fs_pname:
             INCM fs_k
         FOREVER
         KNEWLINE
+        RET
+
+; ============================================================================
+; Checksums.  A sector's count and data are summed: a = count low byte,
+; b = count high byte, then for each data byte d in order a += d, b += a
+; (mod 256).  They are written with its count, and the seal last, so a
+; RESET in between leaves a sector that is not checked.
+; ============================================================================
+
+; fs_ka, fs_kb <- the checksum of sector fs_s (PAGE and fs_shi set).
+; The loop counts the low byte of the count down, then the high byte (one
+; more when the low byte is not 0), and keeps X:Y busy with LPM: the sums
+; go through RAM, about 27 instructions a byte.
+fs_csum:
+        RDH 2
+        ST fs_kn
+        ST fs_ka
+        RDH 3
+        ST fs_kb
+        PSH
+        LD fs_kn
+        ISNZ
+        POPY
+        ADD
+        ST fs_kn+1              ; the high count, + 1 if the low is not 0
+        LD fs_shi
+        ADDI hi(DATA_OFF)
+        ST fs_kp+1
+        STI fs_kp, lo(DATA_OFF)
+        LD2 fs_kn, fs_kn+1
+        BOR
+        IFZ
+            RET                 ; no data
+        ENDIF
+.byte:  LD2 fs_kp+1, fs_kp
+        LPM                     ; X = the byte
+        SEL
+        LDR fs_ka               ; a += byte
+        ADD
+        LDY fs_ka
+        WRI
+        SEL
+        LDR fs_kb               ; b += a
+        ADD
+        LDY fs_kb
+        WRI
+        INCM fs_kp
+        IFZ
+            INCM fs_kp+1
+        ENDIF
+        DECM fs_kn
+        BNZ .byte
+        DECM fs_kn+1
+        BNZ .byte
+        RET
+
+.macro WRS k                    ; program header byte $100+k of sector fs_s
+        PSH                     ; <- X (PAGE and fs_shi set)
+        LD fs_shi
+        INC
+        LDY \k
+        SPM
+.endm
+
+; write the checksum and the seal of sector fs_s, whose count is written
+fs_seal:
+        CALL fs_csum
+        LD fs_ka
+        WRS lo(CS_A)
+        LD fs_kb
+        WRS lo(CS_B)
+        LDX SEALED
+        WRS lo(CS_SEAL)
+        RET
+
+; X <- 0 if sector fs_s checks out: the last one that did, not sealed, or
+; its checksum matches; else E_IO
+fs_verify:
+        LD2 fs_s, fs_vsec
+        EQU
+        IFNZ
+            CLR
+            RET
+        ENDIF
+        CALL fs_sec
+        LD fs_shi
+        INC
+        LDY lo(CS_SEAL)
+        LPM
+        EQI SEALED
+        IFNZ
+            CALL fs_csum
+            LD fs_shi
+            INC
+            LDY lo(CS_A)
+            LPM
+            PSH
+            LD fs_ka
+            POPY
+            EQU
+            PSH
+            LD fs_shi
+            INC
+            LDY lo(CS_B)
+            LPM
+            PSH
+            LD fs_kb
+            POPY
+            EQU
+            POPY
+            AND
+            IFZ
+                LDX E_IO
+                RET
+            ENDIF
+        ENDIF
+        MOVM fs_vsec, fs_s
+        CLR
         RET
 
 ; caller RAM[K_T0] <- fs_x; K_T0++ (USTX)

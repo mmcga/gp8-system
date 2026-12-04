@@ -8,6 +8,6 @@
 |autoexec      8                 |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=3DBB A=03 B=84 SEL=A DEPTH=2 instructions=274234
+state=EXECUTE/WAIT PC=3F24 A=03 B=84 SEL=A DEPTH=2 instructions=274733
 waiting for input (INP) and no more input queued
 exit 3
