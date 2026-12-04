@@ -125,4 +125,6 @@ six more. [#4](https://github.com/mmxdddd/gp8-system/issues/4),
 with a test that fails before the fix; the test for #9 presses RESET in the
 middle of a file write.
 [#10](https://github.com/mmxdddd/gp8-system/issues/10), found while fixing
-[#6](https://github.com/mmxdddd/gp8-system/issues/6), is open.
+[#6](https://github.com/mmxdddd/gp8-system/issues/6), was a gap in the
+specification rather than a deviation: lines ended by CR LF now read as one
+line each, and spec/kernel.md §3.3 says so.

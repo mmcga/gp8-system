@@ -57,6 +57,7 @@ EL_MAX    = 47                  ; longest line k_edline edits
         .var el_flags
         .var el_key
         .var el_i
+        .var el_cr              ; 1: the last line ended with CR
         .pool view              ; ---- bank VIEW_BANK (shared) ---------------
         .var el_hist, EL_MAX+1  ; the last line entered
         .var el_hlen
@@ -531,6 +532,7 @@ con_init:
         STI con_esc, 0
         STI con_cap, 0
         STI con_curs, 0
+        STI el_cr, 0
         LDX VIEW_BANK           ; no line to recall yet
         SBK
         STI el_hlen, 0
@@ -717,6 +719,14 @@ sys_edline:
             CALL el_draw
             INP
             ST el_key
+            LD el_cr            ; after a line ended by CR, an LF first
+            IFNZ                ; is the rest of that CR LF: skip it
+                STI el_cr, 0
+                LD el_key
+                EQI LF
+                BNZ .next
+            ENDIF
+            LD el_key
             EQI CR
             BREAKNZ
             LD el_key
@@ -869,6 +879,9 @@ sys_edline:
             CALL con_sync
             STI K_LAST, LF
         ENDIF
+        LD el_key               ; CR: an LF that comes next belongs to it
+        EQI CR
+        ST el_cr
         LD el_key               ; LF ends a line as CR does, and reports CR
         EQI LF
         IFNZ

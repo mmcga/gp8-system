@@ -168,6 +168,16 @@ Paths are NUL-terminated strings of at most 39 characters; names have at most
 at offset 0, the size (24 bits, little-endian) at offset 13, and the type at
 offset 16 (1 file, 2 directory).
 
+**Line ends.** `k_edline` ends a line at CR or at LF, and returns `K_B` = CR
+for either. When a line ended with CR, an LF that comes next is skipped as
+the rest of that line end, so lines ended by CR LF, as a serial or USB link
+may send them, read as one line each. Under the OS, `k_readln` runs
+`k_edline` (with `K_A` = 0), so the same holds for it. The monitor reads its
+commands with the core's own line reader, and so does `k_readln` in a
+program the monitor started (`r`): there a line ends at CR or at LF, and the
+LF of a CR LF reads as a second, empty line. The monitor ignores an empty
+command.
+
 ### 3.4 Error codes
 
 | Code | Name | Meaning |

@@ -1,0 +1,4 @@
+tests/tmp/image_crlf.bin: 524288 bytes
+GPFS: /bin/le
+GPFS free: 93 of 94 data sectors (325 KiB)
+exit 0

@@ -159,6 +159,10 @@ static const ImageCase image_cases[] = {
     /* #6: a line ended by LF reports K_B = CR */
     {"lineend", "--file /bin/le=" IMAGE_DIR "/lineend.asm",
      BOOT "\"le\\rab\\ncd\\nef\\r\"", NULL},
+    /* #10: lines ended by CR LF arrive one each, with K_B = CR, and the
+       shell after the program sees no empty line */
+    {"crlf", "--file /bin/le=" IMAGE_DIR "/lineend.asm",
+     BOOT "\"le\\rab\\r\\ncd\\r\\nef\\r\\nls\\r\\n\"", NULL},
     /* #7: a script line over 47 characters stops the script; it does not
        run cut short */
     {"script_long",
