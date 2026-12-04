@@ -131,6 +131,7 @@ static const SimCase kernel_cases[] = {
     {"hook_sel",    "--type \"mon\\rr\\r\" --max 5000000"},
     {"putsi_x",     "--type \"mon\\rr\\r\""},
     {"noos",        "--type \"mon\\re 1000\\ro\\rr\\r\" --max 30000000"},
+    {"nofs",        "--type \"mon\\rr\\r\" --max 30000000"},
     {"load_wrap",   "--type \"mon\\rl\\r:020000040001F9\\r"
                     ":10FFF8004142434445464748494A4B4C4D4E4F5071\\r:00000001FF\\r"
                     "d 10000\\rd 20000\\r\" --max 100000000"},
@@ -193,6 +194,8 @@ static const ImageCase image_cases[] = {
      "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
      " --type \"cp /src /dst\\rfg\\r\"", NULL},
+    /* f_getc and f_gets report bad handles in K_B */
+    {"handles", "--file /bin/hd=" IMAGE_DIR "/handles.asm", BOOT "\"hd\\r\"", NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL},
     /* k_edline restores the program's cursor setting */

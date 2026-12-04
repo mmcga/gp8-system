@@ -320,23 +320,34 @@ sys_fclose:
         CLR
         FSLEAVE
 
-; X = K_A = byte, K_B = status
-sys_fgetc:
-        FSENTER
-        NEEDFS
+; f_getc and f_gets report their status in K_B, every error included.
+; X <- 0 if K_A is a handle open for reading; else K_B <- the error (no
+; file system, a bad handle, not open for reading) and X <- not 0.
+fs_rdhandle:
+        LD fs_ok
+        IFZ
+            STI K_B, E_NOFS
+            RET
+        ENDIF
         CALL fs_gethandle
         IFNZ
             ST K_B
-            CLR
-            FSLEAVE
+            RET
         ENDIF
         LD w_mode
         EQI H_READ
-        IFZ
-            STI K_B, E_BADF
+        IFNZ
             CLR
-            FSLEAVE
+            RET
         ENDIF
+        STI K_B, E_BADF
+        RET
+
+; X = K_A = byte, K_B = status
+sys_fgetc:
+        FSENTER
+        CALL fs_rdhandle
+        BNZ fs_rdfail
         CALL fs_rbyte
         ST fs_v
         MOVM K_B, fs_st
@@ -385,20 +396,8 @@ sys_fputs:
 ; read a line: X = K_A = length, K_B = status
 sys_fgets:
         FSENTER
-        NEEDFS
-        CALL fs_gethandle
-        IFNZ
-            ST K_B
-            CLR
-            FSLEAVE
-        ENDIF
-        LD w_mode
-        EQI H_READ
-        IFZ
-            STI K_B, E_BADF
-            CLR
-            FSLEAVE
-        ENDIF
+        CALL fs_rdhandle
+        BNZ fs_rdfail
         MOVM K_T0, K_P          ; room for K_B characters + NUL
         LD K_B
         INC
@@ -406,6 +405,7 @@ sys_fgets:
         CALL u_chkbuf
         IFNZ
             ST K_B
+fs_rdfail:                      ; (f_getc, f_gets: the error is in K_B)
             CLR
             FSLEAVE
         ENDIF
