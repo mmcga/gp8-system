@@ -69,13 +69,15 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   from the disk, and reads back what the kernel wrote. The builder's images
   match the original toolchain's byte for byte.
 - **The Lean model and the C simulator** produce identical instruction
-  traces, including tens of thousands of instructions of kernel boot.
+  traces, including tens of thousands of instructions of kernel boot and of
+  31 misbehaving programs in user mode.
 - **Proved in Lean** (`lean/Gp8`), for any implementation of the devices:
-  - the opcode table is a bijection onto `0x00`–`0x3C`; every other byte is
+  - the opcode table is a bijection onto `0x00`–`0x40`; every other byte is
     invalid;
   - the shifts and rotates match the specification's bit-field definitions;
   - a halted or faulted machine takes no cycle;
-  - after a fault, PC holds the address of the faulting instruction;
+  - in kernel mode, after a fault, PC holds the address of the faulting
+    instruction;
   - `PLL` and `PPC` always run together and return to the address on the
     stack, leaving A, B and SEL unchanged;
   - `PSH` then `POP` restores X and the stack depth, when no interrupt comes
@@ -84,6 +86,18 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   And for the reference devices: scratch RAM behaves as plain memory in
   every bank below 64 or from 128 except bank 1, where the window aliases
   the common area.
+
+- **Proved in Lean about user mode** (`lean/Gp8/Protection.lean`): every
+  cycle a program runs, for any implementation of the devices,
+  - leaves the code RAM below `0xB000`, the kernel's code, unchanged;
+  - leaves everything on the kernel stack unchanged;
+  - enters kernel mode only at `0x0080` (a system call or a fault) or at
+    `0x0008` (the tick);
+  - never stops the machine, as long as the kernel stack has room for an
+    interrupt: a program that faults enters the kernel instead.
+
+  And for the reference devices, it changes none of the kernel's RAM banks
+  (56–63 and 255), the private ABI cells, the flash or the tick period.
 
 - **Proved in Lean about the kernel's own machine code** (`lean/Gp8/Chkbuf.lean`):
   the buffer check `u_chkbuf`, which every system call runs before it writes
@@ -117,7 +131,10 @@ any moment does not corrupt files already written.
    fixes so far are listed below.
 2. **A protected CPU.** A user and a kernel mode, separate stacks, memory
    protection for the kernel's code, RAM banks and devices, and faults that
-   the kernel can recover from.
+   the kernel can recover from. Done in the specification
+   ([spec/isa.md](spec/isa.md) §12), the simulator and the Lean model, with
+   the protection properties above proved; design notes in
+   [docs/protection.md](docs/protection.md).
 3. **The kernel on the protected CPU:** system calls through a single entry,
    checked pointers, and a program that faults ends without stopping the
    machine.
@@ -126,8 +143,9 @@ any moment does not corrupt files already written.
    tests press RESET at chosen points of file writes, table compactions and
    editor saves (`--reset-after-writes`).
 5. **Proofs.** More of the kernel's own machine code, proved against its
-   specification on the Lean CPU model as `u_chkbuf` is, then the
-   protection properties of the CPU.
+   specification on the Lean CPU model as `u_chkbuf` is: first the kernel
+   entry at `0x0080`, so that the protection theorems cover the machine as
+   a whole.
 6. **The FPGA design and the circuit board.**
 7. **Toolchain, libraries and applications:** the standard libraries,
    BASIC, Forth, the shell utilities and games.

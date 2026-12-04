@@ -51,17 +51,27 @@ APPLICATION FAULT F06 write
 PC B13C  ADDR 1042
 ```
 
-## What it lets the Lean model prove
+## What the Lean model proves
 
-With `MODE` and the checks in the CPU model, these become theorems about
-every step of a user-mode program, for any devices:
+`lean/Gp8/Protection.lean` proves these about every cycle in user mode, for
+any devices:
 
-- no step in user mode writes `CODE` below `0xB000`, a kernel bank, the
-  private ABI cells, the flash, the tick registers or the kernel stack;
-- user mode becomes kernel mode only at `0x0080` (through `SYS` or a fault)
-  or at `0x0008` (an interrupt);
-- a user-mode fault changes nothing but `MODE`, `SMODE`, `EPC`, `CAUSE`,
-  `FADDR` and `PC`.
+| Theorem | Statement |
+|---|---|
+| `user_code` | `CODE` below `0xB000` is unchanged |
+| `user_kstack` | Every byte on the kernel stack is unchanged |
+| `user_entry` | Kernel mode is entered only at `0x0080` (`SYS` or a fault) or at `0x0008` (an interrupt) |
+| `user_runs` | The machine does not stop, as long as the kernel stack has room for an interrupt |
+| `user_dev` | A property of the devices that the RAM accesses the map allows, the console, the devices' own cycle and interrupt entry keep, the cycle keeps |
+
+For the reference devices, `user_kernel_ram` applies `user_dev`: no cycle in
+user mode changes the kernel's RAM banks (56–63 and 255), the private ABI
+cells, the flash or the tick period. The tick's enable is not among them:
+interrupt entry clears it, as the hardware's own act, not the program's.
+
+The simulator implements the same rules, and on the 31 misbehaving programs
+of `tests/sim/user.asm` the two give identical traces.
 
 Together with proofs about the kernel's own code at `0x0080`, like the one
-for `u_chkbuf`, they give guarantee 1 for the machine as a whole.
+for `u_chkbuf`, they give guarantee 1 for the machine as a whole; guarantee
+2 also needs that code to end a faulting program and return to the shell.
