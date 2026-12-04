@@ -59,9 +59,10 @@ interrupted PC in user mode, with A, B and BANK from `tk_a`, `tk_b` and
 `tk_bank`, SEL and PAGE from SSEL and SPAGE, the program's stack as the
 current one again, the kernel stack popped to below the PC, and
 `tk_busy` cleared; no other RAM cell of bank 255 or of any other bank's
-window changes. -/
-theorem hook_return (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
-    (hirq : ∀ d, bus.irqRequested d = false)
+window changes. `Q` and `R` are as in `tick_return_q`. -/
+theorem hook_return_q (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
+    (Q : σ → Prop) (hirq : ∀ d, Q d → bus.irqRequested d = false) (hQ : Q m.dev)
+    (hQc : ∀ d, Q (bus.cycle d) = Q d) (hQw : ∀ d a v, Q (bus.ramWrite d 0xFF a v) = Q d)
     (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = ufaultAddr)
     (hcode : CodeAt m.code ufaultAddr ufaultCode) (hirqc : CodeAt m.code irqAddr irqCode)
     (ht0 : cr.val m.dev 0x7D = 8) (hepc : m.epc = 0x0008) (hbusy : tr.val m.dev 0xFF 0xFF ≠ 0)
@@ -77,7 +78,10 @@ theorem hook_return (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
       m'.write = m.write ∧
       tr.val m'.dev 0xFF 0xFF = 0 ∧
       (∀ a, a ≠ 0xFF → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) ∧
-      (∀ bank a, bank ≠ 0xFF → tr.val m'.dev bank a = tr.val m.dev bank a) := by
+      (∀ bank a, bank ≠ 0xFF → tr.val m'.dev bank a = tr.val m.dev bank a) ∧
+      (∀ R : σ → Prop, (∀ d, R (bus.cycle d) = R d) →
+        (∀ d a v, 0x80 ≤ a → R (bus.ramWrite d 0xFF a v) = R d) →
+        (∀ d, R (bus.irqReturn d) = R d) → R m.dev → R m'.dev) := by
   have r : ∀ d a, 128#8 ≤ a → bus.ramRead d 255#8 a = (tr.val d 255#8 a, d) := tr.read
   have rc : ∀ d bank, bus.ramRead d bank 125#8 = (cr.val d 125#8, d) :=
     fun d bank => cr.read d bank _ (by decide)
@@ -86,6 +90,7 @@ theorem hook_return (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
       tr.val (bus.ramWrite d 255#8 a v) 255#8 a' = tr.val d 255#8 a' := tr.write_other
   have wb : ∀ d a v bank a', 128#8 ≤ a → bank ≠ 255#8 →
       tr.val (bus.ramWrite d 255#8 a v) bank a' = tr.val d bank a' := tr.write_bank
+  have hQw' : ∀ d a v, Q (bus.ramWrite d 255#8 a v) = Q d := hQw
   have hcy := tr.cycle
   have hrt := tr.irqReturn
   have hcc := cr.cycle
@@ -106,8 +111,43 @@ theorem hook_return (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
   have l3 : ¬ m.sp - 1#13 < 2#13 := by bv_omega
   clear hsp hroom ht0 hbusy
   cases hsel : m.sel
-  · exact ⟨44, by hook_run⟩
-  · exact ⟨45, by hook_run⟩
+  · exact ⟨44, by q_run⟩
+  · exact ⟨45, by q_run⟩
+
+/-- The hook's return. The machine is at `u_fault` in kernel mode, as the
+entry leaves it for the fault of the hook's `RET` to the gate: `K_T0` = 8,
+EPC = `0x0008`, the program's X pushed on the kernel stack above the
+interrupted PC (high byte at `sp - 3`), `tk_busy` set, IMODE = user (as
+interrupt entry left it: the hook ran with the tick's interrupt still
+acknowledged). Then the kernel's code returns, with `RTI`, to the
+interrupted PC in user mode, with A, B and BANK from `tk_a`, `tk_b` and
+`tk_bank`, SEL and PAGE from SSEL and SPAGE, the program's stack as the
+current one again, the kernel stack popped to below the PC, and
+`tk_busy` cleared; no other RAM cell of bank 255 or of any other bank's
+window changes. -/
+theorem hook_return (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
+    (hirq : ∀ d, bus.irqRequested d = false)
+    (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = ufaultAddr)
+    (hcode : CodeAt m.code ufaultAddr ufaultCode) (hirqc : CodeAt m.code irqAddr irqCode)
+    (ht0 : cr.val m.dev 0x7D = 8) (hepc : m.epc = 0x0008) (hbusy : tr.val m.dev 0xFF 0xFF ≠ 0)
+    (himode : m.imode = true) (hsp : 3 ≤ m.sp.toNat) (hroom : m.sp.toNat ≤ 8189) :
+    ∃ n, let m' := run bus n m
+      m'.pc = m.stack.read (m.sp - 3) ++ m.stack.read (m.sp - 2) ∧ m'.state = .fetch ∧
+      m'.mode = true ∧ m'.a = tr.val m.dev 0xFF 0xC0 ∧ m'.b = tr.val m.dev 0xFF 0xC1 ∧
+      m'.bank = tr.val m.dev 0xFF 0xC2 ∧ m'.sel = m.ssel ∧ m'.page = m.spage ∧
+      m'.sp = m.osp ∧ m'.stack = m.ostack ∧ m'.osp = m.sp - 3 ∧
+      (∀ i, i < m.sp - 3 → m'.ostack.read i = m.stack.read i) ∧
+      m'.code = m.code ∧ m'.epc = m.epc ∧ m'.smode = m.smode ∧ m'.cause = m.cause ∧
+      m'.faddr = m.faddr ∧ m'.fault = m.fault ∧ m'.wait = m.wait ∧ m'.spw = m.spw ∧
+      m'.write = m.write ∧
+      tr.val m'.dev 0xFF 0xFF = 0 ∧
+      (∀ a, a ≠ 0xFF → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) ∧
+      (∀ bank a, bank ≠ 0xFF → tr.val m'.dev bank a = tr.val m.dev bank a) := by
+  obtain ⟨n, h⟩ := hook_return_q bus m cr tr (fun _ => True) (fun d _ => hirq d) trivial
+    (fun _ => rfl) (fun _ _ _ => rfl) hk hs hpc hcode hirqc ht0 hepc hbusy himode hsp hroom
+  refine ⟨n, ?_⟩
+  obtain ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, -⟩ := h
+  exact ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24⟩
 
 /-! ## What else stays put -/
 
@@ -126,13 +166,12 @@ theorem execute_saved (m : Machine σ) :
           getSys, setSys, setX, setY, flashWrite, hm] <;>
         (repeat' split) <;> simp_all
 
-/-- Without interrupts, no cycle changes them. -/
-theorem cycle_saved (m : Machine σ) (hirq : ∀ d, bus.irqRequested d = false) :
+/-- When no interrupt is due, no cycle changes them. -/
+theorem cycle_saved' (m : Machine σ) (hi : m.interruptDue bus = false) :
     (m.cycle bus).imode = m.imode ∧ (m.cycle bus).ssel = m.ssel ∧
       (m.cycle bus).spage = m.spage := by
   cases hns : m.stopped
-  · have hi : m.interruptDue bus = false := by simp [interruptDue, hirq]
-    have e : m.cycle bus = finish bus
+  · have e : m.cycle bus = finish bus
         (if m.state = .fetch then
           if m.mode && m.pc < userBase then m.userFault .userFetch m.pc m.pc
           else execute bus { m with ir := m.code.read m.pc, pc := m.pc + 1 }
@@ -146,6 +185,11 @@ theorem cycle_saved (m : Machine σ) (hirq : ∀ d, bus.irqRequested d = false) 
       · exact execute_saved bus _
     · exact execute_saved bus _
   · simp [cycle, hns]
+
+theorem cycle_saved (m : Machine σ) (hirq : ∀ d, bus.irqRequested d = false) :
+    (m.cycle bus).imode = m.imode ∧ (m.cycle bus).ssel = m.ssel ∧
+      (m.cycle bus).spage = m.spage :=
+  cycle_saved' bus m (by simp [interruptDue, hirq])
 
 theorem run_saved (hirq : ∀ d, bus.irqRequested d = false) :
     ∀ (n : Nat) (m : Machine σ), (run bus n m).imode = m.imode ∧ (run bus n m).ssel = m.ssel ∧
@@ -175,12 +219,51 @@ theorem user_ostack_while (m : Machine σ) (hu : m.mode = true) (hns : m.stopped
 
 /-! ## The entry, for a fault -/
 
-/-- The steps of the entry's fault path. -/
-macro "fault_run" : tactic => `(tactic|
-  simp (config := { maxSteps := 4000000 }) [run, cycle_noirq, exec_sel, exec_ldx, exec_ldy,
+macro "faultq_run" : tactic => `(tactic|
+  simp (config := { maxSteps := 4000000 }) [run, cycle_noirq', exec_sel, exec_ldx, exec_ldy,
     exec_psh, exec_ltu, exec_jnz, exec_gsr, exec_wri, getSys, x, y, setX, setY, jumpBy,
     Byte.ofBool, uFault, *] <;>
     (repeat' apply And.intro) <;> intros <;> simp_all <;> bv_omega)
+
+/-- The entry's fault path in full: for a fault (`CAUSE` < `0x80`), the 9
+instructions of `u_entry` push X, write `CAUSE` to `K_T0` and go to
+`u_fault`, and change nothing else: every cell of the stack below the
+push, the other stack, the saved registers and RAM outside `K_T0` (here,
+bank 255's window, for a bus where writing `K_T0` leaves it alone). `Q` is
+as in `tick_return_q`, kept by writes to `K_T0`; so is `R`. -/
+theorem entry_fault_q (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
+    (hw : ∀ d bank v a, 0x80 ≤ a → tr.val (bus.ramWrite d bank 0x7D v) 0xFF a = tr.val d 0xFF a)
+    (Q : σ → Prop) (hirq : ∀ d, Q d → bus.irqRequested d = false) (hQ : Q m.dev)
+    (hQc : ∀ d, Q (bus.cycle d) = Q d) (hQw : ∀ d bank v, Q (bus.ramWrite d bank 0x7D v) = Q d)
+    (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = entryAddr)
+    (hcode : CodeAt m.code entryAddr entryCode) (hf : m.cause < 0x80)
+    (hroom : m.sp.toNat ≤ 8190) :
+    let m' := run bus 9 m
+    m'.pc = uFault ∧ m'.state = .fetch ∧ m'.mode = false ∧ m'.sp = m.sp + 1 ∧
+      (∀ i, i < m.sp → m'.stack.read i = m.stack.read i) ∧
+      m'.bank = m.bank ∧ m'.sel = m.sel ∧ m'.epc = m.epc ∧ m'.smode = m.smode ∧
+      m'.imode = m.imode ∧ m'.ssel = m.ssel ∧ m'.spage = m.spage ∧ m'.code = m.code ∧
+      m'.osp = m.osp ∧ m'.ostack = m.ostack ∧ m'.cause = m.cause ∧
+      cr.val m'.dev 0x7D = m.cause ∧
+      (∀ a, 0x80 ≤ a → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) ∧
+      (∀ R : σ → Prop, (∀ d, R (bus.cycle d) = R d) →
+        (∀ d bank v, R (bus.ramWrite d bank 0x7D v) = R d) → R m.dev → R m'.dev) := by
+  have w7D : ∀ d b v, cr.val (bus.ramWrite d b 125#8 v) 125#8 = v :=
+    fun d b v => cr.write_same d b _ v (by decide)
+  have hw' : ∀ d bank v a, 128#8 ≤ a →
+      tr.val (bus.ramWrite d bank 125#8 v) 255#8 a = tr.val d 255#8 a := hw
+  have hQw' : ∀ d bank v, Q (bus.ramWrite d bank 125#8 v) = Q d := hQw
+  have hcy := cr.cycle
+  have hty := tr.cycle
+  have hf' : m.cause < 128#8 := hf
+  simp only [CodeAt, entryCode, entryAddr] at hcode hpc
+  simp at hcode hpc
+  have s1 : m.sp ≠ 8191 := by bv_omega
+  have i1 : ∀ i, i < m.sp → m.sp ≠ i := by intros; bv_omega
+  simp only [ne_eq] at s1 i1
+  simp at s1 i1
+  clear hroom hf
+  cases hsel : m.sel <;> faultq_run
 
 /-- The entry's fault path in full: for a fault (`CAUSE` < `0x80`), the 9
 instructions of `u_entry` push X, write `CAUSE` to `K_T0` and go to
@@ -201,21 +284,10 @@ theorem entry_fault (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
       m'.osp = m.osp ∧ m'.ostack = m.ostack ∧ m'.cause = m.cause ∧
       cr.val m'.dev 0x7D = m.cause ∧
       (∀ a, 0x80 ≤ a → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) := by
-  have w7D : ∀ d b v, cr.val (bus.ramWrite d b 125#8 v) 125#8 = v :=
-    fun d b v => cr.write_same d b _ v (by decide)
-  have hw' : ∀ d bank v a, 128#8 ≤ a →
-      tr.val (bus.ramWrite d bank 125#8 v) 255#8 a = tr.val d 255#8 a := hw
-  have hcy := cr.cycle
-  have hty := tr.cycle
-  have hf' : m.cause < 128#8 := hf
-  simp only [CodeAt, entryCode, entryAddr] at hcode hpc
-  simp at hcode hpc
-  have s1 : m.sp ≠ 8191 := by bv_omega
-  have i1 : ∀ i, i < m.sp → m.sp ≠ i := by intros; bv_omega
-  simp only [ne_eq] at s1 i1
-  simp at s1 i1
-  clear hroom hf
-  cases hsel : m.sel <;> fault_run
+  obtain ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, -⟩ :=
+    entry_fault_q bus m cr tr hw (fun _ => True) (fun d _ => hirq d) trivial (fun _ => rfl)
+      (fun _ _ _ => rfl) hk hs hpc hcode hf hroom
+  exact ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18⟩
 
 theorem run_add : ∀ (a b : Nat) (m : Machine σ), run bus (a + b) m = run bus b (run bus a m)
   | 0, b, m => by simp [run]

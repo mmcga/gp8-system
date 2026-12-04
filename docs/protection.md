@@ -166,6 +166,7 @@ handler returns to it unchanged (`tick_from_user`), and with one
 (`hook_cycle`) the handler enters the hook as described above and, when
 the hook returns through its gate, `u_fault` and `irq_hookret` return to
 the interrupted instruction with A, B, BANK, SEL, PAGE and the kernel
-stack as they were. Composing these with the isolation theorem for ticks
-at any moment, and what each call does after its slot, are still to be
-proved (docs/proofs.md).
+stack as they were. `lean/Gp8/Ticks.lean` composes these with the
+user-mode theorems into isolation with ticks at any moment, on the
+reference devices as they are (`isolation_ticks`); what each call does
+after its slot is still to be proved (docs/proofs.md).

@@ -51,7 +51,8 @@ The project aims at three guarantees (README, "Roadmap").
 | `user_kernel_ram` | Protection | On the reference devices, no such cycle changes the kernel's RAM, the flash or the tick period |
 | `entry` | Entry | From `0x0080`, for every `CAUSE`, the kernel goes only to the fault path, `k_sethook`, the bad-call path or a call that exists, changing only `K_T0` and its stack |
 | `u_start`, `u_start_user` | Ustart | Starting a program enters user mode at its start with an empty kernel stack and the exit gate on its stack |
-| `isolation` | Isolation | Composed: from `u_start`, for every program and every cycle up to its first entry into the kernel, the kernel's code, stack and RAM are unchanged, and the entry reaches only `entryTarget` |
+| `isolation` | Isolation | Composed: from `u_start`, for every program and every cycle up to its first entry into the kernel, the kernel's code, stack and RAM are unchanged, and the entry reaches only `entryTarget` (the tick held off) |
+| `isolation_ticks` | Ticks | On the reference devices as they are, with the tick free to arrive between any two instructions: at every step of a program's run, the program or its hook is running with the kernel intact, or the kernel is handling a tick or the hook's return and will come back to one of those, or the program has entered the kernel for a reason of its own, with the kernel intact |
 | `u_chkbuf_safe` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write |
 | `tick_kernel` | Tick | The tick, interrupting the kernel, returns with every register and stack cell as they were, changing only the tick's cells |
 | `tick_from_user` | TickUser | The tick, interrupting a program with no hook, returns to it with every register and both stacks as they were |
@@ -83,15 +84,15 @@ it misses, with examples.
 
 ## What is not proved
 
-- **Ticks at any moment.** `isolation` holds with the interrupt line held
-  low. The tick itself is proved wherever it lands: in the kernel
-  (`tick_kernel`), in a program with no hook (`tick_from_user`), and in
-  one with a hook, there and back (`hook_cycle`). What is not done is
-  putting these into `isolation`, as excursions a run can make between
-  any two instructions. The tick proofs also assume no second interrupt
-  while the handler and the hook run; the reference devices hold the tick
-  off from its acknowledgement to the `RTI`, but that is not itself
-  proved here.
+- **Ticks around a program's run.** `isolation_ticks` lets the tick
+  arrive at any moment while a program (or its hook) runs, on the
+  reference devices as they are: the code proofs are stated for any bus
+  that requests no interrupt while a property `Q` holds (`tick_return_q`
+  and the other `_q` theorems), and on the reference devices `Q` is "the
+  enable is off", which interrupt entry makes true and only `RTI` undoes.
+  Before the program, `u_start`, and after an exit, the entry's dispatch,
+  are still proved with the tick held off (a tick there is the kernel
+  case, `tick_kernel`, but the two are not composed).
 - **System calls after their slot.** Only `u_chkbuf` is proved; what each
   call then does is tested, not proved. The fault path after `uFault` is
   tested.
@@ -116,6 +117,7 @@ it misses, with examples.
 | `Steps` | `run`, `CodeAt`, and lemmas for executing code |
 | `Protection` | User mode |
 | `Chkbuf`, `Entry`, `Ustart`, `Tick`, `TickUser`, `Hook` | Kernel routines, from their bytes |
-| `Isolation` | The whole machine, from a program's start to its first kernel entry |
+| `Isolation` | The whole machine, from a program's start to its first kernel entry, the tick held off |
+| `Anchors`, `Ticks` | The same with ticks at any moment: `run_anchors`, `anchor_step`, `isolation_ticks` |
 | `Checksum` | The data-sector checksum |
 | `Fs` and `Fs/` | The file system's crash safety: `Flash`, `Mount`, `Inv`, `Ops`, `Repair`, `Replace`, `Delete`, `Rename`, `Create`, `Compact`; `Trace` checks the model's writes against the kernel's |

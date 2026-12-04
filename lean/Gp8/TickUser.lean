@@ -22,22 +22,52 @@ namespace Machine
 
 variable {σ : Type} (bus : Bus σ)
 
+theorem cycle_noirq' (m : Machine σ) (hq : bus.irqRequested m.dev = false)
+    (hk : m.mode = false) (hs : m.state = .fetch) :
+    m.cycle bus = finish bus (execute bus { m with ir := m.code.read m.pc, pc := m.pc + 1 }) := by
+  simp [cycle, stopped, interruptDue, hq, hs, hk]
+
+macro "q_run" : tactic => `(tactic|
+  simp (config := { maxSteps := 4000000 }) [run, cycle_noirq', exec_sel, exec_ldx, exec_ldy,
+    exec_psh, exec_pop, exec_gto, exec_gbk, exec_sbk, exec_inc, exec_lda, exec_skz, exec_rea,
+    exec_wri, exec_ldr, exec_pek, exec_rti, exec_equ, exec_ltu, exec_jz, exec_jnz, exec_clr,
+    exec_gsr, Ustart.exec_ssr, exec_rte, getSys, setSys, Ustart.setWidth_append16,
+    ramRead, x, y, setX, setY, jumpBy, Byte.ofBool, switchMode, *] <;>
+    (repeat' apply And.intro) <;> intros <;> simp_all <;> bv_omega)
+
+macro "tickq_run" : tactic => `(tactic|
+  simp (config := { maxSteps := 4000000 }) [run, cycle_noirq', exec_sel, exec_ldx, exec_ldy,
+    exec_psh, exec_pop, exec_gto, exec_gbk, exec_sbk, exec_inc, exec_lda, exec_skz, exec_rea,
+    exec_wri, exec_ldr, exec_pek, exec_rti, exec_equ, exec_ltu, exec_jz, exec_jnz, exec_clr,
+    exec_gsr, getSys, Ustart.setWidth_append16,
+    ramRead, x, y, setX, setY, jumpBy, Byte.ofBool, switchMode, *] <;>
+    (repeat' apply And.intro) <;> intros <;> simp_all <;> bv_omega)
+
 -- The longest path (a carry into K_SECS+3) runs 52 instructions.
-set_option maxHeartbeats 8000000 in
-/-- The tick handler, when it interrupted a program with no hook set
-(`K_HOOK+1` = 0). The machine is at `0x0008` just after interrupt entry
+set_option maxHeartbeats 16000000 in
+/-- The tick handler, when it interrupted a program and returns to it:
+no hook is set (`K_HOOK+1` = 0), or the program was interrupted outside the
+application area, or its stack has no room for the hook's gate. The machine is at `0x0008` just after interrupt entry
 from user mode: kernel mode on the kernel stack, SEL = 0, IMODE = user,
 the program's PC on the kernel stack and its stack as the other stack.
 Then the handler's `RTI` returns to the program in user mode: PC, A, B,
 SEL, PAGE and BANK as they were, its stack and stack pointer back, the
-kernel stack popped, and the rest as `tick` says. -/
-theorem tick_user (m : Machine σ) (tr : TickRam bus)
-    (hirq : ∀ d, bus.irqRequested d = false)
+kernel stack popped, and the rest as `tick` says.
+
+No interrupt is requested in states where `Q` holds, and `Q` holds at the
+start and is kept by device cycles and by writes to bank 255 (on the
+reference devices: the enable is off, as entry leaves it). Any property `R`
+of the devices that their cycles, those writes and the interrupt return
+keep, the handler keeps. -/
+theorem tick_return_q (m : Machine σ) (tr : TickRam bus)
+    (Q : σ → Prop) (hirq : ∀ d, Q d → bus.irqRequested d = false) (hQ : Q m.dev)
+    (hQc : ∀ d, Q (bus.cycle d) = Q d) (hQw : ∀ d a v, Q (bus.ramWrite d 0xFF a v) = Q d)
     (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = vectorAddr)
     (hsel : m.sel = false) (himode : m.imode = true)
     (hvec : CodeAt m.code vectorAddr vectorCode) (hcode : CodeAt m.code irqAddr irqCode)
     (hsp : 2 ≤ m.sp.toNat) (hroom : m.sp.toNat ≤ 8188)
-    (hhook : tr.val m.dev 0xFF 0xFE = 0) :
+    (hnohook : tr.val m.dev 0xFF 0xFE = 0 ∨ m.stack.read (m.sp - 2) < 0x60 ∨
+      0x1F00 ≤ m.osp.toNat) :
     ∃ n, let m' := run bus n m
       m'.pc = m.stack.read (m.sp - 2) ++ m.stack.read (m.sp - 1) ∧ m'.state = .fetch ∧
       m'.mode = true ∧ m'.a = m.a ∧ m'.b = m.b ∧ m'.sel = m.ssel ∧ m'.page = m.spage ∧
@@ -51,13 +81,17 @@ theorem tick_user (m : Machine σ) (tr : TickRam bus)
       tr.secs m'.dev =
         (if tr.val m.dev 0xFF 0xF8 = 99 then (tr.secs m.dev + 1) % 2 ^ 32 else tr.secs m.dev) ∧
       (∀ bank a, bank ≠ 0xFF → tr.val m'.dev bank a = tr.val m.dev bank a) ∧
-      (∀ a, a ∉ tickCells → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) := by
+      (∀ a, a ∉ tickCells → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) ∧
+      (∀ R : σ → Prop, (∀ d, R (bus.cycle d) = R d) →
+        (∀ d a v, 0x80 ≤ a → R (bus.ramWrite d 0xFF a v) = R d) →
+        (∀ d, R (bus.irqReturn d) = R d) → R m.dev → R m'.dev) := by
   have r : ∀ d a, 128#8 ≤ a → bus.ramRead d 255#8 a = (tr.val d 255#8 a, d) := tr.read
   have ws : ∀ d a v, 128#8 ≤ a → tr.val (bus.ramWrite d 255#8 a v) 255#8 a = v := tr.write_same
   have wo : ∀ d a v a', 128#8 ≤ a → a' ≠ a →
       tr.val (bus.ramWrite d 255#8 a v) 255#8 a' = tr.val d 255#8 a' := tr.write_other
   have wb : ∀ d a v bank a', 128#8 ≤ a → bank ≠ 255#8 →
       tr.val (bus.ramWrite d 255#8 a v) bank a' = tr.val d bank a' := tr.write_bank
+  have hQw' : ∀ d a v, Q (bus.ramWrite d 255#8 a v) = Q d := hQw
   have hcy := tr.cycle
   have hrt := tr.irqReturn
   simp only [CodeAt, vectorCode, irqCode, vectorAddr, irqAddr] at hvec hcode hpc
@@ -93,6 +127,14 @@ theorem tick_user (m : Machine σ) (tr : TickRam bus)
   simp only [ne_eq] at s1 s2 s3 s4 s5 s6 s7 s8 s9 d1 d2 d3 d4 d5 d6 d7 i0 i1 i2 i3
   simp at s1 s2 s3 s4 s5 s6 s7 s8 s9 d1 d2 d3 d4 d5 d6 d7 e1 e2 e3 e4 e5 l2 f2 f3 i0 i1 i2 i3
   have l2' : ¬ m.sp < 2#13 := by bv_omega
+  have kst : ∀ (v1 v2 v3 : Byte) (i : BitVec 13), i < m.sp →
+      ((((m.stack.write m.sp v1).write (m.sp + 1) v2).write (m.sp + 2) v3).write (m.sp - 1)
+        (m.stack.read (m.sp - 1))).read i = m.stack.read i := by
+    intro v1 v2 v3 i hi
+    by_cases e : m.sp - 1 = i
+    · subst e; simp
+    · rw [Mem.read_write_ne _ _ e, Mem.read_write_ne _ _ (by bv_omega),
+        Mem.read_write_ne _ _ (by bv_omega), Mem.read_write_ne _ _ (by bv_omega)]
   clear hsp hroom
   simp only [TickRam.secs, tickCells]
   generalize ht : tr.val m.dev 255#8 248#8 = t
@@ -100,19 +142,82 @@ theorem tick_user (m : Machine σ) (tr : TickRam bus)
   generalize hs1 : tr.val m.dev 255#8 250#8 = u1
   generalize hs2 : tr.val m.dev 255#8 251#8 = u2
   generalize hs3 : tr.val m.dev 255#8 252#8 = u3
-  have h0 : tr.val m.dev 255#8 254#8 = 0#8 := hhook
-  -- a whole second?  then how far the carry goes
+  generalize hh : tr.val m.dev 255#8 254#8 = hook at hnohook
+  -- which way the hook check goes
+  have paths : hook = 0#8 ∨ (¬ hook = 0#8 ∧ m.stack.read (m.sp - 2#13) < 96#8) ∨
+      (¬ hook = 0#8 ∧ ¬ m.stack.read (m.sp - 2#13) < 96#8 ∧
+        ¬ BitVec.setWidth 8 (m.osp >>> 8) < 31#8) := by
+    rcases hnohook with h | h | h
+    · exact Or.inl h
+    · by_cases h0 : hook = 0#8
+      · exact Or.inl h0
+      · exact Or.inr (Or.inl ⟨h0, h⟩)
+    · by_cases h0 : hook = 0#8
+      · exact Or.inl h0
+      · by_cases hp : m.stack.read (m.sp - 2#13) < 96#8
+        · exact Or.inr (Or.inl ⟨h0, hp⟩)
+        · exact Or.inr (Or.inr ⟨h0, hp, by bv_omega⟩)
+  clear hnohook
   by_cases c0 : t + 1#8 = 100#8
   · have c0' : t = 99#8 := by bv_omega
     by_cases c1 : u0 + 1#8 = 0#8
     · by_cases c2 : u1 + 1#8 = 0#8
       · by_cases c3 : u2 + 1#8 = 0#8
-        · exact ⟨52, by tick_run⟩
-        · exact ⟨48, by tick_run⟩
-      · exact ⟨42, by tick_run⟩
-    · exact ⟨36, by tick_run⟩
+        · rcases paths with h0 | ⟨h0, hp⟩ | ⟨h0, hp, hr⟩
+          · exact ⟨52, by tickq_run⟩
+          · exact ⟨87, by tickq_run⟩
+          · exact ⟨93, by tickq_run⟩
+        · rcases paths with h0 | ⟨h0, hp⟩ | ⟨h0, hp, hr⟩
+          · exact ⟨48, by tickq_run⟩
+          · exact ⟨83, by tickq_run⟩
+          · exact ⟨89, by tickq_run⟩
+      · rcases paths with h0 | ⟨h0, hp⟩ | ⟨h0, hp, hr⟩
+        · exact ⟨42, by tickq_run⟩
+        · exact ⟨77, by tickq_run⟩
+        · exact ⟨83, by tickq_run⟩
+    · rcases paths with h0 | ⟨h0, hp⟩ | ⟨h0, hp, hr⟩
+      · exact ⟨36, by tickq_run⟩
+      · exact ⟨71, by tickq_run⟩
+      · exact ⟨77, by tickq_run⟩
   · have c0' : ¬ t = 99#8 := by bv_omega
-    exact ⟨27, by tick_run⟩
+    rcases paths with h0 | ⟨h0, hp⟩ | ⟨h0, hp, hr⟩
+    · exact ⟨27, by tickq_run⟩
+    · exact ⟨62, by tickq_run⟩
+    · exact ⟨68, by tickq_run⟩
+
+/-- The tick handler, when it interrupted a program with no hook set
+(`K_HOOK+1` = 0). The machine is at `0x0008` just after interrupt entry
+from user mode: kernel mode on the kernel stack, SEL = 0, IMODE = user,
+the program's PC on the kernel stack and its stack as the other stack.
+Then the handler's `RTI` returns to the program in user mode: PC, A, B,
+SEL, PAGE and BANK as they were, its stack and stack pointer back, the
+kernel stack popped, and the rest as `tick` says. -/
+theorem tick_user (m : Machine σ) (tr : TickRam bus)
+    (hirq : ∀ d, bus.irqRequested d = false)
+    (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = vectorAddr)
+    (hsel : m.sel = false) (himode : m.imode = true)
+    (hvec : CodeAt m.code vectorAddr vectorCode) (hcode : CodeAt m.code irqAddr irqCode)
+    (hsp : 2 ≤ m.sp.toNat) (hroom : m.sp.toNat ≤ 8188)
+    (hhook : tr.val m.dev 0xFF 0xFE = 0) :
+    ∃ n, let m' := run bus n m
+      m'.pc = m.stack.read (m.sp - 2) ++ m.stack.read (m.sp - 1) ∧ m'.state = .fetch ∧
+      m'.mode = true ∧ m'.a = m.a ∧ m'.b = m.b ∧ m'.sel = m.ssel ∧ m'.page = m.spage ∧
+      m'.bank = m.bank ∧ m'.sp = m.osp ∧ m'.stack = m.ostack ∧ m'.osp = m.sp - 2 ∧
+      (∀ i, i < m.sp - 2 → m'.ostack.read i = m.stack.read i) ∧
+      m'.epc = m.epc ∧ m'.smode = m.smode ∧ m'.cause = m.cause ∧ m'.faddr = m.faddr ∧
+      m'.code = m.code ∧ m'.fault = m.fault ∧ m'.wait = m.wait ∧ m'.spw = m.spw ∧
+      m'.write = m.write ∧
+      tr.val m'.dev 0xFF 0xF8 =
+        (if tr.val m.dev 0xFF 0xF8 = 99 then 0 else tr.val m.dev 0xFF 0xF8 + 1) ∧
+      tr.secs m'.dev =
+        (if tr.val m.dev 0xFF 0xF8 = 99 then (tr.secs m.dev + 1) % 2 ^ 32 else tr.secs m.dev) ∧
+      (∀ bank a, bank ≠ 0xFF → tr.val m'.dev bank a = tr.val m.dev bank a) ∧
+      (∀ a, a ∉ tickCells → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) := by
+  obtain ⟨n, h⟩ := tick_return_q bus m tr (fun _ => True) (fun d _ => hirq d) trivial
+    (fun _ => rfl) (fun _ _ _ => rfl) hk hs hpc hsel himode hvec hcode hsp hroom (Or.inl hhook)
+  refine ⟨n, ?_⟩
+  obtain ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, -⟩ := h
+  exact ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25⟩
 
 /-- Interrupt entry from user mode, in state FETCH with room on the kernel
 stack, is what `tick_user` assumes: at `0x0008` in kernel mode on the
@@ -219,9 +324,10 @@ EPC there, the gate `0x0008` pushed on the program's stack (`0x00` then
 `0x08`, so the hook's `RET` returns to `0x0008`), and the kernel stack as
 it was at `0x0008`: the program's PC on top. `tk_a`, `tk_b`, `tk_bank` and
 `tk_pcl` hold A, B, BANK and the PC's low byte, `tk_busy` is 1, and the
-counters advance as in `tick`. -/
-theorem tick_hook (m : Machine σ) (tr : TickRam bus)
-    (hirq : ∀ d, bus.irqRequested d = false)
+counters advance as in `tick`. `Q` and `R` are as in `tick_return_q`. -/
+theorem tick_hook_q (m : Machine σ) (tr : TickRam bus)
+    (Q : σ → Prop) (hirq : ∀ d, Q d → bus.irqRequested d = false) (hQ : Q m.dev)
+    (hQc : ∀ d, Q (bus.cycle d) = Q d) (hQw : ∀ d a v, Q (bus.ramWrite d 0xFF a v) = Q d)
     (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = vectorAddr)
     (hsel : m.sel = false) (himode : m.imode = true)
     (hvec : CodeAt m.code vectorAddr vectorCode) (hcode : CodeAt m.code irqAddr irqCode)
@@ -245,13 +351,16 @@ theorem tick_hook (m : Machine σ) (tr : TickRam bus)
       tr.secs m'.dev =
         (if tr.val m.dev 0xFF 0xF8 = 99 then (tr.secs m.dev + 1) % 2 ^ 32 else tr.secs m.dev) ∧
       (∀ bank a, bank ≠ 0xFF → tr.val m'.dev bank a = tr.val m.dev bank a) ∧
-      (∀ a, a ∉ tickCells → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) := by
+      (∀ a, a ∉ tickCells → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) ∧
+      (∀ R : σ → Prop, (∀ d, R (bus.cycle d) = R d) →
+        (∀ d a v, 0x80 ≤ a → R (bus.ramWrite d 0xFF a v) = R d) → R m.dev → R m'.dev) := by
   have r : ∀ d a, 128#8 ≤ a → bus.ramRead d 255#8 a = (tr.val d 255#8 a, d) := tr.read
   have ws : ∀ d a v, 128#8 ≤ a → tr.val (bus.ramWrite d 255#8 a v) 255#8 a = v := tr.write_same
   have wo : ∀ d a v a', 128#8 ≤ a → a' ≠ a →
       tr.val (bus.ramWrite d 255#8 a v) 255#8 a' = tr.val d 255#8 a' := tr.write_other
   have wb : ∀ d a v bank a', 128#8 ≤ a → bank ≠ 255#8 →
       tr.val (bus.ramWrite d 255#8 a v) bank a' = tr.val d bank a' := tr.write_bank
+  have hQw' : ∀ d a v, Q (bus.ramWrite d 255#8 a v) = Q d := hQw
   have hcy := tr.cycle
   have hrt := tr.irqReturn
   simp only [CodeAt, vectorCode, irqCode, vectorAddr, irqAddr] at hvec hcode hpc
@@ -314,11 +423,53 @@ theorem tick_hook (m : Machine σ) (tr : TickRam bus)
     by_cases c1 : u0 + 1#8 = 0#8
     · by_cases c2 : u1 + 1#8 = 0#8
       · by_cases c3 : u2 + 1#8 = 0#8
-        · exact ⟨95, by hook_run⟩
-        · exact ⟨91, by hook_run⟩
-      · exact ⟨85, by hook_run⟩
-    · exact ⟨79, by hook_run⟩
+        · exact ⟨95, by q_run⟩
+        · exact ⟨91, by q_run⟩
+      · exact ⟨85, by q_run⟩
+    · exact ⟨79, by q_run⟩
   · have c0' : ¬ t = 99#8 := by bv_omega
-    exact ⟨70, by hook_run⟩
+    exact ⟨70, by q_run⟩
+
+/-- The tick handler entering a program's hook. The machine is at `0x0008`
+just after interrupt entry from user mode (as in `tick_user`), a hook is
+set (`K_HOOK+1` ≠ 0), the interrupted PC is in the application area, and
+the program's stack has room for the gate. Then the handler's `RTE` enters
+the hook in user mode at `K_HOOK+1 ‖ K_HOOK`, with SEL 0 and BANK 0 and
+EPC there, the gate `0x0008` pushed on the program's stack (`0x00` then
+`0x08`, so the hook's `RET` returns to `0x0008`), and the kernel stack as
+it was at `0x0008`: the program's PC on top. `tk_a`, `tk_b`, `tk_bank` and
+`tk_pcl` hold A, B, BANK and the PC's low byte, `tk_busy` is 1, and the
+counters advance as in `tick`. -/
+theorem tick_hook (m : Machine σ) (tr : TickRam bus)
+    (hirq : ∀ d, bus.irqRequested d = false)
+    (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = vectorAddr)
+    (hsel : m.sel = false) (himode : m.imode = true)
+    (hvec : CodeAt m.code vectorAddr vectorCode) (hcode : CodeAt m.code irqAddr irqCode)
+    (hsp : 2 ≤ m.sp.toNat) (hroom : m.sp.toNat ≤ 8188) (hroomU : m.osp.toNat < 0x1F00)
+    (hhook : tr.val m.dev 0xFF 0xFE ≠ 0) (hprog : 0x60 ≤ m.stack.read (m.sp - 2)) :
+    ∃ n, let m' := run bus n m
+      m'.pc = tr.val m.dev 0xFF 0xFE ++ tr.val m.dev 0xFF 0xFD ∧ m'.state = .fetch ∧
+      m'.mode = true ∧ m'.sel = false ∧ m'.bank = 0 ∧ m'.page = m.page ∧
+      m'.epc = tr.val m.dev 0xFF 0xFE ++ tr.val m.dev 0xFF 0xFD ∧ m'.smode = true ∧
+      m'.imode = true ∧ m'.ssel = m.ssel ∧ m'.spage = m.spage ∧
+      m'.sp = m.osp + 2 ∧ m'.stack.read m.osp = 0x00 ∧ m'.stack.read (m.osp + 1) = 0x08 ∧
+      (∀ i, i < m.osp → m'.stack.read i = m.ostack.read i) ∧
+      m'.osp = m.sp ∧ (∀ i, i < m.sp → m'.ostack.read i = m.stack.read i) ∧
+      m'.cause = m.cause ∧ m'.faddr = m.faddr ∧ m'.code = m.code ∧ m'.fault = m.fault ∧
+      m'.wait = m.wait ∧ m'.spw = m.spw ∧ m'.write = m.write ∧
+      tr.val m'.dev 0xFF 0xC0 = m.a ∧ tr.val m'.dev 0xFF 0xC1 = m.b ∧
+      tr.val m'.dev 0xFF 0xC2 = m.bank ∧ tr.val m'.dev 0xFF 0xC3 = m.stack.read (m.sp - 1) ∧
+      tr.val m'.dev 0xFF 0xFF = 1 ∧
+      tr.val m'.dev 0xFF 0xF8 =
+        (if tr.val m.dev 0xFF 0xF8 = 99 then 0 else tr.val m.dev 0xFF 0xF8 + 1) ∧
+      tr.secs m'.dev =
+        (if tr.val m.dev 0xFF 0xF8 = 99 then (tr.secs m.dev + 1) % 2 ^ 32 else tr.secs m.dev) ∧
+      (∀ bank a, bank ≠ 0xFF → tr.val m'.dev bank a = tr.val m.dev bank a) ∧
+      (∀ a, a ∉ tickCells → tr.val m'.dev 0xFF a = tr.val m.dev 0xFF a) := by
+  obtain ⟨n, h⟩ := tick_hook_q bus m tr (fun _ => True) (fun d _ => hirq d) trivial
+    (fun _ => rfl) (fun _ _ _ => rfl) hk hs hpc hsel himode hvec hcode hsp hroom hroomU hhook hprog
+  refine ⟨n, ?_⟩
+  obtain ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x29, x30, x31, x32, x33, -⟩ := h
+  exact ⟨x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17, x18, x19, x20, x21, x22, x23, x24, x25, x26, x27, x28, x29, x30, x31, x32, x33⟩
 
 end Machine

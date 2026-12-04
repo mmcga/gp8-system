@@ -142,8 +142,12 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   `lean/Gp8/Isolation.lean` puts these together with the user-mode
   theorems: from `u_start`, for every program, every cycle up to its first
   entry into the kernel leaves the kernel's code, stack and RAM unchanged,
-  and that entry reaches only the places `entry` allows (with the tick's
-  interrupt line held low). `make test` checks that the bytes the proofs
+  and that entry reaches only the places `entry` allows.
+  `lean/Gp8/Ticks.lean` proves the same with the tick free to arrive at
+  any moment, on the reference devices as they are: at every step of a
+  program's run, the program or its hook is running with the kernel
+  intact, or the kernel is handling a tick or the hook's return and comes
+  back, or the program has entered the kernel for a reason of its own. `make test` checks that the bytes the proofs
   are about are the ones in the kernel that is built.
 
 - **Proved in Lean about the file system** (`lean/Gp8/Fs`), on a model of
@@ -199,9 +203,9 @@ any moment does not corrupt files already written.
    specification on the Lean CPU model, and the file system's crash
    safety. Done: `u_chkbuf`, the kernel entry, `u_start`, the tick
    handler and the tick hook's round trip from their bytes, composed into
-   one isolation theorem; the checksum; RESET at any point of every
-   file-system update. Next: the isolation theorem with ticks arriving at
-   any moment, the system calls after their slots, and the file system's
+   one isolation theorem, which holds with ticks arriving at any moment;
+   the checksum; RESET at any point of every file-system update. Next: the
+   system calls after their slots, and the file system's
    crash model checked against the kernel on more than the five runs it
    is now ([docs/proofs.md](docs/proofs.md)).
 6. **The FPGA design and the circuit board.**

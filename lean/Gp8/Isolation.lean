@@ -58,10 +58,10 @@ theorem execute_leave (m : Machine σ) (hu : m.mode = true) (hs : m.state = .fet
   · rw [h] at hk; cases hk
   · exact h
 
-/-- On a bus that raises no interrupt, a cycle from user mode that ends in
+/-- When no interrupt is due, a cycle from user mode that ends in
 kernel mode enters at `0x0080` in FETCH, with SMODE = user, on the kernel
 stack as the program left it. -/
-theorem user_leave (m : Machine σ) (hirq : ∀ d, bus.irqRequested d = false)
+theorem user_leave' (m : Machine σ) (hi : m.interruptDue bus = false)
     (hu : m.mode = true) (hns : m.stopped = false) (hk : (m.cycle bus).mode = false) :
     (m.cycle bus).pc = entryAddr ∧ (m.cycle bus).state = .fetch ∧
     (m.cycle bus).sp = m.osp ∧ (m.cycle bus).smode = true := by
@@ -74,7 +74,6 @@ theorem user_leave (m : Machine σ) (hirq : ∀ d, bus.irqRequested d = false)
     have h4 := (execute_kstack bus m₀ hu₀).2
     simp only [ksp, hk₀, Bool.false_eq_true, ite_false] at h4
     exact ⟨h1, h2, h4.trans ho, h3⟩
-  have hi : m.interruptDue bus = false := by simp [interruptDue, hirq]
   have e : m.cycle bus = finish bus
       (if m.state = .fetch then
         if m.mode && m.pc < userBase then m.userFault .userFetch m.pc m.pc
@@ -93,6 +92,12 @@ theorem user_leave (m : Machine σ) (hirq : ∀ d, bus.irqRequested d = false)
       exact key _ hu hs rfl hk
   · simp only [ite_eq_right_of_eq_false _ _ (eq_false hs)] at hk ⊢
     exact key _ hu rfl rfl hk
+
+theorem user_leave (m : Machine σ) (hirq : ∀ d, bus.irqRequested d = false)
+    (hu : m.mode = true) (hns : m.stopped = false) (hk : (m.cycle bus).mode = false) :
+    (m.cycle bus).pc = entryAddr ∧ (m.cycle bus).state = .fetch ∧
+    (m.cycle bus).sp = m.osp ∧ (m.cycle bus).smode = true :=
+  user_leave' bus m (by simp [interruptDue, hirq]) hu hns hk
 
 /-- `run` one more cycle, taken at the end. -/
 theorem run_succ' : ∀ (n : Nat) (m : Machine σ), run bus (n + 1) m = (run bus n m).cycle bus
