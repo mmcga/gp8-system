@@ -260,6 +260,9 @@ to the display, without the OS console. It starts when:
 | `e addr` | Erase the 4KiB flash sector at `addr` |
 | `o` | Return to the OS |
 
+`r` and `o` print "not installed" when there is no program at the address
+or no OS in the system area.
+
 The HEX loader accepts data records of up to 47 bytes and type 04 records
 that select flash pages 0–7. It erases each 4KiB sector the first time a
 record touches it, then programs and verifies each byte. Page 0 below

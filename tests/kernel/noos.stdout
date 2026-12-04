@@ -1,0 +1,12 @@
++--------------------------------+
+|GP8K 2.1 monitor  h = help      |
+|>e 1000                         |
+|erased                          |
+|>o                              |
+|not installed                   |
+|>r                              |
+|not installed                   |
+|>                               |
++--------------------------------+
+state=EXECUTE/WAIT PC=03F7 A=00 B=B9 SEL=A DEPTH=2 instructions=142061
+waiting for input (INP) and no more input queued

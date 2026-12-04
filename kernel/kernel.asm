@@ -1034,8 +1034,8 @@ cmd_run:
 .bad:
         MSGLN "bad address"
         JP shell
-.none:
-        MSGLN "no program"
+.none:                          ; (also o, when there is no OS)
+        MSGLN "not installed"
         JP shell
 
 ; ---- d addr: dump 12 bytes of flash (page:addr) ------------------------------
