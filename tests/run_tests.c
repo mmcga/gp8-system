@@ -67,11 +67,13 @@
 #define DIS_BASE ".\\bin\\gp8dis"
 #define SIM_BASE ".\\bin\\gp8"
 #define FS_BASE  ".\\bin\\gp8fs"
+#define LEAN_BASE ".\\bin\\gp8lean"
 #else
 #define ASM_BASE "bin/gp8asm"
 #define DIS_BASE "bin/gp8dis"
 #define SIM_BASE "bin/gp8"
 #define FS_BASE  "bin/gp8fs"
+#define LEAN_BASE "bin/gp8lean"
 #endif
 
 typedef struct {
@@ -398,7 +400,7 @@ static const ImageCase image_cases[] = {
 static int checks, failures;
 static bool recording;
 static const char *asm_exe, *dis_exe, *sim_exe, *fs_exe;
-static char exe_buf[4][PATHLEN];
+static char exe_buf[5][PATHLEN];
 
 static void die(const char *fmt, ...)
 {
@@ -1339,6 +1341,83 @@ static void run_trace_case(const TraceCase *c, const char *lean)
            failures == before ? "PASS" : "FAIL", c->name);
 }
 
+/* ---- the Lean model against the simulator ------------------------------- */
+
+/* bin/gp8lean (make lean) runs an image on the Lean model and prints the
+ * same --trace lines and final state as bin/gp8. Each case runs both with
+ * the same arguments and compares what they print, except the display box,
+ * which the Lean model does not draw, and line endings. */
+
+/* Copy `in` to `out` without CRs and without the display box's lines. */
+static bool trace_filter(const char *in, const char *out)
+{
+    FILE *f = fopen(in, "rb"), *g = fopen(out, "wb");
+    if (!f || !g) {
+        if (f) fclose(f);
+        if (g) fclose(g);
+        return false;
+    }
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '+' || line[0] == '|')
+            continue;
+        size_t n = strlen(line);
+        while (n && (line[n - 1] == '\n' || line[n - 1] == '\r'))
+            line[--n] = 0;
+        fprintf(g, "%s\n", line);
+    }
+    fclose(f);
+    fclose(g);
+    return true;
+}
+
+static void lean_case(const char *lean_exe, const char *name, const char *image,
+                      const char *args)
+{
+    char a[PATHLEN], b[PATHLEN], fa[PATHLEN], fb[PATHLEN], err[PATHLEN], cmd[CMDBUF];
+    int before = failures;
+    snprintf(a, sizeof a, TMP_DIR "/lean_%s.gp8", name);
+    snprintf(b, sizeof b, TMP_DIR "/lean_%s.lean", name);
+    snprintf(fa, sizeof fa, TMP_DIR "/lean_%s.gp8.txt", name);
+    snprintf(fb, sizeof fb, TMP_DIR "/lean_%s.lean.txt", name);
+    snprintf(err, sizeof err, TMP_DIR "/lean_%s.err", name);
+    snprintf(cmd, sizeof cmd, "%s %s --trace %s", sim_exe, image, args);
+    run_cmd(name, cmd, a, err);
+    snprintf(cmd, sizeof cmd, "%s %s --trace %s", lean_exe, image, args);
+    run_cmd(name, cmd, b, err);
+    if (!trace_filter(a, fa) || !trace_filter(b, fb)) {
+        fail("%s: no output to compare", name);
+    } else {
+        char label[PATHLEN];
+        snprintf(label, sizeof label, "%s: gp8lean's trace against gp8's", name);
+        compare_file(label, fa, fb, false);
+    }
+    printf("%s %s (the Lean model against the simulator)\n",
+           failures == before ? "PASS" : "FAIL", name);
+}
+
+/* The simulator cases and the kernel programs, with their own arguments
+ * and --trace, and the kernel's boot. */
+static void run_lean_cases(void)
+{
+    const char *lean_exe = resolve_exe(LEAN_BASE, 4);
+    if (!lean_exe) {
+        printf("SKIP the Lean model against the simulator (bin/gp8lean is not built: "
+               "make lean)\n");
+        return;
+    }
+    char image[PATHLEN];
+    for (size_t i = 0; i < sizeof sim_cases / sizeof sim_cases[0]; i++) {
+        snprintf(image, sizeof image, TMP_DIR "/sim_%s.bin", sim_cases[i].name);
+        lean_case(lean_exe, sim_cases[i].name, image, sim_cases[i].args);
+    }
+    lean_case(lean_exe, "boot", KERNEL_BIN, "--max 20000");
+    for (size_t i = 0; i < sizeof kernel_cases / sizeof kernel_cases[0]; i++) {
+        snprintf(image, sizeof image, TMP_DIR "/kernel_%s.bin", kernel_cases[i].name);
+        lean_case(lean_exe, kernel_cases[i].name, image, kernel_cases[i].args);
+    }
+}
+
 int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -1386,6 +1465,7 @@ int main(int argc, char **argv)
             run_trace_case(&trace_cases[i], lean);
         free(lean);
     }
+    run_lean_cases();
 
     printf("\n%u assembler case(s), %u simulator case(s), 1 kernel boot, "
            "%u kernel program(s), %u flash image(s), %d check(s), %d failure(s)\n",

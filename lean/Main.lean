@@ -7,6 +7,7 @@ compared line by line. The display's text grid is not modeled, so the
 display box is not printed.
 
     gp8lean IMAGE [--trace] [--max N] [--input HEX] [--text TEXT]
+                  [--type TEXT] [--type-delay N]
                   [--continue-halt] [--write-off] [--show-output]
 -/
 
@@ -89,6 +90,8 @@ structure Options where
   continueHalt : Bool := false
   writeOff : Bool := false
   showOutput : Bool := false
+  typed : List Nat := []
+  typeDelay : Nat := 300000
 
 def parseArgs : List String → Options → Except String Options
   | [], o => .ok o
@@ -101,6 +104,10 @@ def parseArgs : List String → Options → Except String Options
     | none => .error s!"not a count: {n}"
   | "--input" :: s :: r, o => parseArgs r { o with input := o.input ++ parseHexBytes s }
   | "--text" :: s :: r, o => parseArgs r { o with input := o.input ++ unescape s.toList }
+  | "--type" :: s :: r, o => parseArgs r { o with typed := o.typed ++ unescape s.toList }
+  | "--type-delay" :: n :: r, o => match n.toNat? with
+    | some v => parseArgs r { o with typeDelay := v }
+    | none => .error s!"not a count: {n}"
   | a :: r, o =>
     if a.startsWith "-" then .error s!"unknown option {a}"
     else parseArgs r { o with program := a }
@@ -110,12 +117,34 @@ def main (args : List String) : IO UInt32 := do
     | .ok o => pure o
     | .error e => IO.eprintln s!"gp8lean: {e}"; return 64
   if o.program.isEmpty then
-    IO.eprintln "usage: gp8lean IMAGE [--trace] [--max N] [--input HEX] [--text TEXT] [--continue-halt] [--write-off] [--show-output]"
+    IO.eprintln "usage: gp8lean IMAGE [--trace] [--max N] [--input HEX] [--text TEXT] [--type TEXT] [--type-delay N] [--continue-halt] [--write-off] [--show-output]"
     return 64
   let image ← IO.FS.readBinFile o.program
   let mut m := feed { Machine.load image with write := !o.writeOff } o.input
   let mut executed := 0
+  -- typed keys, as sim/main.c types them: one whenever INP waits on an
+  -- empty queue, or after typeDelay idle cycles; meanwhile it runs in
+  -- chunks of 2000 cycles and prints no trace
+  let typed := o.typed.toArray
+  let mut nextTyped := 0
+  let mut idle := 0
   while executed < o.max do
+    if nextTyped < typed.size && m.dev.inQ.size == 0 &&
+        (m.waitingForInput || idle ≥ o.typeDelay) then
+      m := feed m [typed[nextTyped]!]
+      nextTyped := nextTyped + 1
+      idle := 0
+    if nextTyped < typed.size then
+      let (m', n) := run m (min (o.max - executed) 2000)
+      m := m'
+      executed := executed + n
+      idle := idle + n
+      if m.stopped then
+        if m.state = .halted && o.continueHalt then
+          m := m.resume
+          continue
+        break
+      continue
     let n ← if o.trace then do
         IO.println (traceLine m)
         let (m', n) := run m 1
