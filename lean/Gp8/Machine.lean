@@ -3,8 +3,8 @@ import Gp8.Opcode
 /-!
 # Machine state and the bus
 
-spec/isa.md §2 and §3. The CPU owns its registers, the code RAM and the
-stack. Everything else (scratch RAM, the console queues, the flash, the
+spec/isa.md §2, §3 and §12. The CPU owns its registers, the code RAM and
+the two stacks. Everything else (scratch RAM, the console queues, the flash, the
 interrupt source) it reaches through a `Bus`, the same boundary as
 `sim/bus.h`. The CPU semantics in `Cpu.lean` are defined for any bus, so
 theorems about them hold whatever the devices are.
@@ -18,11 +18,12 @@ inductive State where
 /-- The fault code F (spec §7). -/
 inductive Fault where
   | none | popEmpty | pshFull | writeProt | badOpcode | badState
+  | userWrite | userRead | userFetch | userPriv
   deriving DecidableEq, Repr
 
 def Fault.code : Fault → Nat
   | none => 0 | popEmpty => 1 | pshFull => 2 | writeProt => 3 | badOpcode => 4
-  | badState => 5
+  | badState => 5 | userWrite => 6 | userRead => 7 | userFetch => 8 | userPriv => 9
 
 /-- What the CPU sees of the rest of the machine; `σ` is the devices'
 state. Flash addresses are `PAGE ‖ X ‖ Y`. -/
@@ -54,7 +55,11 @@ structure Bus (σ : Type) where
   reset : σ → σ
 
 /-- The whole machine: architectural state (§2), the CPU's memories, the
-devices, and a count of completed instructions. -/
+devices, and a count of completed instructions.
+
+`stack` and `sp` are the current mode's stack and pointer, `ostack` and
+`osp` the other mode's (§12): in kernel mode `osp` is `USP`, in user mode
+`stack` is the user stack and `ostack` the kernel's. -/
 structure Machine (σ : Type) where
   a : Byte
   b : Byte
@@ -78,6 +83,17 @@ structure Machine (σ : Type) where
   code : Mem 16
   /-- The stack: `2^13` cells, of which 0..8190 can hold bytes. -/
   stack : Mem 13
+  /-- `MODE`: true in user mode. -/
+  mode : Bool
+  /-- The other mode's stack pointer and stack. -/
+  osp : BitVec 13
+  ostack : Mem 13
+  /-- The mode saved by interrupt entry, and by `SYS` or a user fault. -/
+  imode : Bool
+  smode : Bool
+  epc : Word
+  faddr : Word
+  cause : Byte
   dev : σ
   instructions : Nat
 
@@ -98,11 +114,18 @@ def setY (m : Machine σ) (v : Byte) : Machine σ :=
 
 def stopped (m : Machine σ) : Bool := m.state = .halted || m.state = .faulted
 
-/-- CPU reset (§11): registers to their reset values; WRITE, memories and
-device contents are kept. -/
+/-- Make `mode` the current mode: its stack becomes `stack`. -/
+def switchMode (m : Machine σ) (mode : Bool) : Machine σ :=
+  if mode = m.mode then m
+  else { m with stack := m.ostack, ostack := m.stack, sp := m.osp, osp := m.sp, mode }
+
+/-- CPU reset (§11): registers to their reset values, kernel mode; WRITE,
+memories and device contents are kept. -/
 def reset (bus : Bus σ) (m : Machine σ) : Machine σ :=
-  { m with a := 0, b := 0, sel := false, pc := 0, ir := 0, sp := 0, lat := 0,
+  { m.switchMode false with
+           a := 0, b := 0, sel := false, pc := 0, ir := 0, sp := 0, lat := 0,
            bank := 0, page := 0, ssel := false, spage := 0, state := .fetch,
-           fault := .none, wait := false, spw := false, dev := bus.reset m.dev }
+           fault := .none, wait := false, spw := false, osp := 0, imode := false,
+           smode := false, epc := 0, faddr := 0, cause := 0, dev := bus.reset m.dev }
 
 end Machine

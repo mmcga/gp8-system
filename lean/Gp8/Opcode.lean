@@ -3,9 +3,9 @@ import Gp8.Basic
 /-!
 # The opcode table
 
-spec/isa.md §4. `Op` names the 61 instructions; `Op.code` is the encoding
+spec/isa.md §4. `Op` names the 65 instructions; `Op.code` is the encoding
 and `decode` its inverse on valid opcodes. The theorems at the end show the
-table is a bijection between `Op` and the bytes `0x00`–`0x3C`, and that
+table is a bijection between `Op` and the bytes `0x00`–`0x40`, and that
 every other byte is invalid.
 -/
 
@@ -17,7 +17,8 @@ inductive Op where
   | gto | ltu | lpm | equ | rea | wri | pcl | pch
   | rol | ror | ldx | ldy | jz  | jnz | spl | pll
   | ppc | cli | clo | sbk | gbk | sph | ldr | rdx
-  | spm | spg | ser | scm | rti
+  | spm | spg | ser | scm | rti | sys | eret | gsr
+  | ssr
   deriving DecidableEq, Repr
 
 namespace Op
@@ -38,14 +39,15 @@ def code : Op → Nat
   | ppc => 0x30 | cli => 0x31 | clo => 0x32 | sbk => 0x33
   | gbk => 0x34 | sph => 0x35 | ldr => 0x36 | rdx => 0x37
   | spm => 0x38 | spg => 0x39 | ser => 0x3A | scm => 0x3B
-  | rti => 0x3C
+  | rti => 0x3C | sys => 0x3D | eret => 0x3E | gsr => 0x3F
+  | ssr => 0x40
 
 /-- The opcode byte. -/
 def byte (op : Op) : Byte := BitVec.ofNat 8 op.code
 
-/-- `LDX`, `LDY` and `LDR` take an operand byte. -/
+/-- `LDX`, `LDY`, `LDR` and `SYS` take an operand byte. -/
 def length : Op → Nat
-  | ldx | ldy | ldr => 2
+  | ldx | ldy | ldr | sys => 2
   | _ => 1
 
 def mnemonic (op : Op) : String :=
@@ -65,7 +67,8 @@ def mnemonic (op : Op) : String :=
   | ppc => "PPC" | cli => "CLI" | clo => "CLO" | sbk => "SBK"
   | gbk => "GBK" | sph => "SPH" | ldr => "LDR" | rdx => "RDX"
   | spm => "SPM" | spg => "SPG" | ser => "SER" | scm => "SCM"
-  | rti => "RTI"
+  | rti => "RTI" | sys => "SYS" | eret => "ERET" | gsr => "GSR"
+  | ssr => "SSR"
 
 end Op
 
@@ -86,14 +89,15 @@ def decodeNat : Nat → Option Op
   | 0x30 => some .ppc | 0x31 => some .cli | 0x32 => some .clo | 0x33 => some .sbk
   | 0x34 => some .gbk | 0x35 => some .sph | 0x36 => some .ldr | 0x37 => some .rdx
   | 0x38 => some .spm | 0x39 => some .spg | 0x3A => some .ser | 0x3B => some .scm
-  | 0x3C => some .rti
+  | 0x3C => some .rti | 0x3D => some .sys | 0x3E => some .eret | 0x3F => some .gsr
+  | 0x40 => some .ssr
   | _ => none
 
 def decode (b : Byte) : Option Op := decodeNat b.toNat
 
-/-! ## The table is a bijection onto `0x00`–`0x3C` -/
+/-! ## The table is a bijection onto `0x00`–`0x40` -/
 
-theorem Op.code_lt (op : Op) : op.code < 0x3D := by
+theorem Op.code_lt (op : Op) : op.code < 0x41 := by
   cases op <;> decide
 
 @[simp] theorem decode_byte (op : Op) : decode op.byte = some op := by
@@ -103,7 +107,7 @@ theorem Op.code_lt (op : Op) : op.code < 0x3D := by
 def decodeNatOk (n : Nat) : Bool :=
   match decodeNat n with
   | some op => op.code == n
-  | none => decide (0x3D ≤ n)
+  | none => decide (0x41 ≤ n)
 
 /-- Checked for all 256 bytes by evaluation. -/
 theorem decodeNatOk_all : ∀ n, n < 256 → decodeNatOk n = true := by
@@ -115,7 +119,7 @@ theorem decodeNat_some {n : Nat} {op : Op} (hn : n < 256) (h : decodeNat n = som
   simp only [decodeNatOk, h] at this
   simpa using this
 
-theorem decodeNat_none {n : Nat} (hn : n < 256) (h : decodeNat n = none) : 0x3D ≤ n := by
+theorem decodeNat_none {n : Nat} (hn : n < 256) (h : decodeNat n = none) : 0x41 ≤ n := by
   have := decodeNatOk_all n hn
   simp only [decodeNatOk, h] at this
   simpa using this
@@ -126,8 +130,8 @@ theorem byte_of_decode {b : Byte} {op : Op} (h : decode b = some op) : op.byte =
   apply BitVec.eq_of_toNat_eq
   simp [Op.byte, this]
 
-/-- The invalid opcodes are exactly `0x3D`–`0xFF`. -/
-theorem decode_eq_none_iff (b : Byte) : decode b = none ↔ 0x3D ≤ b.toNat := by
+/-- The invalid opcodes are exactly `0x41`–`0xFF`. -/
+theorem decode_eq_none_iff (b : Byte) : decode b = none ↔ 0x41 ≤ b.toNat := by
   constructor
   · exact decodeNat_none b.isLt
   · intro h

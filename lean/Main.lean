@@ -73,6 +73,10 @@ def faultText : Fault → String
   | .writeProt => "SPM/SER refused: WRITE switch off, or address in 0x0000-0x0FFF of page 0; SCM below 0x1000"
   | .badOpcode => "invalid opcode"
   | .badState => "illegal controller state"
+  | .userWrite => "user mode: write outside the user-mode map"
+  | .userRead => "user mode: read outside the user-mode map"
+  | .userFetch => "user mode: fetch outside the application area"
+  | .userPriv => "user mode: kernel-only instruction"
 
 def stateName : State → String
   | .fetch => "FETCH" | .execute => "EXECUTE" | .halted => "HALTED" | .faulted => "FAULTED"
@@ -134,7 +138,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println ("output bytes: " ++ String.ofList (m.dev.log.toList.map fun b => Char.ofNat b.toNat))
   IO.println (s!"state={stateName m.state}{if m.wait then "/WAIT" else ""} PC={hex 4 m.pc.toNat} " ++
     s!"A={hex 2 m.a.toNat} B={hex 2 m.b.toNat} SEL={if m.sel then "B" else "A"} " ++
-    s!"DEPTH={m.sp.toNat} instructions={m.instructions}")
+    s!"DEPTH={m.sp.toNat} instructions={m.instructions}{if m.mode then " MODE=U" else ""}")
   if m.state = .faulted then
     IO.println s!"FAULT F{hex 2 m.fault.code}: {faultText m.fault} (PC points at the faulting instruction)"
     return 1

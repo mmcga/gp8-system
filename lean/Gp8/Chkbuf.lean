@@ -65,12 +65,14 @@ macro "chk_run" : tactic => `(tactic|
     exec_pll, exec_ppc, ramRead, x, y, setX, setY, jumpBy, BitVec.add_sub_cancel, Byte.ofBool,
     chkbufSpec, *])
 
+-- The longest paths run 52 instructions through `simp`.
+set_option maxHeartbeats 1000000 in
 theorem u_chkbuf (m : Machine σ) (t0 t1 sb : Byte)
     (hirq : ∀ d, bus.irqRequested d = false)
     (hT0 : ∀ d, bus.ramRead d m.bank 0x7D = (t0, d))
     (hT1 : ∀ d, bus.ramRead d m.bank 0x7E = (t1, d))
     (hSB : ∀ d, bus.ramRead d m.bank 0x76 = (sb, d))
-    (hs : m.state = .fetch) (hpc : m.pc = chkbufAddr)
+    (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = chkbufAddr)
     (hcode : CodeAt m.code chkbufAddr chkbufCode)
     (hsp : 2 ≤ m.sp.toNat) (hroom : m.sp.toNat ≤ 8189) :
     ∃ n, let m' := run bus n m
@@ -187,7 +189,7 @@ theorem u_chkbuf_safe (m : Machine σ) (t0 t1 sb : Byte)
     (hT0 : ∀ d, bus.ramRead d m.bank 0x7D = (t0, d))
     (hT1 : ∀ d, bus.ramRead d m.bank 0x7E = (t1, d))
     (hSB : ∀ d, bus.ramRead d m.bank 0x76 = (sb, d))
-    (hs : m.state = .fetch) (hpc : m.pc = chkbufAddr)
+    (hk : m.mode = false) (hs : m.state = .fetch) (hpc : m.pc = chkbufAddr)
     (hcode : CodeAt m.code chkbufAddr chkbufCode)
     (hsp : 2 ≤ m.sp.toNat) (hroom : m.sp.toNat ≤ 8189) :
     ∃ n, let m' := run bus n m
@@ -196,7 +198,7 @@ theorem u_chkbuf_safe (m : Machine σ) (t0 t1 sb : Byte)
       (m'.x = 0 → ∀ i < t1.toNat,
         t0.toNat + i < 256 ∧ Writable (cell sb (t0 + BitVec.ofNat 8 i))) := by
   obtain ⟨n, hx, hpc', hsp', hsel', hbank', hst'⟩ :=
-    u_chkbuf bus m t0 t1 sb hirq hT0 hT1 hSB hs hpc hcode hsp hroom
+    u_chkbuf bus m t0 t1 sb hirq hT0 hT1 hSB hk hs hpc hcode hsp hroom
   exact ⟨n, hpc', hsp', hsel', hbank', hst', fun h0 i hi =>
     chkbuf_safe t0 t1 sb (hx ▸ h0) i hi⟩
 

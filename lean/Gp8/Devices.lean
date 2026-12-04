@@ -223,4 +223,5 @@ def Machine.load (image : ByteArray) : Machine Devices :=
   { a := 0, b := 0, sel := false, pc := 0, ir := 0, sp := 0, lat := 0, bank := 0,
     page := 0, ssel := false, spage := 0, state := .fetch, fault := .none,
     wait := false, spw := false, write := true, code, stack := Mem.fill 13 0,
-    dev := Devices.init flash, instructions := 0 }
+    mode := false, osp := 0, ostack := Mem.fill 13 0, imode := false, smode := false,
+    epc := 0, faddr := 0, cause := 0, dev := Devices.init flash, instructions := 0 }

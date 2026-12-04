@@ -56,13 +56,18 @@ variable (m : Machine σ)
 @[simp] theorem finish_code : (finish bus m).code = m.code := by simp only [finish]; split <;> rfl
 @[simp] theorem finish_stack : (finish bus m).stack = m.stack := by simp only [finish]; split <;> rfl
 @[simp] theorem finish_x : (finish bus m).x = m.x := by simp only [finish, x]; split <;> rfl
+@[simp] theorem finish_mode : (finish bus m).mode = m.mode := by simp only [finish]; split <;> rfl
+@[simp] theorem finish_osp : (finish bus m).osp = m.osp := by simp only [finish]; split <;> rfl
+@[simp] theorem finish_ostack : (finish bus m).ostack = m.ostack := by
+  simp only [finish]; split <;> rfl
 end finish
 
 /-- A cycle in state FETCH with no interrupt due executes the instruction
-at PC. -/
-theorem cycle_fetch (m : Machine σ) (hs : m.state = .fetch) (hi : m.interruptDue bus = false) :
+at PC, in kernel mode. -/
+theorem cycle_fetch (m : Machine σ) (hk : m.mode = false) (hs : m.state = .fetch)
+    (hi : m.interruptDue bus = false) :
     m.cycle bus = finish bus (execute bus { m with ir := m.code.read m.pc, pc := m.pc + 1 }) := by
-  simp [cycle, stopped, hs, hi]
+  simp [cycle, stopped, hs, hi, hk]
 
 /-! ## A stopped machine takes no cycle (spec §5) -/
 
@@ -72,25 +77,27 @@ theorem cycle_stopped (m : Machine σ) (h : m.stopped = true) : m.cycle bus = m 
 
 /-! ## A fault leaves PC on the faulting instruction (spec §7) -/
 
-/-- Executing an instruction fetched in state FETCH either faults with PC
-stepped back by one, or does not fault at all. -/
-theorem execute_fault_pc (m : Machine σ) (hs : m.state = .fetch)
+/-- In kernel mode, executing an instruction fetched in state FETCH either
+faults with PC stepped back by one, or does not fault at all. -/
+theorem execute_fault_pc (m : Machine σ) (hk : m.mode = false) (hs : m.state = .fetch)
     (h : (execute bus m).state = .faulted) : (execute bus m).pc = m.pc - 1 := by
   unfold execute at *
   split at *
-  · simp [raise]
+  · simp [raise, raiseAt, hk]
   · rename_i op _
     cases op <;>
-      simp_all [raise, stall, operand, jumpBy, ramRead, flashWrite] <;>
+      simp_all [raise, raiseAt, stall, withOperand, ramLoad, jumpBy, ramRead, flashWrite,
+        getSys, setSys, switchMode] <;>
       (repeat' split at *) <;> simp_all
 
 /-- The theorem of spec §7: when an instruction faults, PC holds the address
 of the faulting instruction. -/
-theorem fault_pc (m : Machine σ) (hs : m.state = .fetch) (hi : m.interruptDue bus = false)
+theorem fault_pc (m : Machine σ) (hk : m.mode = false) (hs : m.state = .fetch)
+    (hi : m.interruptDue bus = false)
     (hf : (m.cycle bus).state = .faulted) : (m.cycle bus).pc = m.pc := by
-  rw [cycle_fetch bus m hs hi] at hf ⊢
+  rw [cycle_fetch bus m hk hs hi] at hf ⊢
   rw [finish_state] at hf
-  rw [finish_pc, execute_fault_pc bus { m with ir := m.code.read m.pc, pc := m.pc + 1 } hs hf]
+  rw [finish_pc, execute_fault_pc bus { m with ir := m.code.read m.pc, pc := m.pc + 1 } hk hs hf]
   show m.pc + 1 - 1 = m.pc
   bv_omega
 
@@ -105,7 +112,8 @@ theorem no_interrupt_after_pll (m : Machine σ) (h : m.ir = Op.pll.byte) :
 /-- `PLL`, `PPC` (the `RET` macro) returns to the address a call pushed,
 high byte below low byte, and leaves A, B and SEL alone. No assumption about
 interrupts is needed for the second instruction. -/
-theorem ret (m : Machine σ) (hs : m.state = .fetch) (hi : m.interruptDue bus = false)
+theorem ret (m : Machine σ) (hk : m.mode = false) (hs : m.state = .fetch)
+    (hi : m.interruptDue bus = false)
     (h1 : m.code.read m.pc = Op.pll.byte) (h2 : m.code.read (m.pc + 1) = Op.ppc.byte)
     (hsp : 2 ≤ m.sp.toNat) :
     let m' := (m.cycle bus).cycle bus
@@ -117,21 +125,21 @@ theorem ret (m : Machine σ) (hs : m.state = .fetch) (hi : m.interruptDue bus = 
   have h2' : m.code.read (m.pc + 1#16) = Op.ppc.byte := h2
   have hpll : decode Op.pll.byte = some .pll := decode_byte _
   have hppc : decode Op.ppc.byte = some .ppc := decode_byte _
-  rw [cycle_fetch bus m hs hi]
+  rw [cycle_fetch bus m hk hs hi]
   generalize hm1 : finish bus (execute bus { m with ir := m.code.read m.pc, pc := m.pc + 1 }) = m1
   have e1 : m1.state = .fetch ∧ m1.ir = Op.pll.byte ∧ m1.pc = m.pc + 1 ∧ m1.sp = m.sp - 1 ∧
       m1.lat = m.stack.read (m.sp - 1) ∧ m1.a = m.a ∧ m1.b = m.b ∧ m1.sel = m.sel ∧
-      m1.code = m.code ∧ m1.stack = m.stack := by
-    subst hm1; simp [execute, h1, hpll, hz, hs]
-  obtain ⟨s1, ir1, pc1, sp1, lat1, a1, b1, sel1, code1, stack1⟩ := e1
-  rw [cycle_fetch bus m1 s1 (no_interrupt_after_pll bus m1 ir1)]
+      m1.code = m.code ∧ m1.stack = m.stack ∧ m1.mode = false := by
+    subst hm1; simp [execute, h1, hpll, hz, hs, hk]
+  obtain ⟨s1, ir1, pc1, sp1, lat1, a1, b1, sel1, code1, stack1, k1⟩ := e1
+  rw [cycle_fetch bus m1 k1 s1 (no_interrupt_after_pll bus m1 ir1)]
   simp [execute, code1, pc1, h2', hppc, sp1, hz1, h11, lat1, a1, b1, sel1, s1, stack1]
 
 /-! ## The stack: PSH, POP (spec §6.4) -/
 
 /-- On a bus that requests no interrupts, `PSH` then `POP` restores X and SP. -/
 theorem psh_pop (m : Machine σ) (hq : ∀ s, bus.irqRequested s = false)
-    (hs : m.state = .fetch) (h1 : m.code.read m.pc = Op.psh.byte)
+    (hk : m.mode = false) (hs : m.state = .fetch) (h1 : m.code.read m.pc = Op.psh.byte)
     (h2 : m.code.read (m.pc + 1) = Op.pop.byte) (hsp : m.sp ≠ 8191) :
     let m' := (m.cycle bus).cycle bus
     m'.x = m.x ∧ m'.sp = m.sp ∧ m'.pc = m.pc + 2 ∧ m'.state = .fetch := by
@@ -143,14 +151,14 @@ theorem psh_pop (m : Machine σ) (hq : ∀ s, bus.irqRequested s = false)
   have hsub : m.sp + 1#13 - 1#13 = m.sp := by bv_omega
   have hpc : m.pc + 1#16 + 1#16 = m.pc + 2#16 := by bv_omega
   have quiet : ∀ m' : Machine σ, m'.interruptDue bus = false := by simp [interruptDue, hq]
-  rw [cycle_fetch bus m hs (quiet m)]
+  rw [cycle_fetch bus m hk hs (quiet m)]
   generalize hm1 : finish bus (execute bus { m with ir := m.code.read m.pc, pc := m.pc + 1 }) = m1
   have e1 : m1.state = .fetch ∧ m1.pc = m.pc + 1 ∧ m1.sp = m.sp + 1 ∧ m1.sel = m.sel ∧
-      m1.x = m.x ∧ m1.code = m.code ∧ m1.stack = m.stack.write m.sp m.x := by
-    subst hm1; simp [execute, h1, hpsh, hsp', hs, x]
-  obtain ⟨s1, pc1, sp1, sel1, x1, code1, stack1⟩ := e1
-  rw [cycle_fetch bus m1 s1 (quiet m1)]
-  simp [execute, code1, pc1, h2', hpop, sp1, hnz, hsub, stack1, s1, hpc]
+      m1.x = m.x ∧ m1.code = m.code ∧ m1.stack = m.stack.write m.sp m.x ∧ m1.mode = false := by
+    subst hm1; simp [execute, h1, hpsh, hsp', hs, x, hk]
+  obtain ⟨s1, pc1, sp1, sel1, x1, code1, stack1, k1⟩ := e1
+  rw [cycle_fetch bus m1 k1 s1 (quiet m1)]
+  simp [execute, code1, pc1, h2', hpop, sp1, hnz, hsub, stack1, s1, hpc, k1]
   cases hsel : m.sel <;> simp [x, setX, sel1, hsel]
 
 end Machine

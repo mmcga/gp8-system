@@ -6,7 +6,8 @@ import Gp8.Theorems
 Tools for proofs about stretches of machine code: `run` is `n` cycles,
 `CodeAt` says the code RAM holds a list of bytes, and the lemmas below let
 `simp` execute one instruction at a time when the instruction register holds
-a known opcode. They assume a bus that raises no interrupt.
+a known opcode. They assume a bus that raises no interrupt, and kernel
+mode.
 -/
 
 namespace Machine
@@ -23,12 +24,12 @@ def CodeAt (code : Mem 16) (base : Word) : List Byte → Prop
   | [] => True
   | b :: bs => code.read base = b ∧ CodeAt code (base + 1) bs
 
-/-- On a bus that raises no interrupt, a cycle in FETCH executes the
-instruction at PC. -/
+/-- On a bus that raises no interrupt, a cycle in FETCH in kernel mode
+executes the instruction at PC. -/
 theorem cycle_noirq (m : Machine σ) (hirq : ∀ d, bus.irqRequested d = false)
-    (hs : m.state = .fetch) :
+    (hk : m.mode = false) (hs : m.state = .fetch) :
     m.cycle bus = finish bus (execute bus { m with ir := m.code.read m.pc, pc := m.pc + 1 }) :=
-  cycle_fetch bus m hs (by simp [interruptDue, hirq])
+  cycle_fetch bus m hk hs (by simp [interruptDue, hirq])
 
 /-! ## Every field through `finish` -/
 
@@ -61,16 +62,16 @@ theorem exec_add (h : m.ir = Op.add.byte) : execute bus m = m.setX (m.x + m.y) :
   simp [execute, h]
 theorem exec_dec (h : m.ir = Op.dec.byte) : execute bus m = m.setX (m.x - 1) := by
   simp [execute, h]
-theorem exec_ldr (h : m.ir = Op.ldr.byte) :
+theorem exec_ldr (hk : m.mode = false) (h : m.ir = Op.ldr.byte) :
     execute bus m = ({ m with pc := m.pc + 1 }.ramRead bus (m.code.read m.pc)).2.setX
       ({ m with pc := m.pc + 1 }.ramRead bus (m.code.read m.pc)).1 := by
-  simp [execute, h, operand]
-theorem exec_ldx (h : m.ir = Op.ldx.byte) :
+  simp [execute, h, ramOk, hk]
+theorem exec_ldx (hk : m.mode = false) (h : m.ir = Op.ldx.byte) :
     execute bus m = { m with pc := m.pc + 1 }.setX (m.code.read m.pc) := by
-  simp [execute, h, operand]
-theorem exec_ldy (h : m.ir = Op.ldy.byte) :
+  simp [execute, h, withOperand, hk]
+theorem exec_ldy (hk : m.mode = false) (h : m.ir = Op.ldy.byte) :
     execute bus m = { m with pc := m.pc + 1 }.setY (m.code.read m.pc) := by
-  simp [execute, h, operand]
+  simp [execute, h, withOperand, hk]
 theorem exec_psh (h : m.ir = Op.psh.byte) :
     execute bus m = if m.sp = 8191 then m.raise .pshFull
       else { m with stack := m.stack.write m.sp m.x, sp := m.sp + 1 } := by
