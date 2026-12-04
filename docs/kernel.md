@@ -27,7 +27,7 @@ it includes.
 
 | File | Contents |
 |---|---|
-| `kernel.asm` | Boot, system calls, tick handler, monitor and HEX loader (the core, `0x0000`–`0x0FFF`) |
+| `kernel.asm` | Boot, system calls, the buffer check `u_chkbuf`, tick handler, monitor and HEX loader (the core, `0x0000`–`0x0FFF`) |
 | `kernel.inc` | The interface for programs: addresses, ABI cells, macros, error and key codes |
 | `fscalls.asm` | File-system and process system calls |
 | `fs.asm` | GPFS: the on-flash format, directories, allocation and recovery |
@@ -47,9 +47,24 @@ and keep them consistent with `sim/opcodes.h`.
 
 ## The image
 
-The image is 45,004 bytes, `0x0000`–`0xAFCB`. At import it was byte-for-byte
-identical to the image of the original toolchain, which is what
-`tests/golden/kernel.bin` records. Changing the kernel changes that image, so
-a kernel change regenerates the goldens (`bin/run_tests --record`) after the
-new image and boot output have been reviewed. Each fix comes with a test that
-fails before it and passes after.
+At import the image was 45,004 bytes and byte-for-byte identical to the
+original toolchain's; the commit tagged `kernel-baseline` holds that version.
+`tests/golden/kernel.bin` records the current image. Changing the kernel
+changes it, so a kernel change regenerates the goldens
+(`bin/run_tests --record`) after the new image and boot output have been
+reviewed. Each fix comes with a test that fails before it and passes after.
+
+A change can also shift the boot's instruction count by a few instructions
+without changing what the boot does: when a message string moves across a
+256-byte page, printing it takes one more or one fewer step of its 16-bit
+pointer increment.
+
+## The core is full
+
+The core must end by `0x1000` (`kernel.asm` asserts it), and it now ends
+there exactly. The only slack is the alignment gap before its tables, about
+11 bytes. A change that adds to the core must first make room, for example
+by moving code that the monitor does not need into the system area.
+
+Every buffer check, in the core and in the OS, goes through `u_chkbuf`, so
+the rule of spec/kernel.md §3.1 is implemented once.

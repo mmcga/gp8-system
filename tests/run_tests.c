@@ -110,7 +110,8 @@ static const SimCase sim_cases[] = {
  * bin/kernel.bin and puts a program in the application area; the arguments
  * type the input that starts and drives it. */
 static const SimCase kernel_cases[] = {
-    {"readln_kb", "--type \"mon\\rr\\rab\\r\""},
+    {"readln_kb",   "--type \"mon\\rr\\rab\\r\""},
+    {"readln_bank", "--type \"mon\\rr\\rab\\r\""},
 };
 
 static int checks, failures;

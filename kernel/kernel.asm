@@ -737,22 +737,11 @@ sys_readln:
         IFZ
             STI k_max, LINEMAX
         ENDIF
-        LD2 K_P, k_max          ; the buffer K_P .. K_P+max (NUL) must not
-        ADD                     ; wrap around or reach $70-$7F
-        ST k_i
-        LD2 k_i, K_P
-        LTU
-        PSH
-        LD K_P
-        LTI $80
-        IFNZ
-            LD k_i
-            GTI $6F
-            POPY
-            BOR
-            PSH
-        ENDIF
-        POP
+        MOVM K_T0, K_P          ; the buffer: max characters and the NUL
+        LD k_max
+        INC
+        ST K_T1
+        CALL u_chkbuf
         IFNZ
             STI K_A, 0          ; rejected: nothing read
             STI K_B, 0
@@ -780,6 +769,68 @@ sys_readln:
         MOVM K_A, k_len
         STI K_B, CR             ; the key that ended the line, as k_edline
         LEAVE
+
+; X <- 0 if the caller's buffer K_T0 .. K_T0+K_T1-1 (K_T1 >= 1) is usable,
+; else E_RANGE: it must not wrap around, must not reach the kernel cells
+; $70-$7F (also through bank 1, which shows the common area in the
+; window) and must not lie in a kernel bank's window (spec/kernel.md 3.1).
+; In the core so that the monitor path checks buffers too; the OS calls it.
+u_chkbuf:
+        LD2 K_T0, K_T1
+        ADD
+        DEC
+        PSH                     ; last address
+        LD K_T0
+        POPY
+        PSHY
+        XCH
+        LTU                     ; last < first: wraps around
+        IFNZ
+            POP
+            LDX E_RANGE
+            RET
+        ENDIF
+        LD K_T0
+        LTI $80
+        IFNZ                    ; common RAM: below $70
+            POP
+            GTI $6F
+            IFNZ
+                LDX E_RANGE
+            ENDIF
+            RET                 ; (X = 0 from GTI when fine)
+        ENDIF
+        LD K_SAVBANK
+        EQI 1
+        IFNZ                    ; bank 1 = the common area again
+            POP
+            GTI $EF
+            IFNZ
+                LDX E_RANGE
+            ENDIF
+            RET
+        ENDIF
+        POP
+        LD K_SAVBANK
+        LTI APP_BANKS
+        PSH
+        LD K_SAVBANK            ; extended RAM: 128-254 (255 is the OS's)
+        XORI $80
+        LTI OSX_BANK-$80
+        POPY
+        BOR
+        IFNZ
+            CLR                 ; an application bank
+            RET
+        ENDIF
+        LD K_SAVBANK
+        EQI SH_BANK
+        IFNZ
+            CLR                 ; the shell's own buffers
+            RET
+        ENDIF
+        LDX E_RANGE
+        RET
 
 ; X, K_A <- FLASH[(K_B & 7) : K_P]
 sys_fread:

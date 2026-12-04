@@ -13,13 +13,11 @@ constant named here, for programs to include.
 
 | Range | Contents |
 |---|---|
-| Page 0, `0x0000`–`0x0FFF` | The kernel core: boot, system calls, tick handler and monitor. This sector is protected (isa.md §3.1). The core ends at `0x0FA0` |
+| Page 0, `0x0000`–`0x0FFF` | The kernel core: boot, system calls, tick handler and monitor. This sector is protected (isa.md §3.1) |
 | Page 0, `0x1000`–`0xAFFF` | The system area: the resident OS, shell, editors, viewer and native assembler |
 | Page 0, `0xB000`–`0xFFFF` | The application area, 20KiB: the program that runs |
 | Pages 1–6 | GPFS, the file system: 94 sectors of 4KiB |
 | Page 7 | Raw data for applications (`k_fwrite`, `k_ferase`) |
-
-The current image occupies `0x0000`–`0xAFCB` (45,004 bytes).
 
 ### 1.2 Scratch RAM
 
@@ -96,11 +94,20 @@ through the ABI cells. Unless a call says otherwise, it:
 - preserves the caller's BANK and SEL;
 - returns with PAGE 0.
 
-Strings and buffers are in the caller's bank. A buffer argument is
-*rejected* when it wraps past `0xFF`, when it reaches the ABI cells
-(directly, or through the bank 1 alias), or when the caller's bank is a
-kernel bank. A call that rejects a buffer returns `E_RANGE`, except
-`k_readln` and `k_edline`, which return length 0 with `K_B` = 0.
+Strings and buffers are in the caller's bank. A buffer that a call writes
+is *rejected* when:
+- it wraps past `0xFF`;
+- it starts in the common area (below `0x80`) and reaches the ABI cells
+  (ends above `0x6F`);
+- it lies in bank 1's window, which shows the common area, and ends above
+  `0xEF`;
+- it lies in the window of any other bank except 0, 2–55, 128–254, and the
+  shell's bank 61 for the OS's own calls. That rules out the kernel banks,
+  the framebuffer and the media registers.
+
+A call that rejects a buffer returns `E_RANGE`, except `k_readln` and
+`k_edline`, which return length 0 with `K_B` = 0. All system calls apply
+the same rule, in the monitor as in the OS.
 
 ### 3.2 Core calls (`0x0010 + 8n`)
 
