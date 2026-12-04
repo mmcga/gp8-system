@@ -1,17 +1,22 @@
 CC ?= cc
 CFLAGS ?= -std=c99 -O2 -Wall -Wextra -pedantic
 
-# Every program is built into bin/. Windows tools carry .exe, and cleaning
-# uses cmd.exe commands there.
+# Every program is built into bin/. Windows programs carry .exe. Without a
+# Unix shell on the PATH, make on Windows runs recipes with cmd.exe (and
+# SHELL stays the bare default "sh.exe"), so clean and copy use cmd commands.
 EXE :=
-RM_BIN = rm -rf bin
-TMP_CLEAN = rm -f tests/tmp/*
-COPY_LEAN = cp lean/.lake/build/bin/gp8lean bin/gp8lean
 ifeq ($(OS),Windows_NT)
 EXE := .exe
+endif
+RM_BIN = rm -rf bin
+TMP_CLEAN = rm -f tests/tmp/*
+COPY_LEAN = cp lean/.lake/build/bin/gp8lean$(EXE) bin/gp8lean$(EXE)
+ifeq ($(OS),Windows_NT)
+ifeq ($(findstring /,$(SHELL)),)
 RM_BIN = rmdir /S /Q bin 2>NUL
 TMP_CLEAN = del /Q tests\tmp\* 2>NUL
 COPY_LEAN = copy /Y lean\.lake\build\bin\gp8lean.exe bin\gp8lean.exe >NUL
+endif
 endif
 
 SIM_BIN = bin/gp8$(EXE)
