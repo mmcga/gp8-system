@@ -1,6 +1,7 @@
 # GP-8 assembler sources
 
-The assembler is split by responsibility, following spec/asm.md. Behavior is
+The assembler sources in `asm/` are split by responsibility, following
+[spec/asm.md](spec/asm.md). Behavior is
 frozen: a refactor may move code but must not change any output. The public
 API is in `asm.h`; `asm_internal.h` holds the interfaces shared between the
 modules below.
@@ -25,4 +26,4 @@ modules below.
 `gp8dis.c` both derive their mnemonic and length tables from it.
 
 Run the tests from the repository root with `make test`; see
-[`tests/README.md`](../tests/README.md).
+[TESTING.md](TESTING.md).

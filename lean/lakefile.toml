@@ -1,0 +1,10 @@
+name = "gp8"
+version = "0.1.0"
+defaultTargets = ["Gp8", "gp8lean"]
+
+[[lean_lib]]
+name = "Gp8"
+
+[[lean_exe]]
+name = "gp8lean"
+root = "Main"

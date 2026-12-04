@@ -1,28 +1,23 @@
 CC ?= cc
 CFLAGS ?= -std=c99 -O2 -Wall -Wextra -pedantic
 
-# Windows tools carry .exe; the clean command and paths differ there too.
+# Every program is built into bin/. Windows tools carry .exe, and cleaning
+# uses cmd.exe commands there.
 EXE :=
-RM = rm -f
+RM_BIN = rm -rf bin
 TMP_CLEAN = rm -f tests/tmp/*
-ifdef OS
+COPY_LEAN = cp lean/.lake/build/bin/gp8lean bin/gp8lean
 ifeq ($(OS),Windows_NT)
 EXE := .exe
-RM = del /Q
+RM_BIN = rmdir /S /Q bin 2>NUL
 TMP_CLEAN = del /Q tests\tmp\* 2>NUL
-endif
+COPY_LEAN = copy /Y lean\.lake\build\bin\gp8lean.exe bin\gp8lean.exe >NUL
 endif
 
-SIM_BIN = sim/gp8$(EXE)
-ASM_BIN = asm/gp8asm$(EXE)
-DIS_BIN = asm/gp8dis$(EXE)
-TEST_BIN = tests/run_tests$(EXE)
-
-ifeq ($(OS),Windows_NT)
-CLEAN_FILES = sim\gp8.exe asm\gp8asm.exe asm\gp8dis.exe tests\run_tests.exe
-else
-CLEAN_FILES = $(SIM_BIN) $(ASM_BIN) $(DIS_BIN) $(TEST_BIN)
-endif
+SIM_BIN = bin/gp8$(EXE)
+ASM_BIN = bin/gp8asm$(EXE)
+DIS_BIN = bin/gp8dis$(EXE)
+TEST_BIN = bin/run_tests$(EXE)
 
 SIM_SRC = sim/cpu.c sim/bus.c sim/display.c sim/media.c sim/main.c
 SIM_HDR = sim/gp8.h sim/bus.h sim/devices.h sim/opcodes.h
@@ -35,26 +30,35 @@ ASM_HDR = asm/asm.h asm/asm_internal.h asm/util.h sim/opcodes.h
 # gp8asm finds lib/prelude.inc at ../lib from its own directory.
 all: $(SIM_BIN) $(ASM_BIN) $(DIS_BIN)
 
-$(SIM_BIN): $(SIM_SRC) $(SIM_HDR)
+bin:
+	mkdir bin
+
+$(SIM_BIN): $(SIM_SRC) $(SIM_HDR) | bin
 	$(CC) $(CFLAGS) -o $@ $(SIM_SRC)
 
-$(ASM_BIN): $(ASM_SRC) $(ASM_HDR)
+$(ASM_BIN): $(ASM_SRC) $(ASM_HDR) | bin
 	$(CC) -Isim $(CFLAGS) -o $@ $(ASM_SRC)
 
-$(DIS_BIN): asm/gp8dis.c sim/opcodes.h
+$(DIS_BIN): asm/gp8dis.c sim/opcodes.h | bin
 	$(CC) -Isim $(CFLAGS) -o $@ asm/gp8dis.c
 
 # The test runner drives the tools as separate processes, so it links only
-# against the C library. Run from the repository root; it finds tests/golden,
-# tests/sim and tests/tmp relative to the working directory.
-$(TEST_BIN): tests/run_tests.c
+# against the C library. Run from the repository root; it finds the tools in
+# bin/ and tests/golden, tests/sim and tests/tmp relative to the working
+# directory.
+$(TEST_BIN): tests/run_tests.c | bin
 	$(CC) $(CFLAGS) -o $@ tests/run_tests.c
 
 test: all $(TEST_BIN)
 	$(TEST_BIN)
 
+# The Lean model and its proofs (needs Lean 4 with lake; see lean/).
+lean: | bin
+	cd lean && lake build
+	$(COPY_LEAN)
+
 clean:
-	-$(RM) $(CLEAN_FILES)
+	-$(RM_BIN)
 	-$(TMP_CLEAN)
 
-.PHONY: all test clean
+.PHONY: all test lean clean

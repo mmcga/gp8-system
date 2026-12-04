@@ -48,13 +48,13 @@
 /* cmd.exe splits an unqualified relative command at '/', so name the tools
  * with backslashes there. Arguments may keep forward slashes. */
 #ifdef _WIN32
-#define ASM_BASE ".\\asm\\gp8asm"
-#define DIS_BASE ".\\asm\\gp8dis"
-#define SIM_BASE ".\\sim\\gp8"
+#define ASM_BASE ".\\bin\\gp8asm"
+#define DIS_BASE ".\\bin\\gp8dis"
+#define SIM_BASE ".\\bin\\gp8"
 #else
-#define ASM_BASE "asm/gp8asm"
-#define DIS_BASE "asm/gp8dis"
-#define SIM_BASE "sim/gp8"
+#define ASM_BASE "bin/gp8asm"
+#define DIS_BASE "bin/gp8dis"
+#define SIM_BASE "bin/gp8"
 #endif
 
 typedef struct {
