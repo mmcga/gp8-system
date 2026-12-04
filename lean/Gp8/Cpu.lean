@@ -174,17 +174,21 @@ def enterInterrupt (m : Machine σ) : Machine σ :=
     { m with stack, sp := m.sp + 2, ssel := m.sel, spage := m.page, sel := false, page := 0,
              dev := bus.irqAcknowledge m.dev, pc := 8 }
 
+/-- The end of every cycle: the devices advance one cycle, and an
+instruction is counted unless one is still waiting. -/
+def finish (m : Machine σ) : Machine σ :=
+  let m := { m with dev := bus.cycle m.dev }
+  if m.state = .execute then m else { m with instructions := m.instructions + 1 }
+
 /-- One cycle (§5). A halted or faulted machine takes no cycle. -/
 def cycle (m : Machine σ) : Machine σ :=
   if m.stopped then m
   else
-    let m :=
+    finish bus <|
       if m.interruptDue bus then m.enterInterrupt bus
       else if m.state = .fetch then
         execute bus { m with ir := m.code.read m.pc, pc := m.pc + 1 }
       else execute bus { m with state := .fetch }
-    let m := { m with dev := bus.cycle m.dev }
-    if m.state = .execute then m else { m with instructions := m.instructions + 1 }
 
 /-- RUN or STEP after HLT. -/
 def resume (m : Machine σ) : Machine σ :=
