@@ -19,6 +19,13 @@ constant named here, for programs to include.
 | Pages 1–6 | GPFS, the file system: 94 sectors of 4KiB |
 | Page 7 | Raw data for applications (`k_fwrite`, `k_ferase`) |
 
+Writing flash needs the front-panel WRITE switch on. With it off, `SPM` and
+`SER` fault the CPU (F03, isa.md §6.6), and software cannot read the switch
+beforehand. So a file write, `k_fwrite`, `k_ferase`, or the monitor's `e` or
+`l` freezes the machine until RESET when the switch is off. Nothing else
+writes flash: booting, reading files and `k_exec`, which loads a program into
+the code RAM with `SCM`, all work with the switch off.
+
 ### 1.2 Scratch RAM
 
 | Bank | Owner |
@@ -105,9 +112,10 @@ is *rejected* when:
   shell's bank 61 for the OS's own calls. That rules out the kernel banks,
   the framebuffer and the media registers.
 
-A call that rejects a buffer returns `E_RANGE`, except `k_readln` and
-`k_edline`, which return length 0 with `K_B` = 0. All system calls apply
-the same rule, in the monitor as in the OS.
+A call that rejects a buffer returns `E_RANGE`, except the calls that return
+a length: `k_readln` and `k_edline` return length 0 with `K_B` = 0, and
+`k_getargs` returns length 0. All system calls apply the same rule, in the
+monitor as in the OS.
 
 ### 3.2 Core calls (`0x0010 + 8n`)
 
@@ -193,9 +201,22 @@ handler, at `0x0008`, counts time in bank 255:
 | `0xF9`–`0xFC` | `K_SECS` | Seconds since the cold boot, 32 bits, little-endian |
 | `0xFD`–`0xFE` | `K_HOOK` | An application's tick routine; high byte 0 = none |
 
-An application installs a hook by writing the low byte, then the high byte.
-The kernel clears the hook when the application ends or `k_exec` replaces
-it.
+An application can have a routine of its own run on every tick by storing
+its address in `K_HOOK`: the low byte first, then the high byte, which the
+handler checks. The kernel clears `K_HOOK` when the application ends, when
+`k_exec` replaces it, and on reset, so a hook never outlives its program. A
+hook:
+- is called like a subroutine (it ends with `RET`), with BANK 0, SEL 0,
+  PAGE 0 and interrupts disabled. A, B, SEL, BANK and PAGE are restored
+  after it; anything else it changes (common RAM, other banks, the media
+  registers) it saves and restores itself;
+- can interrupt any code, including the kernel in the middle of a system
+  call, so it must not make system calls, touch the ABI cells or the kernel
+  banks, or write `IRQ_CONTROL` (`0xAB` in bank 127);
+- must finish well within 10ms; ticks that arrive while it runs merge into
+  one;
+- runs on the interrupted program's stack: the handler uses 7 bytes of it,
+  and the hook's own use comes on top.
 
 ## 4. The resident OS
 
