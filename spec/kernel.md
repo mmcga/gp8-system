@@ -446,7 +446,10 @@ first of its bytes is read (by `f_getc`, `f_gets`, `f_read`, after
 any): if the sums differ, the read stops there with `E_IO`, and `k_exec`
 returns `E_IO` without running the program. A sector without the seal is
 not checked: a RESET between the count and the seal leaves one, and so do
-images written before checksums. Mounting does not check data: that would
+images written before checksums. A count above 3580 is damage: the kernel
+reads and sums at most a sector's 3580 bytes (the count as stored still
+seeds the sums), so a sealed sector with such a count fails its check and
+an unsealed one reads as 3580 bytes, never past its end. Mounting does not check data: that would
 read the whole flash.
 
 ### 6.3 Mounting, repair and damage

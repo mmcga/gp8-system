@@ -278,6 +278,11 @@ static const ImageCase image_cases[] = {
        is refused whole), and the program does not run */
     {"checksum", "--file /a=" T "img_notes.txt --file /bin/hello=" IMAGE_DIR "/hello.asm " SYS,
      BOOT "\"cat /a\\rcp /a /b\\rhello\\r\"", NULL, "12205=51 13210=00"},
+    /* A count past the sector's 3580 bytes is capped at 3580: in /a's
+       unsealed sector (18) reading stops at the sector's end, and /c's
+       sealed sector (19) fails its checksum */
+    {"bigcount", "--file /a=" T "img_notes.txt --file /c=" T "img_notes.txt " SYS,
+     BOOT "\"cp /a /b\\rcp /c /d\\rls\\r\"", NULL, "12003=0F 121C6=00 13003=0F"},
     /* A sector without the seal (as in an image from before checksums) is
        not checked: the changed byte is read as it is */
     {"unsealed", "--file /a=" T "img_notes.txt " SYS,

@@ -125,7 +125,8 @@ The system area is `0x1000`–`0x5FFF` and programs get `0x6000`–`0xFFFF`,
 The fault report took 256 bytes of the OS, the mount's damage checks
 (spec/kernel.md §6.3) 256 more and `f_read`/`f_write` about 110; turning the viewer's constant output
 and the file calls' prologue into calls won back 350, and checksums took
-392 (with the viewer's report of a damaged file); it has 145 left.
+392 (with the viewer's report of a damaged file), and capping a sector's
+count at 3580 68 more; it has 77 left.
 
 ## What the Lean model proves
 

@@ -874,7 +874,23 @@ fs_count:
         ST fs_c0
         LD fs_c1
         EQI $FF
-        IFZ
+        IFZ                     ; written: at most DATA_MAX (a larger count
+            LD fs_c1            ; is damage; reading stops at the sector's
+            GTI hi(DATA_MAX)    ; end, and a sealed sector fails its sums)
+            PSH
+            LD fs_c1
+            EQI hi(DATA_MAX)
+            PSH
+            LD fs_c0
+            GTI lo(DATA_MAX)
+            POPY
+            AND
+            POPY
+            BOR
+            IFNZ
+                STI fs_c0, lo(DATA_MAX)
+                STI fs_c1, hi(DATA_MAX)
+            ENDIF
             RET
         ENDIF
         STI fs_c0, 0
@@ -2013,10 +2029,21 @@ fs_pname:
 ; go through RAM, about 27 instructions a byte.
 fs_csum:
         RDH 2
-        ST fs_kn
         ST fs_ka
         RDH 3
         ST fs_kb
+        LD fs_c1                ; (fs_c0, fs_c1 are the callers': f_write's
+        PSH                     ; source pointer, for one)
+        LD fs_c0
+        PSH
+        CALL fs_count           ; the bytes summed: the count, at most DATA_MAX
+        MOVM fs_kn, fs_c0
+        MOVM fs_kn+1, fs_c1
+        POP
+        ST fs_c0
+        POP
+        ST fs_c1
+        LD fs_kn+1
         PSH
         LD fs_kn
         ISNZ

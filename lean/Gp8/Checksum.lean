@@ -271,8 +271,10 @@ general guarantee*:
 - `csum_grow_erased_iff`: exactly when `b` does not notice either, so the
   corruption goes undetected; the examples show it happening.
 
-The theorems are about the function `csum`; they do not model a count so
-large that the kernel sums bytes past the end of the sector. -/
+The theorems are about the function `csum`. A count past the sector's 3580
+bytes does not make the kernel sum bytes past its end: `fs_count` caps the
+bytes it reads and sums at 3580, while the stored count still seeds the
+sums. -/
 
 theorem wsum_append (l m : List Byte) :
     wsum (l ++ m) = wsum l + (m.length : Byte) * l.sum + wsum m := by
