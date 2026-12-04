@@ -78,7 +78,7 @@ The plan for the kernel on the protected CPU. Not implemented yet.
 - **The editor, hex editor and assembler are programs in `/bin`** (done,
   in `progs/`); with the entry working they become the first real programs
   in user mode. User mode fetches
-  only from `0xB000` up, so tools kept in the system area would have to run
+  only from `0x6000` up, so tools kept in the system area would have to run
   in kernel mode. They already reach the kernel only through system calls
   and keep their data in program banks (2–55), so the port is `KCALL`,
   building them onto the disk image with the host assembler, and the shell
@@ -101,6 +101,11 @@ The plan for the kernel on the protected CPU. Not implemented yet.
 OS. Moving the monitor's help text to the OS (`OS_HELP`) and the `CALL`
 macro's use of `CAL` left it 560 bytes free; this needs about 150.
 
+The system area is `0x1000`–`0x5FFF` and programs get `0x6000`–`0xFFFF`,
+40KiB: what moving the tools to `/bin` freed, and `CAL`, went to programs.
+The OS has 804 bytes left for the rest of this plan, so the file-system
+checker will not fit in it.
+
 ## What the Lean model proves
 
 `lean/Gp8/Protection.lean` proves these about every cycle in user mode, for
@@ -108,7 +113,7 @@ any devices:
 
 | Theorem | Statement |
 |---|---|
-| `user_code` | `CODE` below `0xB000` is unchanged |
+| `user_code` | `CODE` below `0x6000` is unchanged |
 | `user_kstack` | Every byte on the kernel stack is unchanged |
 | `user_entry` | Kernel mode is entered only at `0x0080` (`SYS` or a fault) or at `0x0008` (an interrupt) |
 | `user_runs` | The machine does not stop, as long as the kernel stack has room for an interrupt |

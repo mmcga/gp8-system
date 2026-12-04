@@ -95,7 +95,7 @@ bin/gp8 disk.bin --type 'hello\rls\r'
 
 - **Proved in Lean about user mode** (`lean/Gp8/Protection.lean`): every
   cycle a program runs, for any implementation of the devices,
-  - leaves the code RAM below `0xB000`, the kernel's code, unchanged;
+  - leaves the code RAM below `0x6000`, the kernel's code, unchanged;
   - leaves everything on the kernel stack unchanged;
   - enters kernel mode only at `0x0080` (a system call or a fault) or at
     `0x0008` (the tick);

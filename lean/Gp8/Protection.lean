@@ -5,7 +5,7 @@ import Gp8.Steps
 
 spec/isa.md §12: what one cycle in user mode can and cannot do, for any bus.
 
-* `user_code`: the code RAM below `0xB000` is unchanged.
+* `user_code`: the code RAM below `0x6000` is unchanged.
 * `user_kstack`: everything on the kernel stack is unchanged.
 * `user_entry`: kernel mode is entered only at `0x0080` (`SYS` or a fault)
   or at `0x0008` (an interrupt).
@@ -31,7 +31,7 @@ theorem ne_of_user {w a : Word} (h1 : userBase ≤ w) (h2 : a < userBase) : w �
 
 /-- Executing an instruction in user mode leaves the code RAM below the
 application area alone: `SCM` is the only instruction left that writes it,
-and only at `X ‖ Y ≥ 0xB000`. -/
+and only at `X ‖ Y ≥ 0x6000`. -/
 theorem execute_code (m : Machine σ) (hu : m.mode = true) (a : Word) (ha : a < userBase) :
     (execute bus m).code.read a = m.code.read a := by
   unfold execute

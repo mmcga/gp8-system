@@ -25,7 +25,7 @@ VIEW_BANK   = 56                ; file viewer state, line-editor history
 OSX_BANK    = 255               ; shell scripts (extended RAM)
 APP_BANKS   = 56                ; applications may use banks 0 and 2..55
 OS_START    = $1000             ; resident services, shell and tools
-APP_START   = $B000             ; application area: page 0, $B000-$FFFF
+APP_START   = $6000             ; application area: page 0, $6000-$FFFF
 APP_END     = $FFFF
 RAW_PAGE    = 7                 ; data-flash page for raw k_fread/k_fwrite
 

@@ -164,6 +164,8 @@ static const ImageCase image_cases[] = {
      "/m2=" T "img_mixed.bin", NULL},
     {"programs", "--file /bin/hello=" IMAGE_DIR "/hello.asm",
      BOOT "\"ls /bin\\rhello\\r\"", NULL, NULL},
+    /* a program that fills the application area, 0x6000-0xFFFF */
+    {"huge", "--file /bin/huge=" IMAGE_DIR "/huge.asm", BOOT "\"huge\\r\"", NULL, NULL},
     {"app", "--app " IMAGE_DIR "/hello.asm", BOOT "\"mon\\rr\\r\"", NULL, NULL},
     {"full", SYS "--file /filler=" T "img_sysfiller.bin", BOOT "\"cp /filler /x\\rls\\r\"", NULL, NULL},
     {"over", "--file /over=" T "img_over.bin", NULL, NULL, NULL},
@@ -280,7 +282,7 @@ static const ImageCase image_cases[] = {
        protected core, below the application area, page 1 for r, no
        address, an unknown command; dumps stop at the end of the flash */
     {"mon_args_a", "", BOOT "\"mon\\rd 123456\\rd 80000\\re 0\\r\"", NULL, NULL},
-    {"mon_args_b", "", BOOT "\"mon\\re\\rr a000\\rr 1b000\\r\"", NULL, NULL},
+    {"mon_args_b", "", BOOT "\"mon\\re\\rr 5fff\\rr 1b000\\r\"", NULL, NULL},
     {"mon_args_c", "", BOOT "\"mon\\rx\\rd 7fffc\\r\"", NULL, NULL},
     /* The monitor's help text is the OS's; without the OS, h says so */
     {"mon_help", "", BOOT "\"mon\\rh\\r\"", NULL, NULL},

@@ -9,10 +9,10 @@
 ;                warm, RESET recovery), console services and line editor,
 ;                raw data-flash calls (page 7), and the MONITOR with an
 ;                Intel HEX loader that can (re)install everything else
-;   $1000-$AFFF  the SYSTEM AREA (included at the end): "GPOS" signature,
+;   $1000-$5FFF  the SYSTEM AREA (included at the end): "GPOS" signature,
 ;                OS call table $1010 + 8*n, file system (fs.asm,
 ;                fscalls.asm), console, shell and viewer
-;   $B000-$FFFF  the application area (k_exec loads programs into its code RAM)
+;   $6000-$FFFF  the application area (k_exec loads programs into its code RAM)
 ;
 ; Execution model: one application at a time.  A tick interrupt every
 ; TICK_MS keeps the uptime (and runs an application's hook); it saves and
@@ -971,7 +971,7 @@ cmd_info:
         LPMI APP_START
         EQI $FF
         IFZ
-            MSG "@B000"
+            MSG "@6000"
         ELSE
             MSG "none"
         ENDIF

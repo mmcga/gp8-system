@@ -1,0 +1,4 @@
+tests/tmp/image_huge.bin: 524288 bytes
+GPFS: /bin/huge
+GPFS free: 82 of 94 data sectors (286 KiB)
+exit 0

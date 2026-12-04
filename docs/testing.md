@@ -48,7 +48,7 @@ Cases cover arithmetic, display and console output, queued input, `--trace`,
 a fault and the waiting-for-input exit status. `user` is a small kernel that
 starts 34 misbehaving programs in user mode, one after another, and prints
 `CAUSE`, `EPC`, `FADDR`, the program's X and `USP` at each entry to
-`0x0080`: jumps and operand fetches below `0xB000`, every kernel-only
+`0x0080`: jumps and operand fetches below `0x6000`, every kernel-only
 instruction, `SCM` and `LPM` outside the map, the private ABI cells, the
 kernel's banks and the tick registers, both stack faults, `CAL` within
 the program, into the kernel's code and with the stack full, a `RET` to
@@ -65,7 +65,7 @@ exit status with the recorded output.
 
 **Kernel programs.** Each `tests/kernel/NAME.asm` includes `kernel.inc` and
 the built `bin/kernel.bin`, and puts a program in the application area at
-`0xB000`. The runner assembles it (with `-I kernel -I .`), boots the image,
+`0x6000`. The runner assembles it (with `-I kernel -I .`), boots the image,
 types the input listed for the case (for example `mon`, `r` and a line to
 read), and compares the display, final state and exit status with the
 recorded output. A kernel fix adds a program here that fails before the fix

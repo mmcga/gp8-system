@@ -2,7 +2,7 @@
 ; line is read, 0 after a rejected buffer (issue #1).
 ;
 ; The image is the kernel with this program in the application area. The
-; test types "mon" (enter the monitor), "r" (run 0xB000) and then the line
+; test types "mon" (enter the monitor), "r" (run 0x6000) and then the line
 ; "ab"; the program prints K_B after each call and halts.
 
         .include "kernel.inc"

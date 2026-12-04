@@ -24,7 +24,7 @@
 #define GP8_QUEUE_SIZE  256u
 #define GP8_IRQ_VECTOR  0x0008u
 #define GP8_SYS_VECTOR  0x0080u     /* SYS and user-mode faults (section 12.3) */
-#define GP8_USER_BASE   0xB000u     /* user mode fetches from here up (12.2) */
+#define GP8_USER_BASE   0x6000u     /* user mode fetches from here up (12.2) */
 
 #define GP8_LCD_ROWS 8
 #define GP8_LCD_COLS 32

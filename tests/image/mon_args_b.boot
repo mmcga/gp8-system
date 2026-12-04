@@ -2,12 +2,12 @@
 |GP8K 2.1 monitor  h = help      |
 |>e                              |
 |bad address                     |
-|>r a000                         |
+|>r 5fff                         |
 |bad address                     |
 |>r 1b000                        |
 |bad address                     |
 |>                               |
 +--------------------------------+
-state=EXECUTE/WAIT PC=0366 A=00 B=B9 SEL=A DEPTH=2 instructions=127705
+state=EXECUTE/WAIT PC=0366 A=00 B=B9 SEL=A DEPTH=2 instructions=127731
 waiting for input (INP) and no more input queued
 exit 3

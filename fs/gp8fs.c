@@ -32,8 +32,8 @@
 #include <windows.h>
 #endif
 
-/* The application area, page 0 0xB000-0xFFFF (spec/kernel.md §1). */
-#define APP_START 0xB000
+/* The application area, page 0 0x6000-0xFFFF (spec/kernel.md §1). */
+#define APP_START 0x6000
 
 static const char *usage =
     "usage: gp8fs image -o IMAGE [-k KERNEL] [--app APP] [--system]\n"
@@ -46,7 +46,7 @@ static const char *usage =
     "image: write a 512KiB flash image with the kernel and a file system\n"
     "  -o FILE                the image to write\n"
     "  -k FILE                the kernel image (default: kernel.bin next to gp8fs)\n"
-    "  --app FILE             an application at $B000 (.asm or Intel .hex)\n"
+    "  --app FILE             an application at $6000 (.asm or Intel .hex)\n"
     "  --system               the system's programs and help text in /bin\n"
     "  --file FSPATH=HOSTFILE put a file on the disk; a .asm file is assembled\n"
     "                         into an executable\n"

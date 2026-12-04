@@ -140,7 +140,7 @@ cycle():
     if interrupt_due():                    -- §8
         enter_interrupt()
     elif S = FETCH:
-        if MODE = user and PC < 0xB000:    -- §12.2
+        if MODE = user and PC < 0x6000:    -- §12.2
             user fault F08 at PC
         else:
             IR ← CODE[PC++]
@@ -587,11 +587,11 @@ Only these change `MODE`:
 
 | Access in user mode | Allowed | Otherwise |
 |---|---|---|
-| Fetch of an opcode or an operand byte | `CODE` `0xB000`–`0xFFFF` | F08 |
-| `LPM` with `PAGE = 0` | `X ‖ Y ≥ 0xB000` | F07 |
+| Fetch of an opcode or an operand byte | `CODE` `0x6000`–`0xFFFF` | F08 |
+| `LPM` with `PAGE = 0` | `X ‖ Y ≥ 0x6000` | F07 |
 | `LPM` with `PAGE` 1–6 (the kernel's file system) | Never | F07 |
 | `LPM` with `PAGE = 7` | Always | |
-| `SCM` | `X ‖ Y ≥ 0xB000` | F06 |
+| `SCM` | `X ‖ Y ≥ 0x6000` | F06 |
 | `SPM`, `SER`, `HLT`, `RTI`, `RTE`, `GSR`, `SSR` | Never | F09 |
 | RAM read (`LDR`, `RDX`, `REA`) | Every cell except the windows of banks 56–63 and 255 | F07 |
 | RAM write (`WRI`) | As for reads, except the common cells `0x76`–`0x7F` and the media registers `0xAA` and `0xAB` of bank 127 | F06 |
@@ -602,7 +602,7 @@ not checked; the access that follows is. An access that fails a check
 changes nothing. Everything else, the console instructions among them, is
 allowed in user mode.
 
-The map keeps the kernel's code (`0x0000`–`0xAFFF`), its RAM banks, its
+The map keeps the kernel's code (`0x0000`–`0x5FFF`), its RAM banks, its
 private ABI cells, the flash and the tick out of a program's reach, while a
 program keeps direct use of the console, the framebuffer and the media
 registers it may need.

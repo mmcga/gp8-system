@@ -178,14 +178,14 @@ digits: .db "0123456789ABCDEF"
 
 ; ---- the programs -----------------------------------------------------------
         .org TABLE
-        .dw p_low, 0xAFFF, p_wrap
+        .dw p_low, 0x5FFF, p_wrap
         .dw p_hlt, p_spm, p_ser, p_rti, p_eret, p_gsr, p_ssr, p_bad
         .dw p_scm, p_scm2, p_lpm0, p_lpm1, p_lpm7
         .dw p_abi, p_com, p_bank1, p_b56, p_b63, p_b255, p_b55, p_tickp, p_ticke
         .dw p_pop, p_psh, p_ret, p_call, p_calk, p_calf, p_sys, p_tick, p_last
         .dw 0
 
-        .org 0xB000
+        .org 0x6000
 uret:   SYS 0x7F                ; where a program's top-level RET returns
 
 p_low:  LDX 0x10                ; jump into the kernel's code: F08
@@ -202,7 +202,7 @@ p_bad:  LDX 0x12                ; an invalid opcode: F04, X kept
         .db 0x42
 p_scm:  LDX 0x42                ; write the kernel's code: F06, nothing popped
         PSH
-        LDX 0xAF
+        LDX 0x5F
         LDY 0xFF
         SCM
 p_scm2: LDX 0x42                ; write its own area and read it back

@@ -1,2 +1,2 @@
-gp8fs: tests/image/low.asm: application code at $1000 is outside $B000-$FFFF; use .org APP_START
+gp8fs: tests/image/low.asm: application code at $1000 is outside $6000-$FFFF; use .org APP_START
 exit 1

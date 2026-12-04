@@ -14,8 +14,8 @@ constant named here, for programs to include.
 | Range | Contents |
 |---|---|
 | Page 0, `0x0000`–`0x0FFF` | The kernel core: boot, system calls, tick handler and monitor. This sector is protected (isa.md §3.1) |
-| Page 0, `0x1000`–`0xAFFF` | The system area: the resident OS, shell and viewer |
-| Page 0, `0xB000`–`0xFFFF` | The application area, 20KiB: the program that runs |
+| Page 0, `0x1000`–`0x5FFF` | The system area: the resident OS, shell and viewer |
+| Page 0, `0x6000`–`0xFFFF` | The application area, 40KiB: the program that runs |
 | Pages 1–6 | GPFS, the file system: 94 sectors of 4KiB |
 | Page 7 | Raw data for applications (`k_fwrite`, `k_ferase`) |
 
@@ -302,7 +302,7 @@ to the display, without the OS console. It starts when:
 |---|---|
 | `h` | Print help |
 | `i` | Print the version, reset count, application status and last exit code |
-| `r [addr]` | Run code RAM at `addr` (default `0xB000`; at least `0xB000`) |
+| `r [addr]` | Run code RAM at `addr` (default `0x6000`; at least `0x6000`) |
 | `l` | Load Intel HEX from the input |
 | `d [addr]` | Dump 12 bytes of flash |
 | `e addr` | Erase the 4KiB flash sector at `addr` |
@@ -393,14 +393,14 @@ is measured from its contents: its length runs to its last byte that is not
 
 A program file starts with a 4-byte header: `G8`, then the load address,
 little-endian. The code bytes follow. `k_exec` and the shell run a file only
-if the load address is at least `APP_START` (`0xB000`), the code is at least
+if the load address is at least `APP_START` (`0x6000`), the code is at least
 1 byte, and it ends by `0xFFFF`.
 
 ## 7. Limits
 
 - One application runs at a time. The tick runs the kernel's handler and the
   application's hook; there is no preemption.
-- An application is at most 20KiB (`0xB000`–`0xFFFF`).
+- An application is at most 40KiB (`0x6000`–`0xFFFF`).
 - Files are written from the start, and read sequentially or with `f_seek`.
 - A script runs at most 65535 lines; the shell then prints "script too
   long" and stops it.

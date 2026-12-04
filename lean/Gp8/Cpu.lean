@@ -13,7 +13,7 @@ variable {σ : Type} (bus : Bus σ)
 
 /-- The start of the application area: user mode fetches only from here
 up (§12.2). -/
-def userBase : Word := 0xB000
+def userBase : Word := 0x6000
 
 /-- §12.3: a fault in user mode enters the kernel at `0x0080` and changes
 nothing else. -/

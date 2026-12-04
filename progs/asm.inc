@@ -185,7 +185,7 @@ as_main:
         LD as_org+1
         LTI hi(APP_START)
         IFNZ
-            ASERR ".org below $B000"
+            ASERR ".org below $6000"
         ENDIF
         STI as_pass, AS_OUT
         EMITI 'G'               ; the header (as_cnt is reset by as_run)
