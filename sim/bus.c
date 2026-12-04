@@ -209,7 +209,6 @@ gp8 *gp8_new(void)
     memset(m->flash, 0xFF, GP8_FLASH_SIZE);
     m->write_enable = true;
     gp8_power_on(m, NULL, NULL);
-    m->display.busy = 0;                    /* the display starts idle */
     return m;
 }
 

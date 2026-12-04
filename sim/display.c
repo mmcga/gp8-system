@@ -296,5 +296,6 @@ void display_power_on(gp8_display *d)
     d->bells = 0;
     memset(d->fb, 0, GP8_FB_SIZE);
     d->graphics = false;
-    display_clear_output(d);
+    clear_text(d);
+    d->busy = 0;                /* the controller starts idle (section 11) */
 }

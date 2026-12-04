@@ -132,6 +132,7 @@ static const SimCase sim_cases[] = {
     {"user",    "--show-output"},
     {"kstack",  ""},
     {"call",    ""},
+    {"busy",    "--random-ram --max 1000"},
 };
 
 /* Programs run on the kernel: each source under KERNEL_DIR includes
@@ -1440,6 +1441,8 @@ static void run_lean_cases(void)
     }
     char image[PATHLEN];
     for (size_t i = 0; i < sizeof sim_cases / sizeof sim_cases[0]; i++) {
+        if (strstr(sim_cases[i].args, "--random-ram"))
+            continue;                       /* the model's RAM starts zeroed */
         snprintf(image, sizeof image, TMP_DIR "/sim_%s.bin", sim_cases[i].name);
         lean_case(lean_exe, sim_cases[i].name, image, sim_cases[i].args);
     }

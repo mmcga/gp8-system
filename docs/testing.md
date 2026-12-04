@@ -45,7 +45,9 @@ gaps, `.fill`, invalid opcodes and the `.skipcheck off` header.
 **Simulator.** Each `tests/sim/NAME.asm` is assembled with `--no-prelude` and run;
 the display, final state and exit status must match the recorded output.
 Cases cover arithmetic, display and console output, queued input, `--trace`,
-a fault and the waiting-for-input exit status. `user` is a small kernel that
+a fault and the waiting-for-input exit status. `busy` checks that power-on
+leaves the display controller idle with `--random-ram` too, by how many
+`OUT`s complete before the output queue fills. `user` is a small kernel that
 starts 34 misbehaving programs in user mode, one after another, and prints
 `CAUSE`, `EPC`, `FADDR`, the program's X and `USP` at each entry to
 `0x0080`: jumps and operand fetches below `0x6000`, every kernel-only
@@ -146,7 +148,8 @@ each copy, and the address it starts at, against `bin/kernel.bin` and
 proofs.
 
 **The Lean model against the simulator.** When `bin/gp8lean` is built
-(`make lean`), the runner runs every simulator case, the kernel's boot and
+(`make lean`), the runner runs every simulator case but those with
+`--random-ram` (the model's RAM starts zeroed), the kernel's boot and
 every kernel program case on both `bin/gp8` and `bin/gp8lean`, with the
 same arguments and `--trace`, and checks they print the same trace and
 final state, apart from the display box and line endings

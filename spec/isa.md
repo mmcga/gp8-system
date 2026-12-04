@@ -52,7 +52,7 @@ unchanged.
 | `CAUSE` | 8 | 0 | Why the kernel was last entered at `0x0080` (§12.3) |
 | `FADDR` | 16 | 0 | The address a user-mode fault concerned (§12.3) |
 | `S` | 2 | `FETCH` | Controller state: `FETCH`, `EXECUTE`, `HALTED`, `FAULTED` |
-| `F` | 3 | 0 | Fault code (§7); 0 means no fault |
+| `F` | 3 | 0 | Fault code of a fault in kernel mode, 1–5 (§7); 0 means no fault. A fault in user mode, including F06–F09, which only user mode has, goes to `CAUSE` instead |
 | `WAIT` | 1 | 0 | Set while `INP`, `OUT`, `SPM` or `SER` waits |
 | `SPW` | 1 | 0 | Set while `SPM` or `SER` waits for the flash |
 | `WRITE` | 1 | on | Front-panel switch; flash writes fault while it is off. Not changed by reset |
@@ -369,8 +369,10 @@ an interrupt is requested and one of these is true:
   `PPC` together and runs at least one instruction between two handlers.
 * `S = EXECUTE` with `INP` waiting on an empty input queue, or `OUT` waiting
   on a full output queue (and again `IR` is neither `PLL` nor `RTI`). The
-  waiting instruction is abandoned: `PC ← PC − 1`, `WAIT ← 0`,
-  `S ← FETCH`. It runs again after the handler returns.
+  waiting instruction is abandoned first: `PC ← PC − 1`, `WAIT ← 0`,
+  `S ← FETCH`. It runs again after the handler returns. The entry below
+  comes after this, so if the kernel stack is too full to enter, the
+  machine faults with `PC` already at the abandoned instruction.
 
 An interrupt is never taken while `SPM` or `SER` waits, or while the machine
 is halted or faulted. Interrupt entry:
@@ -558,8 +560,10 @@ decay rate becomes 1. It does not change:
 - fills `SRAM`, `XRAM`, `KSTACK` and `USTACK` with unspecified values (zero
   in the simulator unless random contents are requested);
 - empties both queues and the keypad entry;
-- restores the built-in glyphs, clears the display and makes the display
-  controller busy for 1600 cycles;
+- restores the built-in glyphs and clears the display, and leaves the
+  display controller idle (the simulator and the Lean model start it so;
+  a real display that needs time after power-on only makes the first
+  bytes wait in the output queue);
 - clears `FB`;
 - restarts the timer at 0;
 - sets the tone divisor to 500, the volume to 48 and the PCM sample to 128;

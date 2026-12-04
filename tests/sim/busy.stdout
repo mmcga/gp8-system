@@ -1,0 +1,12 @@
++--------------------------------+
+|aaaaaaaaaaaaaaaaaaaaaaaaa       |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
++--------------------------------+
+state=EXECUTE/WAIT PC=011C A=61 B=00 SEL=A DEPTH=0 instructions=282
+stopped after --max 1000 cycles

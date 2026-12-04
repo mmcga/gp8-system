@@ -138,15 +138,15 @@ typedef struct gp8 {
     FILE *flash_log;        /* if set, each SPM and SER is logged here */
 } gp8;
 
-/* A new machine: erased flash, zeroed RAM, WRITE on, the CPU reset. It is
- * the power-on state, except that the display controller starts idle. */
+/* A new machine: erased flash, zeroed RAM, WRITE on, the CPU reset: the
+ * power-on state. */
 gp8 *gp8_new(void);
 void gp8_free(gp8 *m);
 /* Program the flash as an external programmer does: erase it, write data at
  * flash address 0 (at most 512KiB), and reload the code RAM from page 0. */
 void gp8_load(gp8 *m, const uint8_t *data, size_t len);
 /* Power-on (section 11). fill supplies every SRAM, XRAM and stack byte;
- * NULL fills with zeros. */
+ * NULL fills with zeros. The display controller starts idle. */
 void gp8_power_on(gp8 *m, uint8_t (*fill)(void *), void *ctx);
 void gp8_reset(gp8 *m);
 
