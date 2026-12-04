@@ -1,0 +1,108 @@
+# The proofs
+
+`lean/` holds about 7,000 lines of Lean 4: a model of the GP-8, and proofs
+about it, about the kernel's machine code and about the file system. This page says
+what they establish, what they rest on, and what they leave out.
+
+## Checking them
+
+```sh
+make lean      # or: cd lean && lake build   (Lean 4.36, no Mathlib)
+make test      # includes the check that proved code is the kernel's
+```
+
+Every theorem is checked by the Lean kernel. None uses `sorry`, and
+`#print axioms` on each shows only Lean's three standard axioms (`propext`,
+`Classical.choice`, `Quot.sound`). No proof uses `bv_decide` or `native_decide`,
+which would add the compiler to what is trusted.
+
+## Three kinds of statement
+
+**About the CPU model** (`Cpu.lean`, `Theorems.lean`, `Opcode.lean`,
+`Protection.lean`). The model is spec/isa.md, cycle by cycle, for any
+implementation of the devices (`Bus`). It is checked against the C
+simulator: the two produce identical instruction traces over kernel boot,
+34 misbehaving programs and programs running in user mode (`make test`).
+
+**About the kernel's machine code** (`Chkbuf.lean`, `Entry.lean`,
+`Ustart.lean`, `Tick.lean`, `Isolation.lean`). The proofs execute the
+routine's bytes on the model symbolically, for every value of the state
+they read. Each file holds a copy of the bytes and their address, and
+`make test` fails if the built kernel differs (`run_proof_code_check` in
+`tests/run_tests.c`). These are statements about the kernel as built, not
+about its source or a description of it.
+
+**About models of the kernel's algorithms** (`Checksum.lean`, `Fs/`).
+`csum` is the checksum that `fs_csum` and `fs/gpfs.c` compute; the crash
+model is the order of flash writes in `kernel/fs.asm`, transcribed by hand.
+These prove the design right; they do not prove that the assembly follows
+it.
+
+## The three guarantees
+
+The project aims at three guarantees (README, "Roadmap").
+
+**1. A program cannot corrupt the kernel.**
+
+| Theorem | File | Statement |
+|---|---|---|
+| `user_code`, `user_kstack`, `user_entry`, `user_runs` | Protection | Every cycle in user mode leaves the code below `0x6000` and the kernel stack unchanged, enters the kernel only at `0x0080` or `0x0008`, and does not stop the machine |
+| `user_kernel_ram` | Protection | On the reference devices, no such cycle changes the kernel's RAM, the flash or the tick period |
+| `entry` | Entry | From `0x0080`, for every `CAUSE`, the kernel goes only to the fault path, `k_sethook`, the bad-call path or a call that exists, changing only `K_T0` and its stack |
+| `u_start`, `u_start_user` | Ustart | Starting a program enters user mode at its start with an empty kernel stack and the exit gate on its stack |
+| `isolation` | Isolation | Composed: from `u_start`, for every program and every cycle up to its first entry into the kernel, the kernel's code, stack and RAM are unchanged, and the entry reaches only `entryTarget` |
+| `u_chkbuf_safe` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write |
+| `tick_kernel` | Tick | The tick, interrupting the kernel, returns with every register and stack cell as they were, changing only the tick's cells |
+
+**2. A program that crashes does not crash the computer.** `user_runs`: a
+cycle in user mode never stops the machine; a fault enters the kernel at
+`0x0080`, and `entry` takes it to the fault path (`CAUSE` < `0x80` goes to
+`uFault`).
+
+**3. A RESET does not corrupt files already written.** Each `*_crash`
+theorem: from a well-formed file system, a RESET after any number of an
+update's writes, then the repair the kernel makes, leaves a well-formed
+file system in which every file reads as before the update or after it.
+
+| Update | Theorems (`Fs/`) |
+|---|---|
+| Replacing a file (`f_close`) | `replace_atomic`, `replace_crash` |
+| Deleting | `delete_atomic`, `delete_crash` |
+| Renaming or moving | `rename_atomic`, `rename_crash` |
+| Writing a new file | `create_atomic`, `create_done`, `create_crash`: the file reads as a prefix of what was written, since its entry exists from `f_open` |
+| Compacting the table | `compact_atomic`, `compact_done`: mounting finds the old table or the compacted one, which reads the same and stays well formed |
+| The repair | `repair_ok`: kills superseded entries, finishes a last sector's count, erases unreachable sectors; the result is well formed and reads as before |
+
+`Checksum.lean` proves what the data-sector checksum detects: any one
+changed byte, a swap of two different bytes an odd distance apart, a
+corrupted count byte over the same data; and exactly which two-byte changes
+it misses, with examples.
+
+## What is not proved
+
+- **Interrupts in user mode.** `isolation` holds with the interrupt line
+  held low. `tick_kernel` covers the tick interrupting the kernel; the tick
+  interrupting a program, and the hook path, are not proved.
+- **System calls after their slot.** Only `u_chkbuf` is proved; what each
+  call then does is tested, not proved. The fault path after `uFault` is
+  tested.
+- **The file system's machine code.** The crash theorems are about the
+  transcribed order of writes. The RESET tests (`--reset-after-writes`,
+  docs/testing.md) press RESET at chosen writes of the real kernel; they
+  and the model are not yet checked against each other mechanically.
+- **The devices.** The reference devices (`Devices.lean`) are a model;
+  `CommonRam`, `KfaultRam` and `TickRam` state exactly what the code proofs
+  need of RAM, and the reference devices are proved to provide it.
+
+## Files
+
+| File | Contents |
+|---|---|
+| `Basic`, `Opcode`, `Machine`, `Cpu`, `Devices` | The model |
+| `Theorems` | The CPU: opcodes, shifts, faults, `CAL`/`RET`, `PSH`/`POP`, RAM |
+| `Steps` | `run`, `CodeAt`, and lemmas for executing code |
+| `Protection` | User mode |
+| `Chkbuf`, `Entry`, `Ustart`, `Tick` | Kernel routines, from their bytes |
+| `Isolation` | The whole machine, from a program's start to its first kernel entry |
+| `Checksum` | The data-sector checksum |
+| `Fs` and `Fs/` | The file system's crash safety: `Flash`, `Mount`, `Inv`, `Ops`, `Repair`, `Replace`, `Delete`, `Rename`, `Create`, `Compact` |

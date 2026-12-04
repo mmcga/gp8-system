@@ -12,7 +12,9 @@ builds its software up from the instruction set:
   and a recovery monitor, with editors, a native assembler and file
   utilities as programs on its disk. Programs run in user mode: one that
   faults is ended and reported, and the system carries on.
-- **A Lean 4 model of the CPU** with machine-checked proofs about it.
+- **A Lean 4 model of the CPU** with machine-checked proofs about it, about
+  the kernel's own machine code, and about the file system's crash safety
+  ([docs/proofs.md](docs/proofs.md)).
 
 ## Build and test
 
@@ -63,6 +65,7 @@ bin/gp8 disk.bin --type 'hello\rls\r'
 | [docs/assembler.md](docs/assembler.md) | How the assembler sources are organized |
 | [docs/kernel.md](docs/kernel.md) | How the kernel sources are organized, built and run |
 | [docs/testing.md](docs/testing.md) | The test suite |
+| [docs/proofs.md](docs/proofs.md) | The Lean proofs: what they establish, what they rest on, what they leave out |
 
 ## How it is checked
 
@@ -123,13 +126,34 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     start, length, bank and SEL it returns to its caller with the stack,
     SEL and BANK as they were, and it accepts a buffer only if every byte
     of it is a cell a call may write: never an ABI cell and never a kernel
-    bank.
+    bank;
+  - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
+    mode at the program's start with the kernel stack empty and the exit
+    gate on the program's stack;
+  - the tick handler (`lean/Gp8/Tick.lean`): when the tick interrupts the
+    kernel, it counts the hundredth and returns with every register and
+    stack cell the kernel can see as it was.
 
-  `make test` checks that the bytes the proofs are about are the ones in
-  the kernel that is built.
+  `lean/Gp8/Isolation.lean` puts these together with the user-mode
+  theorems: from `u_start`, for every program, every cycle up to its first
+  entry into the kernel leaves the kernel's code, stack and RAM unchanged,
+  and that entry reaches only the places `entry` allows (with the tick's
+  interrupt line held low). `make test` checks that the bytes the proofs
+  are about are the ones in the kernel that is built.
+
+- **Proved in Lean about the file system** (`lean/Gp8/Fs`), on a model of
+  the kernel's order of flash writes: from a well-formed file system, a
+  RESET after any number of the writes of a replace, delete, rename or
+  table compaction, followed by the kernel's repair, leaves a well-formed
+  file system in which every file reads as before the update or as after
+  it; a new file reads as a prefix of what was written. And
+  (`lean/Gp8/Checksum.lean`) the data-sector checksum detects any one
+  changed byte, any swap of two different bytes an odd distance apart, and
+  exactly which two-byte changes it misses.
 
   Every proof is checked by the Lean kernel and uses only the standard
-  axioms.
+  axioms. [docs/proofs.md](docs/proofs.md) says what each kind of proof
+  rests on and what is not proved.
 
 ## How this was built
 
@@ -166,10 +190,14 @@ any moment does not corrupt files already written.
    files and erases no data while there is damage
    ([spec/kernel.md](spec/kernel.md) §6.3); and each data sector carries a
    checksum, checked before its data is read or run (§6.2).
-5. **Proofs.** More of the kernel's own machine code, proved against its
-   specification on the Lean CPU model as `u_chkbuf` is. Done: the kernel
-   entry at `0x0080`. Next: the tick handler, so that the proofs need not
-   assume no interrupt; the program start `u_start`; the checksum.
+5. **Proofs.** The kernel's own machine code, proved against its
+   specification on the Lean CPU model, and the file system's crash
+   safety. Done: `u_chkbuf`, the kernel entry, `u_start` and the tick
+   handler from their bytes, composed into one isolation theorem; the
+   checksum; RESET at any point of every file-system update. Next: the
+   tick interrupting a program (the hook path), the system calls after
+   their slots, and checking the crash model against the kernel's RESET
+   tests ([docs/proofs.md](docs/proofs.md)).
 6. **The FPGA design and the circuit board.**
 7. **Toolchain, libraries and applications:** the standard libraries,
    BASIC, Forth, the shell utilities and games.

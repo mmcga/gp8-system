@@ -137,10 +137,12 @@ Some cases go further:
   `exec_badlink` and `exec_loop` show the damaged program or file named at
   boot.
 
-**Proved code.** `lean/Gp8/Chkbuf.lean` and `lean/Gp8/Entry.lean` prove
-properties of `u_chkbuf` and `u_entry` from copies of their bytes. The
-runner checks each copy, and the address it starts at, against
-`bin/kernel.bin` and `bin/kernel.lst`.
+**Proved code.** `lean/Gp8/Chkbuf.lean`, `Entry.lean`, `Ustart.lean` and
+`Tick.lean` prove properties of `u_chkbuf`, `u_entry`, `u_start`, the
+interrupt vector and `irq` from copies of their bytes. The runner checks
+each copy, and the address it starts at, against `bin/kernel.bin` and
+`bin/kernel.lst` (`run_proof_code_check`). docs/proofs.md describes the
+proofs.
 
 The images were checked byte for byte against the original toolchain's
 image builder when `gp8fs` was written.

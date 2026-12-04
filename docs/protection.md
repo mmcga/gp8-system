@@ -153,6 +153,13 @@ of `tests/sim/user.asm` the two give identical traces.
 kernel does once it is entered at `0x0080`. For every `CAUSE`, the entry's
 code goes only to the fault path, `k_sethook`, the bad-call path or the
 slot of a call that exists, changing nothing a program can see but
-`K_T0`. Together with the user-mode theorems this gives guarantee 1 at the
-boundary between a program and the kernel; what each call does after its
-slot, and the tick handler, are still to be proved.
+`K_T0`. `lean/Gp8/Ustart.lean` proves the start of a program (`u_start`),
+and `lean/Gp8/Tick.lean` the tick handler when the tick interrupts the
+kernel. `lean/Gp8/Isolation.lean` composes them with the user-mode
+theorems into one statement about the whole machine: from `u_start`, for
+every program, every cycle up to its first entry into the kernel leaves
+the kernel's code, stack and RAM unchanged, and that entry reaches only
+`entryTarget`. That is guarantee 1 at the boundary between a program and
+the kernel, with the interrupt line held low; the tick interrupting a
+program, and what each call does after its slot, are still to be proved
+(docs/proofs.md).

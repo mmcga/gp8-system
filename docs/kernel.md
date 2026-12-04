@@ -127,4 +127,12 @@ copy. A change to `u_chkbuf`, or one that moves it, needs the copy updated
 and the proof rebuilt (`make lean`). The same holds for the kernel entry
 `u_entry` at `0x0080` and `lean/Gp8/Entry.lean` (`entryCode`); its targets
 (`uFault`, `uSethook`, `uBadcall`, `uRte`) are addresses in the proof, so a
-change that moves them needs them updated too.
+change that moves them needs them updated too. Likewise `u_start`
+(`lean/Gp8/Ustart.lean`, `ustartCode`) and the interrupt vector and `irq`
+(`lean/Gp8/Tick.lean`, `vectorCode` and `irqCode`).
+
+The file system's write order is modelled in `lean/Gp8/Fs/Ops.lean`
+(`createOps`, `replaceOps`, `deleteOps`, `renameOps`, and `compactOps` in
+`Fs/Compact.lean`), transcribed from `fs.asm` and `fscalls.asm` by hand. A
+change to the order in which the kernel programs or erases flash needs the
+model, and its proofs, changed with it; nothing checks this mechanically.
