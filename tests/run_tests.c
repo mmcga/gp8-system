@@ -127,6 +127,8 @@ static const SimCase sim_cases[] = {
     {"trace",   "--trace"},
     {"fault",   ""},
     {"wait",    ""},
+    {"user",    "--show-output"},
+    {"kstack",  ""},
 };
 
 /* Programs run on the kernel: each source under KERNEL_DIR includes

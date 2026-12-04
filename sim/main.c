@@ -426,10 +426,11 @@ int main(int argc, char **argv)
         put_latin1(m->display.log, m->display.log_len);
         putchar('\n');
     }
-    printf("state=%s%s PC=%04X A=%02X B=%02X SEL=%c DEPTH=%u instructions=%llu\n",
+    printf("state=%s%s PC=%04X A=%02X B=%02X SEL=%c DEPTH=%u instructions=%llu%s\n",
            gp8_state_names[m->state], m->wait ? "/WAIT" : "", m->pc,
            m->acc[0], m->acc[1], "AB"[m->sel], (unsigned)m->sp,
-           (unsigned long long)m->instructions);
+           (unsigned long long)m->instructions,
+           m->mode ? " MODE=U" : "");
 
     int status;
     if (m->state == GP8_FAULTED) {

@@ -178,10 +178,6 @@ SCR_COLS    = 32
 ; ---- convenience macros for applications ----------------------------------
 ; All of them clobber A and B unless stated; SEL and BANK are preserved.
 
-.macro SYS entry                ; call a kernel entry point
-        CALL \entry
-.endm
-
 .macro KPUTC                    ; output X
         ST K_A
         CALL k_putc

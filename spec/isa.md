@@ -342,7 +342,7 @@ other effect, and `EPC` holds the address of the faulting instruction.
 | F01 | `POP`, `PLL`, `PPC`, `SPM` or `SCM` with `SP = 0`; `RTI` with `SP < 2` |
 | F02 | `PSH` with `SP = 8191`; interrupt entry with `SP > 8189` |
 | F03 | `SPM` or `SER` with `WRITE` off, or with `PAGE = 0` and `X < 0x10`; `SCM` with `X < 0x10` |
-| F04 | Invalid opcode, `0x3D`–`0xFF` |
+| F04 | Invalid opcode, `0x41`–`0xFF` |
 | F05 | Illegal controller state. Reserved for hardware; cannot occur in the architecture |
 | F06 | User mode: a write outside the user-mode map (§12.2) |
 | F07 | User mode: a read outside the user-mode map |

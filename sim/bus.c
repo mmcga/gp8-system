@@ -177,9 +177,13 @@ void gp8_power_on(gp8 *m, uint8_t (*fill)(void *), void *ctx)
     for (size_t i = 0; i < GP8_SRAM_SIZE; i++)
         m->sram[i] = fill ? fill(ctx) : 0;
     for (size_t i = 0; i < GP8_STACK_SIZE; i++)
-        m->stack[i] = fill ? fill(ctx) : 0;
+        m->stacks[0][i] = fill ? fill(ctx) : 0;
     for (size_t i = 0; i < GP8_XRAM_SIZE; i++)
         m->xram[i] = fill ? fill(ctx) : 0;
+    /* The user stack last, so a seed fills the other memories as it did
+     * before there were two stacks. */
+    for (size_t i = 0; i < GP8_STACK_SIZE; i++)
+        m->stacks[1][i] = fill ? fill(ctx) : 0;
     memcpy(m->code, m->flash, GP8_CODE_SIZE);
     m->flash_busy = 0;
     queue_clear(&m->in);
@@ -196,6 +200,8 @@ gp8 *gp8_new(void)
     gp8 *m = calloc(1, sizeof *m);
     if (!m)
         return NULL;
+    m->stack = m->stacks[0];                /* kernel mode */
+    m->ostack = m->stacks[1];
     memset(m->flash, 0xFF, GP8_FLASH_SIZE);
     m->write_enable = true;
     gp8_power_on(m, NULL, NULL);

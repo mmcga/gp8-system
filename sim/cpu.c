@@ -1,5 +1,5 @@
-/* cpu.c - the GP-8 CPU: cycles, instructions, faults and interrupt entry
- * (spec/isa.md sections 5 to 8).
+/* cpu.c - the GP-8 CPU: cycles, instructions, faults, interrupt entry and
+ * user mode (spec/isa.md sections 5 to 8 and 12).
  */
 #include "bus.h"
 
@@ -26,24 +26,143 @@ static const uint8_t length[GP8_NUM_OPCODES] = {
 
 const char *const gp8_state_names[4] = {"FETCH", "EXECUTE", "HALTED", "FAULTED"};
 
-const char *const gp8_fault_text[6] = {
+const char *const gp8_fault_text[10] = {
     "no fault",
     "POP on empty stack",
     "PSH on full stack",
     "SPM/SER refused: WRITE switch off, or address in 0x0000-0x0FFF of page 0; SCM below 0x1000",
     "invalid opcode",
     "illegal controller state",
+    "user mode: write outside the user-mode map",
+    "user mode: read outside the user-mode map",
+    "user mode: fetch outside the application area",
+    "user mode: kernel-only instruction",
 };
 
-/* ---- faults and waits -------------------------------------------------- */
+/* ---- modes, faults and waits -------------------------------------------- */
 
-/* Section 7: every instruction that can fault is one byte long, so stepping
- * PC back leaves it on the faulting instruction. */
-static void fault(gp8 *m, uint8_t code)
+/* The current mode's stack is stack/sp; switching modes swaps in the other
+ * one (section 3.2). */
+static void switch_mode(gp8 *m, uint8_t mode)
 {
+    if (mode == m->mode)
+        return;
+    uint8_t *s = m->stack;
+    m->stack = m->ostack;
+    m->ostack = s;
+    uint16_t p = m->sp;
+    m->sp = m->osp;
+    m->osp = p;
+    m->mode = mode;
+}
+
+/* Section 12.3: a fault in user mode enters the kernel at 0x0080, and
+ * changes nothing else. */
+static void user_fault(gp8 *m, uint8_t code, uint16_t faddr)
+{
+    m->epc = m->ipc;
+    m->faddr = faddr;
+    m->cause = code;
+    m->smode = 1;
+    switch_mode(m, 0);
+    m->pc = GP8_SYS_VECTOR;
+    m->state = GP8_FETCH;
+    m->wait = false;
+}
+
+/* Section 7: in kernel mode every instruction that can fault is one byte
+ * long, so stepping PC back leaves it on the faulting instruction. */
+static void fault_at(gp8 *m, uint8_t code, uint16_t faddr)
+{
+    if (m->mode) {
+        user_fault(m, code, faddr);
+        return;
+    }
     m->fault = code;
     m->state = GP8_FAULTED;
     m->pc--;
+}
+
+static void fault(gp8 *m, uint8_t code)
+{
+    fault_at(m, code, 0);
+}
+
+/* An operand byte, CODE[PC++]; in user mode only from the application area
+ * (12.2). Returns false after a fault. */
+static bool operand(gp8 *m, uint8_t *v)
+{
+    if (m->mode && m->pc < GP8_USER_BASE) {
+        fault_at(m, GP8_F_USER_FETCH, m->pc);
+        return false;
+    }
+    *v = m->code[m->pc++];
+    return true;
+}
+
+/* Section 12.2: may user mode read (or write) RAM[a] through BANK? */
+static bool user_ram_ok(const gp8 *m, uint8_t a, bool write)
+{
+    unsigned c;
+    if (a < 0x80) {
+        c = a;
+    } else if (m->bank == 1) {
+        c = a - 0x80u;                      /* bank 1 shows the common area */
+    } else {
+        if ((m->bank >= 56 && m->bank <= 63) || m->bank == 255)
+            return false;                   /* the kernel's banks */
+        return !(write && m->bank == 127 && (a == 0xAA || a == 0xAB));
+    }
+    return !(write && c >= 0x76);           /* the private ABI cells */
+}
+
+/* Check a RAM access in user mode; false after a fault. */
+static bool ram_check(gp8 *m, uint8_t a, bool write)
+{
+    if (!m->mode || user_ram_ok(m, a, write))
+        return true;
+    fault_at(m, write ? GP8_F_USER_WRITE : GP8_F_USER_READ, (uint16_t)(m->bank << 8 | a));
+    return false;
+}
+
+/* GSR and SSR (6.8). They run in kernel mode, so the user stack is the
+ * other stack. */
+static void gsr(gp8 *m, uint8_t *X, uint8_t r)
+{
+    switch (r) {
+    case 0: *X = m->cause; break;
+    case 1: *X = m->epc & 0xFF; break;
+    case 2: *X = m->epc >> 8; break;
+    case 3: *X = m->faddr & 0xFF; break;
+    case 4: *X = m->faddr >> 8; break;
+    case 5: *X = m->smode; break;
+    case 6: *X = m->osp & 0xFF; break;
+    case 7: *X = m->osp >> 8; break;
+    case 8:
+        if (m->osp == 0) fault(m, GP8_F_POP_EMPTY);
+        else *X = m->ostack[--m->osp];
+        break;
+    default: *X = 0; break;
+    }
+}
+
+static void ssr(gp8 *m, uint8_t x, uint8_t r)
+{
+    switch (r) {
+    case 0: m->cause = x; break;
+    case 1: m->epc = (uint16_t)((m->epc & 0xFF00) | x); break;
+    case 2: m->epc = (uint16_t)((m->epc & 0x00FF) | x << 8); break;
+    case 3: m->faddr = (uint16_t)((m->faddr & 0xFF00) | x); break;
+    case 4: m->faddr = (uint16_t)((m->faddr & 0x00FF) | x << 8); break;
+    case 5: m->smode = x & 1; break;
+    case 6: m->osp = (uint16_t)((m->osp & 0x1F00) | x); break;
+    case 7: m->osp = (uint16_t)((m->osp & 0x00FF) | (x & 0x1F) << 8); break;
+    case 8:
+        if (m->osp == GP8_STACK_SIZE) fault(m, GP8_F_PSH_FULL);
+        else m->ostack[m->osp++] = x;
+        break;
+    default: break;
+    }
 }
 
 /* The instruction cannot finish yet: run it again next cycle. */
@@ -75,11 +194,13 @@ static void enter_interrupt(gp8 *m)
         m->wait = false;
         m->state = GP8_FETCH;
     }
-    if (m->sp > GP8_STACK_SIZE - 2) {
-        m->fault = GP8_F_PSH_FULL;          /* PC unchanged */
+    if ((m->mode ? m->osp : m->sp) > GP8_STACK_SIZE - 2) {
+        m->fault = GP8_F_PSH_FULL;          /* the kernel stack; PC unchanged */
         m->state = GP8_FAULTED;
         return;
     }
+    m->imode = m->mode;
+    switch_mode(m, 0);                      /* onto the kernel stack */
     m->stack[m->sp++] = m->pc >> 8;
     m->stack[m->sp++] = m->pc & 0xFF;
     m->ssel = m->sel;
@@ -123,13 +244,14 @@ static void flash_write(gp8 *m, uint8_t x, uint8_t y)
 static void execute(gp8 *m)
 {
     uint8_t *X = &m->acc[m->sel], *Y = &m->acc[m->sel ^ 1];
-    uint8_t x = *X, y = *Y;
+    uint8_t x = *X, y = *Y, v;
+    uint16_t xy = (uint16_t)(x << 8 | y);
     int b;
 
     switch (m->ir) {
     /* Data movement (6.1) */
-    case LDX: *X = m->code[m->pc++]; break;
-    case LDY: *Y = m->code[m->pc++]; break;
+    case LDX: if (operand(m, &v)) *X = v; break;
+    case LDY: if (operand(m, &v)) *Y = v; break;
     case CLR: *X = 0; break;
     case CPY: *X = y; break;
     case LDA: *X = m->acc[0]; break;
@@ -172,17 +294,23 @@ static void execute(gp8 *m)
         else m->pc = (uint16_t)(m->stack[--m->sp] << 8 | m->lat);
         break;
     case RTI:
-        if (m->sp < 2) {
+        if (m->mode) {
+            fault(m, GP8_F_USER_PRIV);
+        } else if (m->sp < 2) {
             fault(m, GP8_F_POP_EMPTY);
         } else {
             m->lat = m->stack[--m->sp];
             m->pc = (uint16_t)(m->stack[--m->sp] << 8 | m->lat);
             m->sel = m->ssel;
             m->page = m->spage;
+            switch_mode(m, m->imode);
             bus_irq_return(m);
         }
         break;
-    case HLT: m->state = GP8_HALTED; break;
+    case HLT:
+        if (m->mode) fault(m, GP8_F_USER_PRIV);
+        else m->state = GP8_HALTED;
+        break;
     case NOP: break;
 
     /* Stack (6.4) */
@@ -202,19 +330,28 @@ static void execute(gp8 *m)
     case SPH: *X = m->sp >> 8; break;
 
     /* Scratch RAM (6.5) */
-    case LDR: *X = bus_ram_read(m, m->code[m->pc++]); break;
-    case RDX: *X = bus_ram_read(m, x); break;
-    case REA: *X = bus_ram_read(m, y); break;
-    case WRI: bus_ram_write(m, y, x); break;
+    case LDR: if (operand(m, &v) && ram_check(m, v, false)) *X = bus_ram_read(m, v); break;
+    case RDX: if (ram_check(m, x, false)) *X = bus_ram_read(m, x); break;
+    case REA: if (ram_check(m, y, false)) *X = bus_ram_read(m, y); break;
+    case WRI: if (ram_check(m, y, true)) bus_ram_write(m, y, x); break;
     case SBK: m->bank = x; break;
     case GBK: *X = m->bank; break;
 
     /* Code RAM and flash (6.6) */
     case SPG: m->page = x & 7; break;
-    case LPM: *X = bus_flash_read(m, (uint32_t)m->page << 16 | (uint32_t)x << 8 | y); break;
-    case SPM: case SER: flash_write(m, x, y); break;
+    case LPM:
+        if (m->mode && (m->page == 0 ? xy < GP8_USER_BASE : m->page != 7))
+            fault_at(m, GP8_F_USER_READ, xy);
+        else
+            *X = bus_flash_read(m, (uint32_t)m->page << 16 | xy);
+        break;
+    case SPM: case SER:
+        if (m->mode) fault(m, GP8_F_USER_PRIV);
+        else flash_write(m, x, y);
+        break;
     case SCM:
-        if (m->sp == 0) fault(m, GP8_F_POP_EMPTY);
+        if (m->mode && xy < GP8_USER_BASE) fault_at(m, GP8_F_USER_WRITE, xy);
+        else if (m->sp == 0) fault(m, GP8_F_POP_EMPTY);
         else if (x < 0x10) fault(m, GP8_F_WRITE_PROT);
         else m->code[x << 8 | y] = m->stack[--m->sp];
         break;
@@ -233,7 +370,34 @@ static void execute(gp8 *m)
     case CLI: bus_clear_input(m); break;
     case CLO: bus_clear_output(m); break;
 
-    default: fault(m, GP8_F_BAD_OPCODE); break;  /* 0x3D-0xFF */
+    /* Modes (6.8, 12.3) */
+    case SYS:
+        if (operand(m, &v)) {
+            m->epc = m->pc;
+            m->smode = m->mode;
+            switch_mode(m, 0);
+            m->cause = (uint8_t)(0x80 | (v & 0x7F));
+            m->pc = GP8_SYS_VECTOR;
+        }
+        break;
+    case ERET:
+        if (m->mode) {
+            fault(m, GP8_F_USER_PRIV);
+        } else {
+            m->pc = m->epc;
+            switch_mode(m, m->smode);
+        }
+        break;
+    case GSR:
+        if (m->mode) fault(m, GP8_F_USER_PRIV);
+        else gsr(m, X, y);
+        break;
+    case SSR:
+        if (m->mode) fault(m, GP8_F_USER_PRIV);
+        else ssr(m, x, y);
+        break;
+
+    default: fault(m, GP8_F_BAD_OPCODE); break;  /* 0x41-0xFF */
     }
 }
 
@@ -246,8 +410,13 @@ bool gp8_cycle(gp8 *m)
     if (interrupt_due(m)) {
         enter_interrupt(m);
     } else if (m->state == GP8_FETCH) {
-        m->ir = m->code[m->pc++];
-        execute(m);
+        m->ipc = m->pc;
+        if (m->mode && m->pc < GP8_USER_BASE) {     /* 12.2 */
+            user_fault(m, GP8_F_USER_FETCH, m->pc);
+        } else {
+            m->ir = m->code[m->pc++];
+            execute(m);
+        }
     } else {                                /* retry a waiting instruction */
         m->state = GP8_FETCH;
         execute(m);
@@ -265,7 +434,11 @@ void gp8_reset(gp8 *m)
     m->sel = 0;
     m->pc = 0;
     m->ir = 0;
-    m->sp = 0;
+    switch_mode(m, 0);
+    m->sp = m->osp = 0;
+    m->imode = m->smode = 0;
+    m->epc = m->faddr = 0;
+    m->cause = 0;
     m->lat = m->bank = m->page = m->ssel = m->spage = 0;
     m->fault = GP8_F_NONE;
     m->state = GP8_FETCH;

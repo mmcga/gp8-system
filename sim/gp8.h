@@ -23,6 +23,8 @@
 #define GP8_STACK_SIZE  8191u
 #define GP8_QUEUE_SIZE  256u
 #define GP8_IRQ_VECTOR  0x0008u
+#define GP8_SYS_VECTOR  0x0080u     /* SYS and user-mode faults (section 12.3) */
+#define GP8_USER_BASE   0xB000u     /* user mode fetches from here up (12.2) */
 
 #define GP8_LCD_ROWS 8
 #define GP8_LCD_COLS 32
@@ -41,7 +43,11 @@ enum gp8_fault {
     GP8_F_PSH_FULL,    /* F02 */
     GP8_F_WRITE_PROT,  /* F03 */
     GP8_F_BAD_OPCODE,  /* F04 */
-    GP8_F_BAD_STATE    /* F05, reserved */
+    GP8_F_BAD_STATE,   /* F05, reserved */
+    GP8_F_USER_WRITE,  /* F06: user mode, a write outside the map */
+    GP8_F_USER_READ,   /* F07: user mode, a read outside the map */
+    GP8_F_USER_FETCH,  /* F08: user mode, a fetch outside the application area */
+    GP8_F_USER_PRIV    /* F09: user mode, a kernel-only instruction */
 };
 
 typedef struct {
@@ -97,8 +103,13 @@ typedef struct gp8 {
     uint8_t sel;
     uint16_t pc;
     uint8_t ir;
-    uint16_t sp;
+    uint16_t sp;            /* the current mode's stack depth */
+    uint16_t osp;           /* the other mode's (the user stack's in kernel mode) */
     uint8_t lat, bank, page, ssel, spage;
+    uint8_t mode, imode, smode;     /* 0 kernel, 1 user (section 12) */
+    uint16_t epc, faddr;
+    uint8_t cause;
+    uint16_t ipc;           /* address of the current instruction (for EPC) */
     uint8_t state;          /* enum gp8_state */
     uint8_t fault;          /* enum gp8_fault */
     bool wait, spw;
@@ -108,7 +119,8 @@ typedef struct gp8 {
     uint8_t code[GP8_CODE_SIZE];
     uint8_t flash[GP8_FLASH_SIZE];
     uint32_t flash_busy;
-    uint8_t stack[GP8_STACK_SIZE];
+    uint8_t stacks[2][GP8_STACK_SIZE];  /* the kernel's and the user's */
+    uint8_t *stack, *ostack;            /* the current mode's, the other's */
     uint8_t sram[GP8_SRAM_SIZE];
     uint8_t xram[GP8_XRAM_SIZE];
 
@@ -163,6 +175,6 @@ void gp8_display_row(const gp8_display *d, int r, char *buf);
 int gp8_disassemble(const gp8 *m, uint16_t addr, char *buf, size_t size);
 
 extern const char *const gp8_state_names[4];
-extern const char *const gp8_fault_text[6];
+extern const char *const gp8_fault_text[10];
 
 #endif
