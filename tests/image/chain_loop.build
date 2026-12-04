@@ -1,0 +1,4 @@
+tests/tmp/image_chain_loop.bin: 524288 bytes
+GPFS: /f, /g
+GPFS free: 91 of 94 data sectors (318 KiB)
+exit 0

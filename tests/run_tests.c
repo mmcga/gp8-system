@@ -207,6 +207,15 @@ static const ImageCase image_cases[] = {
      BOOT "\"big\\r\"", NULL, "12001=30"},
     {"exec_loop", "--file /bin/big=" IMAGE_DIR "/big.asm",
      BOOT "\"big\\r\"", NULL, "12001=12"},
+    /* A file whose first sector (18) links to itself: reading stops with
+       E_IO (cp says "corrupted file" and keeps what it read), and rm
+       still deletes it */
+    {"chain_loop", "--file /f=" T "img_3581.bin --file /g=" T "img_notes.txt",
+     BOOT "\"cp /f /h\\rrm /f\\rls\\r\"", NULL, "12001=12"},
+    /* Directories /a and /a/b made each other's parent: unreachable from
+       the root, they do not stop the file system from working */
+    {"dir_loop", "--file /a/b/x=" T "img_notes.txt",
+     BOOT "\"ls\\rmkdir /c\\rls\\r\"", NULL, "10042=03"},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */

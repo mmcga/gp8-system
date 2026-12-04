@@ -1,0 +1,4 @@
+tests/tmp/image_dir_loop.bin: 524288 bytes
+GPFS: /a/b/x
+GPFS free: 93 of 94 data sectors (325 KiB)
+exit 0
