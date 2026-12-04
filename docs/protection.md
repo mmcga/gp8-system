@@ -25,19 +25,19 @@ mode is the original machine, so the kernel changes little.
 |---|---|---|
 | The kernel's stack | A second stack of 8191 bytes, `KSTACK` | Kernel code needs deep stacks: the program loader passes whole sectors through the stack for `SCM`, more than 3.8KiB at once. A small separate stack would not do |
 | Entering the kernel | One entry, `0x0080`, for `SYS` and for user faults, with `CAUSE` saying which | One entry point to check; the OS calls at `0x1010 + 8n` could not be reached by `SYS` directly anyway |
-| Saved state | `SMODE`/`EPC` for `SYS` and faults, `IMODE` (with `SSEL`, `SPAGE`) for interrupts | A tick during a system call must not overwrite what `ERET` needs |
+| Saved state | `SMODE`/`EPC` for `SYS` and faults, `IMODE` (with `SSEL`, `SPAGE`) for interrupts | A tick during a system call must not overwrite what `RTE` needs |
 | Old binaries | Reassembled: `kernel.inc`'s macros change from `CALL k_...` to `SYS n` | Simpler than call-table gates, and keeps return addresses off the user stack |
 | The file system's flash (pages 1–6) | Not readable in user mode | Files go through system calls |
-| Tick hooks | Run in user mode: the handler `ERET`s into the hook, which ends with a `SYS` | Program code never runs in kernel mode |
+| Tick hooks | Run in user mode: the handler `RTE`s into the hook, which ends with a `SYS` | Program code never runs in kernel mode |
 | The console | Direct access stays | Speed: programs print and read keys without a system call |
 
 ## What the kernel must do
 
 - Enter user mode to run a program: set `USP`, push the return address the
   program's top-level `RET` uses (`SSR` register 8), set `EPC` and `SMODE`,
-  `ERET`.
+  `RTE`.
 - At `0x0080`, read `CAUSE`: a system call (`0x80 + n`) dispatches to call
-  `n` and returns with `ERET`; a fault (1–9) prints the fault screen, closes
+  `n` and returns with `RTE`; a fault (1–9) prints the fault screen, closes
   the program's files, removes its tick hook and returns to the shell.
 - Replace `k_putsi` (it reads the string after the call, in the program's
   code) and give `k_version` a name the program can read.

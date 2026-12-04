@@ -380,7 +380,7 @@ static void execute(gp8 *m)
             m->pc = GP8_SYS_VECTOR;
         }
         break;
-    case ERET:
+    case RTE:
         if (m->mode) {
             fault(m, GP8_F_USER_PRIV);
         } else {

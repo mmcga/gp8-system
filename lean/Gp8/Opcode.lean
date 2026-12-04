@@ -17,7 +17,7 @@ inductive Op where
   | gto | ltu | lpm | equ | rea | wri | pcl | pch
   | rol | ror | ldx | ldy | jz  | jnz | spl | pll
   | ppc | cli | clo | sbk | gbk | sph | ldr | rdx
-  | spm | spg | ser | scm | rti | sys | eret | gsr
+  | spm | spg | ser | scm | rti | sys | rte | gsr
   | ssr
   deriving DecidableEq, Repr
 
@@ -39,7 +39,7 @@ def code : Op → Nat
   | ppc => 0x30 | cli => 0x31 | clo => 0x32 | sbk => 0x33
   | gbk => 0x34 | sph => 0x35 | ldr => 0x36 | rdx => 0x37
   | spm => 0x38 | spg => 0x39 | ser => 0x3A | scm => 0x3B
-  | rti => 0x3C | sys => 0x3D | eret => 0x3E | gsr => 0x3F
+  | rti => 0x3C | sys => 0x3D | rte => 0x3E | gsr => 0x3F
   | ssr => 0x40
 
 /-- The opcode byte. -/
@@ -67,7 +67,7 @@ def mnemonic (op : Op) : String :=
   | ppc => "PPC" | cli => "CLI" | clo => "CLO" | sbk => "SBK"
   | gbk => "GBK" | sph => "SPH" | ldr => "LDR" | rdx => "RDX"
   | spm => "SPM" | spg => "SPG" | ser => "SER" | scm => "SCM"
-  | rti => "RTI" | sys => "SYS" | eret => "ERET" | gsr => "GSR"
+  | rti => "RTI" | sys => "SYS" | rte => "RTE" | gsr => "GSR"
   | ssr => "SSR"
 
 end Op
@@ -89,7 +89,7 @@ def decodeNat : Nat → Option Op
   | 0x30 => some .ppc | 0x31 => some .cli | 0x32 => some .clo | 0x33 => some .sbk
   | 0x34 => some .gbk | 0x35 => some .sph | 0x36 => some .ldr | 0x37 => some .rdx
   | 0x38 => some .spm | 0x39 => some .spg | 0x3A => some .ser | 0x3B => some .scm
-  | 0x3C => some .rti | 0x3D => some .sys | 0x3E => some .eret | 0x3F => some .gsr
+  | 0x3C => some .rti | 0x3D => some .sys | 0x3E => some .rte | 0x3F => some .gsr
   | 0x40 => some .ssr
   | _ => none
 

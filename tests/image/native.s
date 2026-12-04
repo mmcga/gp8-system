@@ -19,6 +19,10 @@ start:  NOP
         SHR
         PSH
         POP
+        SYS $45
+        RTE
+        GSR
+        SSR
         HLT
 N = 3 + 4
 M = (N | 8) & $0F

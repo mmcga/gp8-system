@@ -1,13 +1,13 @@
 +--------------------------------+
 |/> asm /src/t.s /t              |
-|57 bytes -> /t                  |
+|62 bytes -> /t                  |
 |/> ls                           |
 |bin/                            |
 |src/                            |
-|h             61                |
-|t             61                |
+|h             66                |
+|t             66                |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=41E8 A=03 B=84 SEL=A DEPTH=2 instructions=1310716
+state=EXECUTE/WAIT PC=41F4 A=03 B=84 SEL=A DEPTH=2 instructions=1399965
 waiting for input (INP) and no more input queued
 exit 3

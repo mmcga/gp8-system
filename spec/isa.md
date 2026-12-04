@@ -48,7 +48,7 @@ unchanged.
 | `PAGE` | 3 | 0 | Flash page for `LPM`, `SPM` and `SER` |
 | `SSEL`, `SPAGE`, `IMODE` | 1, 3, 1 | 0 | `SEL`, `PAGE` and `MODE` saved by interrupt entry |
 | `SMODE` | 1 | 0 | `MODE` saved by `SYS` and by a user-mode fault (§12.3) |
-| `EPC` | 16 | 0 | The address `ERET` returns to |
+| `EPC` | 16 | 0 | The address `RTE` returns to |
 | `CAUSE` | 8 | 0 | Why the kernel was last entered at `0x0080` (§12.3) |
 | `FADDR` | 16 | 0 | The address a user-mode fault concerned (§12.3) |
 | `S` | 2 | `FETCH` | Controller state: `FETCH`, `EXECUTE`, `HALTED`, `FAULTED` |
@@ -127,7 +127,7 @@ defined. Every other byte (`0x41`–`0xFF`) faults F04 when executed.
 | **0x20** | GTO | LTU | LPM | EQU | REA | WRI | PCL | PCH |
 | **0x28** | ROL | ROR | LDX n | LDY n | JZ | JNZ | SPL | PLL |
 | **0x30** | PPC | CLI | CLO | SBK | GBK | SPH | LDR n | RDX |
-| **0x38** | SPM | SPG | SER | SCM | RTI | SYS n | ERET | GSR |
+| **0x38** | SPM | SPG | SER | SCM | RTI | SYS n | RTE | GSR |
 | **0x40** | SSR | | | | | | | |
 
 ## 5. Execution
@@ -215,7 +215,7 @@ panel's RUN or STEP sets `S ← FETCH`; execution then continues after the
 | 0x30 | `PPC` | if `SP = 0`: F01; else `PC ← STACK[--SP] ‖ LAT` |
 | 0x3C | `RTI` | if `SP < 2`: F01; else `LAT ← STACK[--SP]`, `PC ← STACK[--SP] ‖ LAT`, `SEL ← SSEL`, `PAGE ← SPAGE`, `MODE ← IMODE`, interrupts enabled (§8) |
 | 0x3D | `SYS n` | Enter the kernel at `0x0080` with `CAUSE ← 0x80 OR n` (§12.3) |
-| 0x3E | `ERET` | `PC ← EPC`, `MODE ← SMODE` (§12.3) |
+| 0x3E | `RTE` | `PC ← EPC`, `MODE ← SMODE` (§12.3) |
 | 0x01 | `HLT` | `S ← HALTED` |
 | 0x00 | `NOP` | None |
 
@@ -576,7 +576,7 @@ and a fault enters the kernel (§12.3) instead of stopping the machine.
 Only these change `MODE`:
 - `SYS`, and a fault in user mode, enter kernel mode at `0x0080`;
 - interrupt entry enters kernel mode at `0x0008` (§8);
-- `ERET` and `RTI`, which only kernel mode may execute, restore the mode
+- `RTE` and `RTI`, which only kernel mode may execute, restore the mode
   saved by those entries.
 
 ### 12.2 The user-mode map
@@ -588,7 +588,7 @@ Only these change `MODE`:
 | `LPM` with `PAGE` 1–6 (the kernel's file system) | Never | F07 |
 | `LPM` with `PAGE = 7` | Always | |
 | `SCM` | `X ‖ Y ≥ 0xB000` | F06 |
-| `SPM`, `SER`, `HLT`, `RTI`, `ERET`, `GSR`, `SSR` | Never | F09 |
+| `SPM`, `SER`, `HLT`, `RTI`, `RTE`, `GSR`, `SSR` | Never | F09 |
 | RAM read (`LDR`, `RDX`, `REA`) | Every cell except the windows of banks 56–63 and 255 | F07 |
 | RAM write (`WRI`) | As for reads, except the common cells `0x76`–`0x7F` and the media registers `0xAA` and `0xAB` of bank 127 | F06 |
 
@@ -629,9 +629,9 @@ Nothing else changes: as in kernel mode, nothing is popped, pushed or
 stored. The entry counts as one instruction. A fault in kernel mode stops
 the machine as before.
 
-`ERET` sets `PC ← EPC` and `MODE ← SMODE`; in user mode it faults F09. The
+`RTE` sets `PC ← EPC` and `MODE ← SMODE`; in user mode it faults F09. The
 kernel starts a program by setting `EPC` and `SMODE` (with `SSR`) and
-executing `ERET`.
+executing `RTE`.
 
 So `CAUSE` tells the kernel why it was entered: `0x80` and up is a system
 call (`SYS n`), 1–9 a fault. The kernel reads `CAUSE`, `EPC` and `FADDR` with

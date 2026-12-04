@@ -235,7 +235,7 @@ def execute (m : Machine σ) : Machine σ :=
     | .sys => m.withOperand fun n m =>
       { m.switchMode false with epc := m.pc, smode := m.mode,
                                 cause := 0x80 ||| (n &&& 0x7F), pc := 0x0080 }
-    | .eret => if m.mode then m.raise .userPriv
+    | .rte => if m.mode then m.raise .userPriv
                else { m with pc := m.epc }.switchMode m.smode
     | .gsr => if m.mode then m.raise .userPriv else m.getSys y
     | .ssr => if m.mode then m.raise .userPriv else m.setSys y x

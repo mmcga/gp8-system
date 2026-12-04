@@ -603,6 +603,11 @@ vw_disrow:
             EQI $36
             POPY
             BOR
+            PSH
+            LD vw_buf
+            EQI $3D
+            POPY
+            BOR
             IFNZ
                 CALL vw_eof
                 IFNZ

@@ -131,7 +131,7 @@ entry:  PSH                     ; the program's X
         SEL
         CLR
         SEL                     ; A = B = 0
-        ERET
+        RTE
 
 ; After the last program: the kernel's mark, then what the last program left
 ; on its stack, then a pop from the empty user stack, which in kernel mode
@@ -193,7 +193,7 @@ p_hlt:  HLT                     ; kernel-only instructions: F09
 p_spm:  SPM
 p_ser:  SER
 p_rti:  RTI
-p_eret: ERET
+p_eret: RTE
 p_gsr:  GSR
 p_ssr:  SSR
 p_bad:  LDX 0x12                ; an invalid opcode: F04, X kept

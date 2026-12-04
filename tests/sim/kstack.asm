@@ -26,7 +26,7 @@ fill:   PSH                     ; push until full, then drop one: SP = 8190
         LDX 1
         LDY 5
         SSR                     ; SMODE = user
-        ERET
+        RTE
 
         .org 0xB000
 loop:   J loop

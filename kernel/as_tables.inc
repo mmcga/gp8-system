@@ -124,11 +124,17 @@ as_mnems:
         .db AK_IMP, $3B
         .asciz "RTI"
         .db AK_IMP, $3C
+        .asciz "SYS"
+        .db AK_IMM, $3D
+        .asciz "RTE"
+        .db AK_IMP, $3E
+        .asciz "GSR"
+        .db AK_IMP, $3F
+        .asciz "SSR"
+        .db AK_IMP, $40
         .asciz "LD"
         .db AK_IMM, $36
         .asciz "CALL"
-        .db AK_CALL, $00
-        .asciz "SYS"
         .db AK_CALL, $00
         .asciz "RET"
         .db AK_RET, $00

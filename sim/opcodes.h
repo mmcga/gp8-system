@@ -22,7 +22,7 @@
     OP(0x30, PPC, 1) OP(0x31, CLI, 1) OP(0x32, CLO, 1) OP(0x33, SBK, 1)     \
     OP(0x34, GBK, 1) OP(0x35, SPH, 1) OP(0x36, LDR, 2) OP(0x37, RDX, 1)     \
     OP(0x38, SPM, 1) OP(0x39, SPG, 1) OP(0x3A, SER, 1) OP(0x3B, SCM, 1)     \
-    OP(0x3C, RTI, 1) OP(0x3D, SYS, 2) OP(0x3E, ERET,1) OP(0x3F, GSR, 1)     \
+    OP(0x3C, RTI, 1) OP(0x3D, SYS, 2) OP(0x3E, RTE, 1) OP(0x3F, GSR, 1)     \
     OP(0x40, SSR, 1)
 
 #define GP8_NUM_OPCODES 0x41
