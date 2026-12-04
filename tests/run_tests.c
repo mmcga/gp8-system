@@ -157,6 +157,12 @@ static const ImageCase image_cases[] = {
     /* #6: a line ended by LF reports K_B = CR */
     {"lineend", "--file /bin/le=" IMAGE_DIR "/lineend.asm",
      BOOT "\"le\\rab\\ncd\\nef\\r\"", NULL},
+    /* #7: a script line over 47 characters stops the script; it does not
+       run cut short */
+    {"script_long",
+     "--file /autoexec=" T "img_longline.txt --file /docs/letters/june.txt=" T "img_notes.txt"
+     " --file /backup/letters/may.txt=" T "img_notes.txt",
+     BOOT "\"ls /backup/letters\\r\"", NULL},
     {"write", "", BOOT "\"write w\\rGP-8 notes\\rfirst line\\rsecond line\\r.\\rls\\r\"",
      "/w=" T "img_notes.txt"},
 };
@@ -648,20 +654,27 @@ static void make_image_inputs(void)
         const char *name;
         size_t len;
         int kind;           /* 0 text, 1 0xFF, 2 mixed, 3 pattern, 4 'x' */
+        const char *text;   /* kind 0 */
     } inputs[] = {
-        {"img_notes.txt", 0, 0}, {"img_empty.txt", 0, 4}, {"img_ff.bin", 5000, 1},
-        {"img_mixed.bin", 9000, 2}, {"img_3580.bin", 3580, 3}, {"img_3581.bin", 3581, 3},
-        {"img_filler.bin", 335800, 4}, {"img_over.bin", 336521, 4},
+        {"img_notes.txt", 0, 0, "GP-8 notes\nfirst line\nsecond line\n"},
+        {"img_empty.txt", 0, 4, NULL}, {"img_ff.bin", 5000, 1, NULL},
+        {"img_mixed.bin", 9000, 2, NULL}, {"img_3580.bin", 3580, 3, NULL},
+        {"img_3581.bin", 3581, 3, NULL}, {"img_filler.bin", 335800, 4, NULL},
+        {"img_over.bin", 336521, 4, NULL},
+        /* #7: the first line is 53 characters; cut at 47 it would copy to
+           /backup/letters/ju */
+        {"img_longline.txt", 0, 0,
+         "cp -f /docs/letters/june.txt /backup/letters/june.txt\nls /backup\n"},
     };
-    static const char notes[] = "GP-8 notes\nfirst line\nsecond line\n";
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {
-        size_t len = inputs[i].kind == 0 ? sizeof notes - 1 : inputs[i].len;
+        const char *text = inputs[i].text;
+        size_t len = inputs[i].kind == 0 ? strlen(text) : inputs[i].len;
         char *data = xmalloc(len + 1), path[PATHLEN];
         uint32_t x = 8;
         for (size_t k = 0; k < len; k++) {
             x = x * 1103515245u + 12345u;
             switch (inputs[i].kind) {
-            case 0: data[k] = notes[k]; break;
+            case 0: data[k] = text[k]; break;
             case 1: data[k] = (char)0xFF; break;
             case 2: data[k] = (char)((x >> 16) % 4 == 0 ? 0xFF : (x >> 8) & 0xFF); break;
             case 3: data[k] = (char)(k * 7 + 3); break;

@@ -1,0 +1,10 @@
+autoexec  65
+backup/
+  letters/
+    may.txt  34
+bin/
+docs/
+  letters/
+    june.txt  34
+exit 0
+file system checksum 6CA4C3D9

@@ -1,0 +1,4 @@
+tests/tmp/image_script_long.bin: 524288 bytes
+GPFS: /autoexec, /backup/letters/may.txt, /docs/letters/june.txt
+GPFS free: 91 of 94 data sectors (318 KiB)
+exit 0

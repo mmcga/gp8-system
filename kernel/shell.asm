@@ -191,6 +191,14 @@ sc_next:
             BNZ .stop           ; the end (or an error)
             DECM sh_n
         WHILENZ
+        LD K_N                  ; the line was cut (over 47 characters):
+        IFNZ                    ; stop the script rather than run the
+            KPRINTLN "script line too long"   ; part that was read
+            CALL .stop
+            STI sh_line, 0      ; an empty line: a new prompt
+            LDX 1
+            RET
+        ENDIF
         IEM                     ; a key typed?
         BZ .stop
         STI sh_p, sh_line
