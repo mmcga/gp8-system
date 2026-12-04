@@ -80,6 +80,7 @@ H_WRITE   = 2
         .var fs_c0
         .var fs_c1
         .var fs_ovf
+        .var fs_got             ; f_gets: anything read (fs_rbyte keeps it)
         .var fs_excl            ; slot to skip in fs_byid (0 = none)
         .var fs_h               ; current handle number
         .var fs_cur             ; handle cached in w_blk ($FF = none)

@@ -408,14 +408,16 @@ sys_fgets:
             FSLEAVE
         ENDIF
         STI fs_j, 0             ; length
-        STI fs_c1, 0            ; anything read?
+        STI fs_got, 0           ; anything read? (not fs_c1: moving to
+                                ; the next sector, fs_rbyte loads its count
+                                ; into fs_c1:fs_c0)
         STI fs_ovf, 0           ; characters dropped?
         DO
             CALL fs_rbyte
             ST fs_v
             LD fs_st
             BREAKNZ             ; end of file (or E_IO)
-            STI fs_c1, 1
+            STI fs_got, 1
             LD fs_v
             EQI LF
             BREAKNZ
@@ -438,7 +440,7 @@ sys_fgets:
         MOVM K_N, fs_ovf        ; K_N = 1: the line was cut
         STI K_N+1, 0
         STI K_B, E_OK
-        LD fs_c1
+        LD fs_got
         IFZ
             STI K_B, E_EOF
         ENDIF

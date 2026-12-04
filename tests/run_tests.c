@@ -165,6 +165,14 @@ static const ImageCase image_cases[] = {
      "--file /autoexec=" T "img_longline.txt --file /docs/letters/june.txt=" T "img_notes.txt"
      " --file /backup/letters/may.txt=" T "img_notes.txt",
      BOOT "\"ls /backup/letters\\r\"", NULL},
+    /* #9: RESET while cp writes /dst, just after the first sector is
+       finalized and a second one linked, before its first byte: the 3603rd
+       flash byte programmed. /dst then ends in an empty sector, and f_gets
+       must still return its last line (no LF) with K_B = E_OK */
+    {"fgets_reset",
+     "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
+     " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
+     " --type \"cp /src /dst\\rfg\\r\"", NULL},
     {"write", "", BOOT "\"write w\\rGP-8 notes\\rfirst line\\rsecond line\\r.\\rls\\r\"",
      "/w=" T "img_notes.txt"},
 };
@@ -655,7 +663,8 @@ static void make_image_inputs(void)
     static const struct {
         const char *name;
         size_t len;
-        int kind;           /* 0 text, 1 0xFF, 2 mixed, 3 pattern, 4 'x' */
+        int kind;           /* 0 text, 1 0xFF, 2 mixed, 3 pattern, 4 'x',
+                               5 lines */
         const char *text;   /* kind 0 */
     } inputs[] = {
         {"img_notes.txt", 0, 0, "GP-8 notes\nfirst line\nsecond line\n"},
@@ -667,6 +676,9 @@ static void make_image_inputs(void)
            /backup/letters/ju */
         {"img_longline.txt", 0, 0,
          "cp -f /docs/letters/june.txt /backup/letters/june.txt\nls /backup\n"},
+        /* #9: 87 lines of 40 digits, then a last line with no LF that
+           crosses the end of the first sector (3580 bytes) */
+        {"img_crossing.txt", 87 * 41 + 20, 5, "the last line, no LF"},
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {
         const char *text = inputs[i].text;
@@ -680,6 +692,10 @@ static void make_image_inputs(void)
             case 1: data[k] = (char)0xFF; break;
             case 2: data[k] = (char)((x >> 16) % 4 == 0 ? 0xFF : (x >> 8) & 0xFF); break;
             case 3: data[k] = (char)(k * 7 + 3); break;
+            case 5:
+                data[k] = k >= 87 * 41 ? text[k - 87 * 41]
+                          : k % 41 == 40 ? '\n' : (char)('0' + k % 41 % 10);
+                break;
             default: data[k] = 'x'; break;
             }
         }

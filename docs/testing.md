@@ -75,7 +75,10 @@ byte more, and files that fill the disk or overflow it). It compares:
 
 The `files` case also has the kernel copy a file with `cp` and requires the
 copy, read back with `gp8fs cat`, to equal the original byte for byte. The
-images were checked byte for byte against the original toolchain's image
+`fgets_reset` case presses RESET while `cp` writes a file
+(`--reset-after-writes`), at the moment a new sector has been linked to it
+but not yet written, and then reads the repaired file. The images were
+checked byte for byte against the original toolchain's image
 builder when `gp8fs` was written.
 
 Text products are recorded with LF line endings. The tools write listings,
