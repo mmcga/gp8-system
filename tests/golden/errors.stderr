@@ -1,0 +1,4 @@
+tests/golden/errors.asm:3: error: LDX operand 300 does not fit in a byte
+tests/golden/errors.asm:4: error: undefined symbol 'unknown_sym'
+tests/golden/errors.asm:6: error: custom failure
+3 error(s)

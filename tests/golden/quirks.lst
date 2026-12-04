@@ -1,0 +1,34 @@
+0000  10 10 0A 10   .db 0x10, $10, 0b1010, 10h, 0FFh
+0004  FF          
+0005  11            .db 0x10 + 1
+0006  05 06 07      .db X, Y, Z
+                    HERE $ + 1
+0009  0A              .db (9) + 1
+000A  00 00         .db defined(EARLY), defined(LATE)
+000C  08            .db 8
+000D  01            .db 1
+000E  01            .db later - $
+000F  00            later:  NOP
+
+Functions linked:  
+Functions dropped: 
+RAM used: 0 bytes
+Banks: 
+
+Symbols:
+  abc                      $0001
+  ABC                      $0002
+  BEL                      $0007
+  BS                       $0008
+  CR                       $000D
+  EARLY                    $0001
+  ESC                      $001B
+  FF                       $000C
+  later                    $000F
+  LF                       $000A
+  OP_CLR                   $0004
+  OP_LDX                   $002A
+  TAB                      $0009
+  X                        $0005
+  Y                        $0006
+  Z                        $0007

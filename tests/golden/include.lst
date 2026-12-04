@@ -1,0 +1,21 @@
+0000  01            .db 1
+0001  02            .db 2
+0002  03            .db 3
+0003  0A 14 1E      .incbin "support/blob.bin"
+0006  09            .db 9
+
+Functions linked:  
+Functions dropped: 
+RAM used: 0 bytes
+Banks: 
+
+Symbols:
+  BEL                      $0007
+  BS                       $0008
+  CR                       $000D
+  ESC                      $001B
+  FF                       $000C
+  LF                       $000A
+  OP_CLR                   $0004
+  OP_LDX                   $002A
+  TAB                      $0009

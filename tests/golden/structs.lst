@@ -1,0 +1,51 @@
+                    IFZ
+                      BNZ __if1_else
+                        BNZS __if1_else
+0000  2B 04               LDY (__if1_else) - __BNZS_3_n
+0002  2D                  JNZ
+0003  00            NOP
+                    ELSE
+                      J __if1_end
+                        JR __if1_end
+0004  2A 01               LDX (__if1_end) - __JR_5_n
+0006  0D                  JMP
+0007  01            HLT
+                    ENDIF
+                    IFNZ
+                      BZ __if6_else
+                        BZS __if6_else
+0008  2B 01               LDY (__if6_else) - __BZS_8_n
+000A  2C                  JZ
+000B  01            .db 1
+                    ENDIF
+                    DO
+                    BREAKZ
+                      BZ __do9_end
+                        BZS __do9_end
+000C  2B 04               LDY (__do9_end) - __BZS_11_n
+000E  2C                  JZ
+000F  00            NOP
+                    WHILEZ
+                      BZ __do9_top
+                        BZS __do9_top
+0010  2B F9               LDY (__do9_top) - __BZS_13_n
+0012  2C                  JZ
+0013  01            end:    HLT
+
+Functions linked:  
+Functions dropped: 
+RAM used: 0 bytes
+Banks: 
+
+Symbols:
+  BEL                      $0007
+  BS                       $0008
+  CR                       $000D
+  end                      $0013
+  ESC                      $001B
+  FF                       $000C
+  LF                       $000A
+  OP_CLR                   $0004
+  OP_LDX                   $002A
+  start                    $0000
+  TAB                      $0009

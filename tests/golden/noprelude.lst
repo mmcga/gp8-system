@@ -1,0 +1,11 @@
+0000  2A 01         LDX 1
+0002  0E            PSH
+0003  0F            POP
+0004  01            HLT
+
+Functions linked:  
+Functions dropped: 
+RAM used: 0 bytes
+Banks: 
+
+Symbols:

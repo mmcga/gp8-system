@@ -1,0 +1,31 @@
+0000  80 82 83 90   .db lo(a), lo(b), lo(c), lo(d), lo(e), lo(f)
+0004  90 91       
+0006  80 00 82 00   .dw a, b, c, d, e, f
+000A  83 00 90 00 
+000E  90 00 91 00 
+0012  02 03         .db BANK_aux, bankgrp
+
+Functions linked:  
+Functions dropped: 
+RAM used: 9 bytes
+Banks: aux 2-2, bankgrp 3-5
+
+Symbols:
+  a                        $0080
+  b                        $0082
+  BANK_aux                 $0002
+  bankgrp                  $0003
+  BEL                      $0007
+  BS                       $0008
+  c                        $0083
+  common1                  $0000
+  CR                       $000D
+  d                        $0090
+  e                        $0090
+  ESC                      $001B
+  f                        $0091
+  FF                       $000C
+  LF                       $000A
+  OP_CLR                   $0004
+  OP_LDX                   $002A
+  TAB                      $0009

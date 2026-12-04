@@ -1,0 +1,12 @@
++--------------------------------+
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
++--------------------------------+
+state=EXECUTE/WAIT PC=0001 A=00 B=00 SEL=A DEPTH=0 instructions=0
+waiting for input (INP) and no more input queued

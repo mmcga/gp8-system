@@ -1,0 +1,37 @@
+                    start:  PUSH2 3
+0000  2A 03           LDX 3
+0002  0E              PSH
+0003  2A 09           LDX 9
+0005  0E              PSH
+                    PUSH2 4, 5
+0006  2A 04           LDX 4
+0008  0E              PSH
+0009  2A 05           LDX 5
+000B  0E              PSH
+                    TWICE 1
+000C  2A 01           LDX 1
+000E  00              NOP
+                    TWICE 2
+000F  2A 02           LDX 2
+0011  00              NOP
+0012  00            NOP
+0013  00            NOP
+0014  00            NOP
+0015  15            .db $
+
+Functions linked:  
+Functions dropped: 
+RAM used: 0 bytes
+Banks: 
+
+Symbols:
+  BEL                      $0007
+  BS                       $0008
+  CR                       $000D
+  ESC                      $001B
+  FF                       $000C
+  LF                       $000A
+  OP_CLR                   $0004
+  OP_LDX                   $002A
+  start                    $0000
+  TAB                      $0009

@@ -1,0 +1,12 @@
++--------------------------------+
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
++--------------------------------+
+state=FAULTED PC=0000 A=00 B=00 SEL=A DEPTH=0 instructions=1
+FAULT F01: POP on empty stack (PC points at the faulting instruction)

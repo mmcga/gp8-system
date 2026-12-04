@@ -1,0 +1,26 @@
+                    start:  JR used_alias
+0000  2A 01           LDX (used_alias) - __JR_1_n
+0002  0D              JMP
+0003  00            used:   NOP
+0004  01            HLT
+0005  00            kept:   NOP
+
+Functions linked:  used@0003 kept@0005
+Functions dropped: gone
+RAM used: 0 bytes
+Banks: 
+
+Symbols:
+  BEL                      $0007
+  BS                       $0008
+  CR                       $000D
+  ESC                      $001B
+  FF                       $000C
+  kept                     $0005
+  LF                       $000A
+  OP_CLR                   $0004
+  OP_LDX                   $002A
+  start                    $0000
+  TAB                      $0009
+  used                     $0003
+  used_alias               $0004

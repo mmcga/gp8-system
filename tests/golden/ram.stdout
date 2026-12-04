@@ -1,0 +1,1 @@
+tests/tmp/ram.bin: 20 bytes ROM; RAM: common 3/128 (incl. reserved 2), window aux 4, main 6; banks 4/62; 0 functions linked, 0 dropped, 2 passes

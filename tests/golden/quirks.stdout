@@ -1,0 +1,1 @@
+tests/tmp/quirks.bin: 16 bytes ROM; RAM: common 0/128 (incl. reserved 0), window -; banks 0/62; 0 functions linked, 0 dropped, 2 passes

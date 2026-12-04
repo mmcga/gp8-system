@@ -1,0 +1,59 @@
+# GP-8 tests
+
+Run the whole suite from the repository root:
+
+```
+make test
+```
+
+The only tool needed is a C compiler (and `make`). The suite drives the
+already-built `gp8asm`, `gp8dis` and `gp8` programs as separate processes, so
+no test framework or scripting language is required.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `run_tests.c` | The test runner. It builds the tools, then runs the cases below. |
+| `golden/*.asm` | Assembler inputs. |
+| `golden/support/` | Include, import and `-I` fixtures, plus a binary for `.incbin`. |
+| `golden/*.bin`, `*.lst`, `*.hex`, `*.stdout`, `*.stderr`, `*.exit` | Recorded output of the current build. |
+| `sim/*.asm` | Simulator programs. |
+| `sim/*.stdout`, `*.stderr`, `*.exit` | Recorded simulator output. |
+| `tmp/` | Per-run output (ignored by git). |
+
+## What is checked
+
+**Golden output.** For each assembler case, the runner assembles
+`golden/NAME.asm` with `-o`, `-l` and `--hex` and compares the binary, listing,
+HEX file, standard output, standard error and exit status with the recorded
+files. Error and warning cases must also produce no output files. Test names
+that share a source (`funcs_nostrip`, `full`) record their own products.
+
+**Disassembler round trip.** Every successful case that asks for it is
+disassembled from both the raw `.bin` and the Intel `.hex`, reassembled with
+`--no-prelude`, and the bytes must match the original. This covers `.org`
+gaps, `.fill`, invalid opcodes and the `.skipcheck off` header.
+
+**Simulator.** Each `sim/NAME.asm` is assembled with `--no-prelude` and run;
+the display, final state and exit status must match the recorded output.
+Cases cover arithmetic, display and console output, queued input, `--trace`,
+a fault and the waiting-for-input exit status.
+
+Text products are recorded with LF line endings. The tools write listings,
+HEX files and messages in text mode, so the runner turns CR LF into LF before
+comparing; the binary is compared byte for byte.
+
+## Recording
+
+The golden files were recorded from the build before the assembler modules
+were split (the later `quirks` case was checked against that build
+separately), and the rules make output changes bugs rather than test updates.
+If an intentional output change is ever made, regenerate the goldens with:
+
+```
+tests/run_tests --record
+```
+
+then run `tests/run_tests` to confirm a normal pass, and review the changed
+golden files. Do not use `--record` to hide a mismatch.

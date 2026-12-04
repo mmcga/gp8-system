@@ -1,0 +1,18 @@
+0000  2A            .db FOO
+
+Functions linked:  
+Functions dropped: 
+RAM used: 0 bytes
+Banks: 
+
+Symbols:
+  BEL                      $0007
+  BS                       $0008
+  CR                       $000D
+  ESC                      $001B
+  FF                       $000C
+  FOO                      $002A
+  LF                       $000A
+  OP_CLR                   $0004
+  OP_LDX                   $002A
+  TAB                      $0009

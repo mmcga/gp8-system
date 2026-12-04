@@ -1,0 +1,20 @@
+0000  LDY $FE      A=00 B=00 SEL=A D=00
+0002  LDX $03      A=00 B=FE SEL=A D=00
+0004  DEC          A=03 B=FE SEL=A D=00
+0005  JNZ          A=02 B=FE SEL=A D=00
+0004  DEC          A=02 B=FE SEL=A D=00
+0005  JNZ          A=01 B=FE SEL=A D=00
+0004  DEC          A=01 B=FE SEL=A D=00
+0005  JNZ          A=00 B=FE SEL=A D=00
+0006  HLT          A=00 B=FE SEL=A D=00
++--------------------------------+
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
++--------------------------------+
+state=HALTED PC=0007 A=00 B=FE SEL=A DEPTH=0 instructions=9

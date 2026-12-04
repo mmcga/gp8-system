@@ -1,0 +1,22 @@
+0000  00            start:  NOP
+1000  01 02 03      .db 1, 2, 3
+0001  00            NOP
+2000  04            .db 4
+2001  02 00         .dw __code_end
+
+Functions linked:  
+Functions dropped: 
+RAM used: 0 bytes
+Banks: 
+
+Symbols:
+  BEL                      $0007
+  BS                       $0008
+  CR                       $000D
+  ESC                      $001B
+  FF                       $000C
+  LF                       $000A
+  OP_CLR                   $0004
+  OP_LDX                   $002A
+  start                    $0000
+  TAB                      $0009

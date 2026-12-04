@@ -1,0 +1,2 @@
+tests/golden/skip.asm:3: error: SKZ skips only the LDX opcode; the operand byte would then execute as an instruction. Use JZ/JNZ (BZ/BNZ), an IFZ/IFNZ block, or .db if this is intentional
+1 error(s)
