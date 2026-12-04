@@ -415,6 +415,9 @@ static const ImageCase image_cases[] = {
     {"edit_reset_b", SYS "--file /n=" T "img_notes.txt",
      " --max 30000000 --reset-after-writes 63 --type \"edit /n\\rZZ\\x1bs\"",
      "/.edit.tmp=" T "img_notes_zz.txt", NULL},
+    /* k_fwrite and k_ferase return E_RANGE for a page other than 7, and
+       k_fwrite E_IO for a byte that does not read back */
+    {"rawflash", "--file /bin/rf=" IMAGE_DIR "/rawflash.asm", BOOT "\"rf\\r\"", NULL, NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */

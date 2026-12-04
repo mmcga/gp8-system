@@ -1080,14 +1080,14 @@ sys_fread:
         LEAVE
 
 ; program K_A at page K_B : K_P.  Page 7 (RAW_PAGE) only; 1-6 hold the
-; file system.  Flash can only clear
-; bits: erase first.  X, K_A <- 0 ok, 1 refused (page 0), 2 verify error
+; file system.  Flash can only clear bits: erase first.
+; X, K_A <- 0 ok, E_RANGE another page, E_IO the byte does not read back
 sys_fwrite:
         ENTER
         LD K_B
         EQI RAW_PAGE
         IFZ
-            STI K_A, 1
+            STI K_A, E_RANGE
             LEAVE
         ENDIF
         LD K_B
@@ -1103,20 +1103,20 @@ sys_fwrite:
         POPY
         EQU
         NOTB                    ; 0 if the byte reads back
-        DBL                     ; -> 0 or 2
+        SWN                     ; -> 0 or $10 (E_IO)
         ST K_A
         CLR
         SPG
         LEAVE
 
 ; erase the 4 KiB sector holding page K_B : K_P.  Page 7 only.
-; X, K_A <- 0 ok, 1 refused
+; X, K_A <- 0 ok, E_RANGE another page
 sys_ferase:
         ENTER
         LD K_B
         EQI RAW_PAGE
         IFZ
-            STI K_A, 1
+            STI K_A, E_RANGE
             LEAVE
         ENDIF
         LD K_B

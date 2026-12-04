@@ -147,10 +147,10 @@ monitor as in the OS.
 | `0x0040` | `k_puthex` | Print `K_A` as two hex digits |
 | `0x0048` | `k_putdec` | Print `K_A` in decimal |
 | `0x0050` | `k_putdec16` | Print `K_N` in decimal; `K_N` kept |
-| `0x0058` | `k_readln` | Read a line into `K_P`, at most `K_B` characters → X = length, `K_B` = CR; a rejected buffer gives length 0 and `K_B` = 0 |
+| `0x0058` | `k_readln` | Read a line into `K_P`, at most `K_B` characters (at most 47: a larger `K_B` reads 47) → X = length, `K_B` = CR; a rejected buffer gives length 0 and `K_B` = 0 |
 | `0x0060` | `k_fread` | → X = `K_A` = flash byte at page `K_B`, address `K_P`. Page above 7: X = 0, `K_B` = `0xFF` |
-| `0x0068` | `k_fwrite` | Program `K_A` at page 7, address `K_P` (`K_B` = 7) |
-| `0x0070` | `k_ferase` | Erase the 4KiB sector at page 7, address `K_P` (`K_B` = 7) |
+| `0x0068` | `k_fwrite` | Program `K_A` at page 7, address `K_P` (`K_B` = 7). Flash can only clear bits: erase first. `E_RANGE` if `K_B` is not 7; `E_IO` if the byte does not read back |
+| `0x0070` | `k_ferase` | Erase the 4KiB sector at page 7, address `K_P` (`K_B` = 7). `E_RANGE` if `K_B` is not 7 |
 | `0x0078` | `k_version` | → X = `K_A` = `0x21`, `K_P` = address of the name `GP8K`, which the program can print with `k_puts` |
 | (`SYS 1`) | `k_sethook` | `K_P` = a routine to run on the tick (§3.5); 0 = none → X = `K_A` = 0 |
 
@@ -197,6 +197,14 @@ commands with the core's own line reader, and so does `k_readln` in a
 program the monitor started (`r`): there a line ends at CR or at LF, and the
 LF of a CR LF reads as a second, empty line. The monitor ignores an empty
 command.
+
+**Editing keys.** `k_edline` inserts every byte from `0x20` up at the
+cursor, and ignores other control bytes except its keys: BS erases the
+character before the cursor, `0x7F` (`KEY_DEL`) the one at the cursor,
+the arrows, Home and End (`KEY_*` in `kernel.inc`) move, Up recalls the
+last line entered, Down and ESC clear the line (ESC ends a field, `K_A`
+bit 0). The core's line reader keeps only `0x20`–`0x7E`, and treats `0x7F`
+as BS: it erases the last character.
 
 ### 3.4 Error codes
 
@@ -299,6 +307,16 @@ run without loading the application area:
   and `help`, which shows the text in `/bin/help.txt` as `cat` would;
 - **the viewer,** behind `more`, `xd`, `dis` and the scrolling of long
   command output.
+
+**The console.** Output through the system calls takes the same bytes as
+the display (isa.md §9.2), with these differences: text that goes below the
+last row scrolls the screen up instead of clearing it; LF moves to the
+start of the next row at once (scrolling at the bottom); BS clears a
+pending wrap, or else moves back one column, and stops at column 0 instead
+of going to the end of the row above; TAB moves to the next multiple of 4
+and past column 31 stays on column 31 without a pending wrap, so the next
+character overwrites that column. Escape sequences (`ESC Y`, `K`, `D`,
+`C`) go to the display as they are, and the console follows them.
 
 **The system's programs.** These are ordinary programs in `/bin`, built
 from `progs/` (`gp8fs image --system` installs them). They use only system
