@@ -1361,6 +1361,7 @@ int main(int argc, char **argv)
     run_proof_code_check("Ustart.lean", "ustart", "u_start");
     run_proof_code_check("Tick.lean", "vector", "IRQ_VECTOR");
     run_proof_code_check("Tick.lean", "irq", "irq");
+    run_proof_code_check("Hook.lean", "ufault", "u_fault");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);
