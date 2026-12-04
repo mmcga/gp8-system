@@ -431,7 +431,40 @@ is measured from its contents: its length runs to its last byte that is not
 `0xFF` or to its last cleared marker, whichever is later. A data byte of
 `0xFF` looks the same as unwritten flash, and the markers tell them apart.
 
-### 6.3 Executables
+### 6.3 Mounting, repair and damage
+
+Mounting (at boot, and when the shell comes back from the monitor) reads the
+flash but never writes it, so it works with the WRITE switch off. It finds
+what a RESET in the middle of an update leaves: an entry superseded by its
+new copy, a last sector without its count, an allocated sector that no file
+reaches, a table left by a compaction. Reading works around them, and the
+first operation that writes repairs them: it kills the superseded entry,
+writes the count, erases the unreachable sectors and the older table.
+
+Mounting also finds damage that no RESET leaves, and names it on the
+console after the OS's first line:
+
+```
+*damaged: notes
+*lost: old
+```
+
+- **Damaged:** a file whose chain links to a sector number outside 18–111
+  or to a free sector, comes back to one of its own sectors, or runs into a
+  sector of a file mounted before it. Reading it stops where the chain
+  breaks, with `E_IO` (`cp` says "corrupted file" and keeps what it read).
+- **Lost:** an entry whose directory does not exist. No path reaches it,
+  but its sectors stay its own.
+
+Nothing repairs damage. While there is any, no data sector is erased:
+deleting or replacing a file removes its entry but leaves its sectors, and
+the first write leaves the sectors no file reaches, since they may hold
+the rest of a damaged file, and a shared sector belongs to two. Once the
+damaged files are deleted, the next mount finds none, and the first write
+after it erases what they left. Directories that are each other's parent
+are not reported: their files are unreachable, but the file system works.
+
+### 6.4 Executables
 
 A program file starts with a 4-byte header: `G8`, then the load address,
 little-endian. The code bytes follow. `k_exec` and the shell run a file only

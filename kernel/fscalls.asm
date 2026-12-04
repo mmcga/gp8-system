@@ -136,12 +136,10 @@ os_boot:                        ; from the core: K_A = why (0 power-on,
         LDX CON_BANK
         SBK
         CALL con_init
+        KPRINTLN "GP8K OS 2.1  help: ?"
         LDX FS_BANK
         SBK
         CALL fs_mount           ; (never writes: works with WRITE off)
-        PSH
-        KPRINTLN "GP8K OS 2.1  help: ?"
-        POP
         IFNZ
             KPRINTLN "no file system: format"
         ENDIF

@@ -1,0 +1,15 @@
+a  3581
+b  35
+bin/
+  asm  6697
+  cp  1084
+  df  806
+  edit  6801
+  help.txt  850
+  hexedit  6801
+  mv  679
+  recv  837
+  touch  696
+  write  747
+exit 0
+file system checksum CA036AB0

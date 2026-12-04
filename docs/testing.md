@@ -114,6 +114,14 @@ Some cases go further:
   kernel programs, `hook_sel` sets its hook with `k_sethook` from the
   monitor, and `mon_oscall` shows that a program the monitor started cannot
   make the OS's calls.
+- **Damage.** Mounting names damaged and lost files, and erases no data
+  sector while there is damage. `cross_link_a` links one file's sector
+  into another's: the boot names it, and deleting it frees nothing.
+  `cross_link_b` deletes it, mounts again (`mon`, `o`), and shows the first
+  write reclaiming its sector while the other file stays whole (read back).
+  `lost` gives a file a directory that does not exist. `chain_loop`,
+  `exec_badlink` and `exec_loop` show the damaged program or file named at
+  boot.
 
 **Proved code.** `lean/Gp8/Chkbuf.lean` proves properties of `u_chkbuf` from a
 copy of its bytes. The runner checks that copy, and the address it starts

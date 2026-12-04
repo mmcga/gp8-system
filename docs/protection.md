@@ -122,8 +122,8 @@ left.
 
 The system area is `0x1000`–`0x5FFF` and programs get `0x6000`–`0xFFFF`,
 40KiB: what moving the tools to `/bin` freed, and `CAL`, went to programs.
-The fault report took 256 bytes of the OS, which has 548 left, so the
-file-system checker will not fit in it.
+The fault report took 256 bytes of the OS, and the mount's damage checks
+(spec/kernel.md §6.3) 256 more; it has 292 left.
 
 ## What the Lean model proves
 

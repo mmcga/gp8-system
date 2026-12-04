@@ -148,10 +148,13 @@ any moment does not corrupt files already written.
    machine. Done: programs run in user mode and call the kernel with `SYS`
    ([spec/kernel.md](spec/kernel.md) §3), and the OS reports a fault and
    carries on.
-4. **File-system hardening:** a consistency checker and checksums. Already
-   done: a file is replaced only when its new contents are complete, and
-   tests press RESET at chosen points of file writes, table compactions and
-   editor saves (`--reset-after-writes`).
+4. **File-system hardening:** a consistency checker and checksums. Done: a
+   file is replaced only when its new contents are complete; tests press
+   RESET at chosen points of file writes, table compactions and editor
+   saves (`--reset-after-writes`); and mounting names damaged and lost
+   files and erases no data while there is damage
+   ([spec/kernel.md](spec/kernel.md) §6.3). Next: a checksum in each data
+   sector, checked on reading.
 5. **Proofs.** More of the kernel's own machine code, proved against its
    specification on the Lean CPU model as `u_chkbuf` is: first the kernel
    entry at `0x0080`, so that the protection theorems cover the machine as

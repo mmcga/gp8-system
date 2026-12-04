@@ -19,7 +19,7 @@ enters the monitor and prints its status. `make test` builds the kernel too
 Booted alone, the kernel finds blank flash and starts the shell on an empty
 file system. `bin/gp8fs` builds a whole flash image instead: the kernel, a
 formatted file system with `/bin`, and the files given. A host file ending
-in `.asm` is assembled into an executable (spec/kernel.md §6.3), with
+in `.asm` is assembled into an executable (spec/kernel.md §6.4), with
 `kernel/` on the include path:
 
 ```sh
@@ -103,7 +103,7 @@ be unchanged except where the change means them to be; the counts may move.
 The core must end by `0x1000` (`kernel.asm` asserts it); it now ends at
 `0x0F60`, leaving 160 bytes. The system area must end by `0x6000`
 (`APP_START`, the user-mode boundary of spec/isa.md §12); it ends at
-`0x5DDC`, leaving 548 bytes. It fits because the editors, the assembler,
+`0x5EDC`, leaving 292 bytes. It fits because the editors, the assembler,
 six file utilities and the shell's help text became programs in `/bin`,
 and because the `CALL` macro's use of `CAL` (5 bytes instead of 9 or 11)
 took a quarter off both the OS and the core. Moving `sys_script` and the

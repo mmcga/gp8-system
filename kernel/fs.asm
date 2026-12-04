@@ -844,8 +844,14 @@ fs_alloc:
         LDX E_NOSPC
         RET
 
-; erase the chain of sectors starting at fs_s
+; erase the chain of sectors starting at fs_s; nothing while there is
+; damage (the chain may run into another file's sectors)
 fs_freechain:
+        LD fs_rep
+        ANDI REP_BAD
+        IFNZ
+            RET
+        ENDIF
         STI fs_u, NSEC
         DO
             CALL fs_secok
@@ -1493,12 +1499,23 @@ fs_gethandle:
 ; records it in fs_rep.  Reading works around those leftovers; the first
 ; operation that writes (fs_prepare) repairs them.  A blank flash mounts
 ; as an empty file system that is formatted on the first write.
+;
+; Mounting also finds damage that no RESET leaves: a file whose chain links
+; to a bad or free sector, loops, or runs into another file's sector
+; (REP_BAD), and an entry whose directory is gone.  It names them on the
+; console.  Nothing repairs them: reading a damaged file stops with E_IO
+; where the chain breaks, and while there is damage no data sector is
+; erased (fs_freechain, fs_walk), since an unreachable sector may hold the
+; rest of a damaged file and a shared one belongs to two.  When the damaged
+; files have been deleted, the next mount finds their sectors unreachable
+; and the first write erases them.
 ; ============================================================================
 
 REP_DUP  = 1                    ; duplicate entries (fs_ign lists the old)
 REP_FIN  = 2                    ; a last sector without its byte count
 REP_ORPH = 4                    ; allocated sectors that belong to no file
 REP_TAB  = 8                    ; the older table sector (fs_old) is valid
+REP_BAD  = 16                   ; damage: erase no data sector (kept)
 
 ; X <- 1 if table fs_t (0/1) starts with "GPFS"
 fs_hdrok:
@@ -1623,6 +1640,7 @@ fs_mount:
             EQI 128
         WHILEZ
         CALL fs_dedup
+        CALL fs_lost
         STI fs_wr, 0
         CALL fs_walk
         STI fs_ok, 1
@@ -1645,6 +1663,7 @@ fs_prepare:
             CALL fs_qformat
         ENDIF
         LD fs_rep
+        ANDI $FF-REP_BAD
         IFNZ
             CALL fs_repair
         ENDIF
@@ -1672,7 +1691,9 @@ fs_repair:
             MOVM fs_t, fs_old
             CALL fs_taberase
         ENDIF
-        STI fs_rep, 0
+        LD fs_rep               ; repaired, but the damage stays
+        ANDI REP_BAD
+        ST fs_rep
         RET
 
 ; K_T0 <- address of the map byte of sector fs_s, K_T1 <- bit mask
@@ -1841,9 +1862,19 @@ fs_walk:
                 STI fs_j, NSEC
                 DO              ; walk the chain
                     CALL fs_chksec
-                    BREAKZ
+                    IFZ         ; its end ($FF), or a bad or free sector
+                        LD fs_s
+                        EQI $FF
+                        IFZ
+                            CALL fs_damage
+                        ENDIF
+                        BREAK
+                    ENDIF
                     CALL fs_marked
-                    BREAKNZ     ; shared or looping chain: stop
+                    IFNZ        ; a loop, or another file's sector
+                        CALL fs_damage
+                        BREAK
+                    ENDIF
                     CALL fs_mark
                     RDH 1
                     EQI $FF
@@ -1878,8 +1909,14 @@ fs_walk:
             EQI $FF
             IFZ
                 CALL fs_marked
-                IFZ             ; allocated but unreachable
+                IFZ             ; allocated but unreachable: erased when
+                    LD fs_rep   ; repairing, unless there is damage
+                    ANDI REP_BAD
+                    ISZ
+                    PSH
                     LD fs_wr
+                    POPY
+                    AND
                     IFNZ
                         CALL fs_erase
                     ELSE
@@ -1892,6 +1929,65 @@ fs_walk:
             INCM fs_s
             EQI SEC_END
         WHILEZ
+        RET
+
+; entry fs_slot's chain is damaged: note it, and when mounting name it
+fs_damage:
+        LD fs_rep
+        ORI REP_BAD
+        ST fs_rep
+        LD fs_wr
+        IFZ
+            KPRINT "*damaged: "
+            J fs_pname
+        ENDIF
+        RET
+
+; name the live entries whose directory is gone: unreachable by any path,
+; but their sectors stay theirs
+fs_lost:
+        STI fs_slot, 1
+        DO
+            LD2 fs_slot, fs_free
+            EQU
+            BREAKNZ
+            CALL fs_islive
+            IFNZ
+                RDE EN_PAR
+                IFNZ            ; (root's entries have no entry to check)
+                    ST fs_tid
+                    MOVM fs_m0, fs_slot
+                    CALL fs_byid
+                    IFNZ
+                        RDE EN_TYPE
+                        EQI T_DIR
+                    ENDIF
+                    ST fs_m1
+                    MOVM fs_slot, fs_m0
+                    CALL fs_ent
+                    LD fs_m1
+                    IFZ
+                        KPRINT "*lost: "
+                        CALL fs_pname
+                    ENDIF
+                ENDIF
+            ENDIF
+            INCM fs_slot
+        FOREVER
+        RET
+
+; print the name of entry fs_slot (fs_ent done) and a new line
+fs_pname:
+        CALL fs_getname
+        STI fs_k, fs_name
+        DO
+            LD fs_k
+            RDX
+            BREAKZ
+            KPUTC
+            INCM fs_k
+        FOREVER
+        KNEWLINE
         RET
 
 ; X <- 1 if the table sectors and all data sector headers look erased

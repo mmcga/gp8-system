@@ -257,6 +257,17 @@ static const ImageCase image_cases[] = {
        sector) */
     {"chain_loop", "--file /f=" T "img_3581.bin --file /g=" T "img_notes.txt " SYS,
      BOOT "\"cp /f /h\\rrm /f\\rls\\r\"", NULL, "12001=12"},
+    /* /b's sector (20) linked into /a's second one (19): mounting names b
+       as damaged, and while it is, rm /b erases nothing (df stays put).
+       Mounted again after rm (mon, o), the file system has no damage, and
+       the first write erases b's sector: /a is whole throughout */
+    {"cross_link_a", "--file /a=" T "img_3581.bin --file /b=" T "img_notes.txt " SYS,
+     BOOT "\"df\\rrm /b\\rdf\\r\"", NULL, "14001=13"},
+    {"cross_link_b", "--file /a=" T "img_3581.bin --file /b=" T "img_notes.txt " SYS,
+     BOOT "\"rm /b\\rmon\\ro\\rmkdir /d\\rdf\\rls\\r\"", "/a=" T "img_3581.bin", "14001=13"},
+    /* /b's directory (id $77) does not exist: mounting names b as lost */
+    {"lost", "--file /a=" T "img_3581.bin --file /b=" T "img_notes.txt " SYS,
+     BOOT "\"ls\\r\"", NULL, "10062=77"},
     /* Directories /a and /a/b made each other's parent: unreachable from
        the root, they do not stop the file system from working */
     {"dir_loop", "--file /a/b/x=" T "img_notes.txt",

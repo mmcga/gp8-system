@@ -1,0 +1,4 @@
+tests/tmp/image_cross_link_a.bin: 524288 bytes
+GPFS: /a, /b, /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write
+GPFS free: 78 of 94 data sectors (272 KiB)
+exit 0
