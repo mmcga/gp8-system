@@ -201,6 +201,19 @@ static const ImageCase image_cases[] = {
     {"table_compact", "--file /autoexec=" T "img_fill.txt",
      " --max 400000000 --type-delay 1000000000"
      " --type \"rm t2\\rtouch x\\rdf\\rmv t1 u1\\r\"", NULL, NULL},
+    /* RESET during that compaction (flash writes 2127-4165): early in the
+       copy, late in it, and while the new entry for x is written. Every
+       file that existed survives, t2 stays deleted, and x appears only
+       when its entry was complete (a sweep of 49 points agreed) */
+    {"compact_reset_a", "--file /autoexec=" T "img_fill.txt",
+     " --max 400000000 --type-delay 1000000000 --reset-after-writes 2626"
+     " --type \"rm t2\\rtouch x\\rdf\\r\"", NULL, NULL},
+    {"compact_reset_b", "--file /autoexec=" T "img_fill.txt",
+     " --max 400000000 --type-delay 1000000000 --reset-after-writes 3926"
+     " --type \"rm t2\\rtouch x\\rdf\\r\"", NULL, NULL},
+    {"compact_reset_c", "--file /autoexec=" T "img_fill.txt",
+     " --max 400000000 --type-delay 1000000000 --reset-after-writes 4160"
+     " --type \"rm t2\\rtouch x\\rdf\\r\"", NULL, NULL},
     {"fgets_reset",
      "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
