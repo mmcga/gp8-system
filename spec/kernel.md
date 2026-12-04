@@ -145,8 +145,8 @@ Paths are NUL-terminated strings of at most 39 characters; names have at most
 
 | Address | Name | Arguments → results |
 |---|---|---|
-| `0x1010` | `f_open` | `K_P` = path, `K_A` = mode (0 read, 1 write) → `K_B` = handle |
-| `0x1018` | `f_close` | `K_A` = handle |
+| `0x1010` | `f_open` | `K_P` = path, `K_A` = mode (0 read, 1 write) → `K_B` = handle. Writing an existing file writes new contents that replace the old ones when the handle is closed; until then the file keeps its old contents, and it cannot be opened again (`E_BUSY`) |
+| `0x1018` | `f_close` | `K_A` = handle. Closing a file opened to replace it puts the new contents in place; `E_NOSPC` if the file table has no room for that, and the file keeps its old contents |
 | `0x1020` | `f_getc` | `K_A` = handle → X = `K_A` = byte, `K_B` = status (0, `E_EOF` or an error) |
 | `0x1028` | `f_putc` | `K_A` = handle, `K_B` = byte |
 | `0x1030` | `f_gets` | `K_A` = handle, `K_P` = buffer, `K_B` = maximum → X = `K_A` = length, `K_B` = status (`E_EOF` only when nothing was read). A line ends at LF, CR is dropped, NUL is added; the rest of a long line is skipped, with `K_N` = 1 |
@@ -239,7 +239,9 @@ run without loading the application area:
   date, with scrolling and `k_edline`. Programs that write with `OUT` bypass
   it; the shell redraws the screen after they end;
 - **GPFS:** the file system on pages 1–6 (§6). Each file is a chain of 4KiB
-  sectors, written from the start;
+  sectors, written from the start. A RESET never leaves a file that was
+  being rewritten partly old and partly new, or empty: its new contents
+  replace the old ones only when the file is closed (§3.3, `f_open`);
 - **the shell,** which finds programs in the current directory, then in
   `/bin`;
 - **the text and binary editors, the viewer, and the native assembler.**

@@ -260,7 +260,7 @@ sys_fopen:
         CALL fs_isopen
         IFNZ
             LD fs_u
-            EQI H_WRITE
+            GTI H_READ          ; open for writing (H_WRITE, H_REPL)
             IFNZ
                 LDX E_BUSY
                 FSLEAVE
@@ -289,7 +289,7 @@ sys_fopen:
         J .done
 .write:
         LD fs_found
-        IFNZ                    ; exists: truncate
+        IFNZ                    ; exists: replaced at f_close (fs_commit)
             LD fs_ttype
             EQI T_FILE
             IFZ
@@ -301,23 +301,8 @@ sys_fopen:
                 LDX E_BUSY
                 FSLEAVE
             ENDIF
-            CALL fs_entof       ; old entry
-            RDE EN_FIRST
-            ST o_first
-            RDE EN_PAR
-            ST fs_epar
-            CALL fs_getname
-            MOVM fs_eid, fs_tid
-            STI fs_etype, T_FILE
-            STI fs_efirst, $FF
-            CALL fs_newent      ; same id, no data
-            ERRLEAVE
-            MOVM fs_excl, fs_slot
-            CALL fs_byid        ; the old entry (it may have moved)
-            CALL fs_kill
-            STI fs_excl, 0
-            MOVM fs_s, o_first
-            CALL fs_freechain
+            MOVM fs_eid, fs_tid ; (the old contents stay until then)
+            STI fs_wmode, H_REPL
         ELSE
             LD fs_hasname
             IFZ
@@ -330,9 +315,11 @@ sys_fopen:
             STI fs_efirst, $FF
             CALL fs_newent
             ERRLEAVE
+            STI fs_wmode, H_WRITE
         ENDIF
         MOVM w_id, fs_eid
-        STI w_mode, H_WRITE
+        MOVM w_mode, fs_wmode
+        STI w_first, $FF
         STI w_sec, $FF
         STI w_offl, lo(DATA_OFF)
         STI w_offh, hi(DATA_OFF)
@@ -349,7 +336,6 @@ sys_fclose:
         CALL fs_gethandle
         ERRLEAVE
         CALL fs_close
-        CLR
         FSLEAVE
 
 ; the end of every file-system call (FSLEAVE): X = K_A, PAGE 0, the
@@ -402,8 +388,8 @@ sys_fputc:
         CALL fs_gethandle
         ERRLEAVE
         LD w_mode
-        EQI H_WRITE
-        IFZ
+        LTI H_WRITE             ; not writing (H_WRITE, H_REPL)
+        IFNZ
             LDX E_BADF
             FSLEAVE
         ENDIF
@@ -417,8 +403,8 @@ sys_fputs:
         CALL fs_gethandle
         ERRLEAVE
         LD w_mode
-        EQI H_WRITE
-        IFZ
+        LTI H_WRITE             ; not writing (H_WRITE, H_REPL)
+        IFNZ
             LDX E_BADF
             FSLEAVE
         ENDIF

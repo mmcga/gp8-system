@@ -281,6 +281,22 @@ static const ImageCase image_cases[] = {
     {"native_asm",
      "--file /src/t.s=" IMAGE_DIR "/native.s --file /h=" T "img_native.asm",
      " --max 200000000 --type \"asm /src/t.s /t\\rls\\r\"", "/t=@/h", NULL},
+    /* Writing an existing file replaces it only when it is closed: write
+       gives /n new contents, and a RESET at any of the 24 flash writes
+       leaves either the old contents or the new ones, never a partial
+       file (a sweep agreed; the kernel before this emptied /n at writes
+       17-20 and left part of the new text at 21-22) */
+    {"overwrite", "--file /n=" T "img_notes.txt",
+     BOOT "\"write /n\\rZZ\\r.\\r\"", "/n=" T "img_zz.txt", NULL},
+    {"overwrite_reset_a", "--file /n=" T "img_notes.txt",
+     " --max 30000000 --reset-after-writes 17 --type \"write /n\\rZZ\\r.\\r\"",
+     "/n=" T "img_notes.txt", NULL},
+    {"overwrite_reset_b", "--file /n=" T "img_notes.txt",
+     " --max 30000000 --reset-after-writes 21 --type \"write /n\\rZZ\\r.\\r\"",
+     "/n=" T "img_notes.txt", NULL},
+    {"overwrite_reset_c", "--file /n=" T "img_notes.txt",
+     " --max 30000000 --reset-after-writes 24 --type \"write /n\\rZZ\\r.\\r\"",
+     "/n=" T "img_zz.txt", NULL},
     /* The text editor saves through /.edit.tmp: an edit is saved whole; on
        a full disk the save fails and the file keeps its old text; a RESET
        while the copy is written leaves the old file (and a partial copy),
@@ -813,6 +829,7 @@ static void make_image_inputs(void)
         {"img_256lines.txt", 255, 6, "ls\n"},
         {"img_fill.txt", 125, 7, "touch t"},
         {"img_notes_zz.txt", 0, 0, "ZZGP-8 notes\nfirst line\nsecond line\n"},
+        {"img_zz.txt", 0, 0, "ZZ\n"},
         {"img_fill93.bin", 93 * 3580, 4, NULL},
         {"img_native.asm", 0, 8, IMAGE_DIR "/native.s"},  /* for gp8fs */
     };

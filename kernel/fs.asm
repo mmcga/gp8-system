@@ -49,6 +49,7 @@ DATA_MAX  = $1000 - DATA_OFF    ; 3580 data bytes per sector
 MAP_END   = 4 + DATA_MAX/8      ; last byte of the marker bitmap ($1C3)
 H_READ    = 1
 H_WRITE   = 2
+H_REPL    = 3                   ; writing new contents for an existing file
 
         .pool fs                ; ---- bank FS_BANK -------------------------
         .var fs_ok              ; 1 = mounted
@@ -104,6 +105,7 @@ w_offh  = w_blk+4
 w_endl  = w_blk+5               ; read: end offset in this sector
 w_endh  = w_blk+6
 w_cnt   = w_blk+7               ; read: readable sectors left after this one
+w_first = w_blk+5               ; H_REPL: first sector of the new contents
         .var fs_eid             ; fs_newent arguments
         .var fs_epar
         .var fs_etype
@@ -112,6 +114,7 @@ w_cnt   = w_blk+7               ; read: readable sectors left after this one
         .var o_id               ; rename: the entry being moved
         .var o_type
         .var o_first
+        .var fs_wmode           ; f_open: H_WRITE or H_REPL
         .var x_load, 2          ; exec: load address
         .var x_a, 2             ; exec: code RAM address of the next sector
         .var x_d, 2             ; exec: stack depth before a sector
@@ -1185,10 +1188,17 @@ fs_isopen:
         CLR
         RET
 
-; finalise w_blk if it is writing; mark it closed
+; finalise w_blk if it is writing, and put new contents in place of a
+; replaced file's; mark it closed.  X <- E_OK, or E_NOSPC when the new
+; contents found no table entry (the file keeps its old contents)
 fs_close:
         LD w_mode
         EQI H_WRITE
+        PSH
+        LD w_mode
+        EQI H_REPL
+        POPY
+        BOR
         IFNZ
             LD w_sec
             EQI $FF
@@ -1207,7 +1217,47 @@ fs_close:
                 WRH 3
             ENDIF
         ENDIF
+        LD w_mode
+        EQI H_REPL
+        IFNZ
+            STI w_mode, 0
+            JP fs_commit
+        ENDIF
         STI w_mode, 0
+        CLR
+        RET
+
+; a replaced file's new contents (from w_first) take its place: the new
+; entry, with the same id, is written first, then the old one dies and its
+; sectors are erased.  A RESET before the new entry leaves the old file
+; (its new sectors belong to no file, and the repair erases them); one
+; after it leaves two entries with this id, and the later one counts.
+fs_commit:
+        MOVM fs_tid, w_id
+        CALL fs_entof           ; the old entry
+        RDE EN_FIRST
+        ST o_first
+        RDE EN_PAR
+        ST fs_epar
+        CALL fs_getname
+        MOVM fs_eid, w_id
+        STI fs_etype, T_FILE
+        MOVM fs_efirst, w_first
+        CALL fs_newent
+        IFNZ                    ; no entry: keep the old contents
+            PSH
+            MOVM fs_s, w_first
+            CALL fs_freechain
+            POP
+            RET
+        ENDIF
+        MOVM fs_excl, fs_slot
+        CALL fs_byid            ; the old entry (it may have moved)
+        CALL fs_kill
+        STI fs_excl, 0
+        MOVM fs_s, o_first
+        CALL fs_freechain
+        CLR
         RET
 
 ; close every handle (application ended / exec / mount)
@@ -1304,10 +1354,16 @@ fs_wbyte:
                 RET
             ENDIF
             MOVM w_sec, fs_s
-            MOVM fs_tid, w_id   ; record it in the entry
-            CALL fs_entof
-            LD w_sec
-            WRE EN_FIRST
+            LD w_mode
+            EQI H_REPL
+            IFNZ                ; new contents: their entry comes at f_close
+                MOVM w_first, w_sec
+            ELSE
+                MOVM fs_tid, w_id   ; record it in the entry
+                CALL fs_entof
+                LD w_sec
+                WRE EN_FIRST
+            ENDIF
             STI w_offl, lo(DATA_OFF)
             STI w_offh, hi(DATA_OFF)
         ELSE
