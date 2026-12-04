@@ -194,8 +194,8 @@ static const ImageCase image_cases[] = {
        /autoexec line "ls /bin", and the shell then runs "ls" */
     {"script_keys", "--file /autoexec=" T "img_autoexec.txt",
      " --max 30000000 --type-delay 100000 --type \"ls\\r\"", NULL, NULL},
-    /* A script stops after 255 lines, and says so: line 256 ("ls") does
-       not run */
+    /* A script runs past 255 lines: line 256 ("ls") runs (the count is
+       16 bits; at 65535 lines the shell says "script too long") */
     {"script_256", "--file /autoexec=" T "img_256lines.txt",
      " --max 300000000", NULL, NULL},
     /* A full file table (/bin, /autoexec and the 125 files the script

@@ -30,6 +30,7 @@
         .var sh_tp, 2           ; table pointer
         .var sh_off, 2          ; xd offset
         .var sh_n
+        .var sh_ln, 2           ; script lines still to read (sc_next)
         .var sh_zero
         .var sh_force           ; cp -f
         .pool main
@@ -164,8 +165,13 @@ sc_next:
         SBK
         LD sc_on
         BZ .none
-        INCM sc_line            ; lines to read
-        BZ .many                ; (255 lines run)
+        INC16 sc_line           ; lines to read
+        LD2 sc_line, sc_line+1
+        BOR
+        BZ .many                ; (65535 lines run)
+        LD sc_line+1
+        PSH
+        LD sc_line
         PSH
         STI K_P, sc_path
         CLR                     ; (read)
@@ -177,10 +183,13 @@ sc_next:
         POP
         IFNZ
             POP
+            POP
             J .stop
         ENDIF
         POP
-        ST sh_n
+        ST sh_ln
+        POP
+        ST sh_ln+1
         MOVM sh_h1, K_B
         DO
             MOVM K_A, sh_h1
@@ -189,7 +198,9 @@ sc_next:
             CALL f_gets
             LD K_B
             BNZ .stop           ; the end (or an error)
-            DECM sh_n
+            DEC16 sh_ln
+            LD2 sh_ln, sh_ln+1
+            BOR
         WHILENZ
         LD K_N                  ; the line was cut (over 47 characters):
         IFNZ                    ; stop the script rather than run the
@@ -207,7 +218,7 @@ sc_next:
         CALL sh_closeall
         LDX 1
         RET
-.many:  KPRINTLN "script too long"      ; (more than 255 lines)
+.many:  KPRINTLN "script too long"      ; (more than 65535 lines)
         J .quit
 .key:   CLI                     ; a key stopped the script: drop it
 .stop:                          ; (at the end, keys typed ahead are kept)

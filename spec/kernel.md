@@ -380,8 +380,8 @@ if the load address is at least `APP_START` (`0xB000`), the code is at least
   application's hook; there is no preemption.
 - An application is at most 20KiB (`0xB000`–`0xFFFF`).
 - Files are written from the start, and read sequentially or with `f_seek`.
-- A script runs at most 255 lines; the shell then prints "script too long"
-  and stops it.
+- A script runs at most 65535 lines; the shell then prints "script too
+  long" and stops it.
 - A path given to a call has at most 39 characters (`PATH_MAX`), and a name
   at most 12. Relative paths can reach directories whose full path is
   longer; there `f_getcwd` returns `E_RANGE` when the path does not fit

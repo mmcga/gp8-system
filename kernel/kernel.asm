@@ -66,7 +66,7 @@ LINEMAX = 47                    ; longest line the editor accepts
         .var k_reason           ; boot: 0 cold, 1 warm, 2 program stopped
         .pool osx               ; ---- bank OSX_BANK: the shell's script --
         .var sc_on              ; 1 while a script runs (sc_next)
-        .var sc_line            ; lines run so far
+        .var sc_line, 2         ; lines run so far (16 bits)
         .var sc_path, PATH_MAX+1 ; its path
         .rorg K_TICKS           ; the tick's cells (fixed: kernel.inc)
         .var tk_ticks
@@ -266,6 +266,7 @@ mon_boot:                       ; the monitor, with raw LCD output
 ; kernel bank is selected afterwards
 i_script:
         STI sc_line, 0
+        STI sc_line+1, 0
         STI sc_on, 1
         LDX K_BANK
         SBK
