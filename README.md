@@ -99,17 +99,27 @@ This repository was written with AI assistance, under my direction.
 
 ## Roadmap
 
-1. **Kernel proofs.** Use the Lean CPU model to prove properties of the
-   kernel's own machine code against its specification, starting with the
-   buffer check `u_chkbuf`, which every system call uses: no call can write
-   the ABI cells or a kernel bank.
-2. **Applications and libraries:** the standard libraries (console output,
-   arithmetic, decimal and floating-point conversion), BASIC, Forth, the
-   shell utilities and games.
-3. **The rest of the kernel's tests:** the file system, shell, editors,
-   native assembler, fault recovery and loader.
-4. **More of the toolchain:** the generator for the kernel's opcode tables,
-   uploading images through the monitor, and a scripted session driver.
+The aim is a machine with three guarantees: a program cannot corrupt the
+kernel, a program that crashes does not crash the computer, and a RESET at
+any moment does not corrupt files already written.
+
+1. **Kernel correctness.** Audit and test every system call and command;
+   fixes so far are listed below.
+2. **A protected CPU.** A user and a kernel mode, separate stacks, memory
+   protection for the kernel's code, RAM banks and devices, and faults that
+   the kernel can recover from.
+3. **The kernel on the protected CPU:** system calls through a single entry,
+   checked pointers, and a program that faults ends without stopping the
+   machine.
+4. **File-system hardening:** a file replaced only when its new contents
+   are complete, a consistency checker, and checksums.
+5. **Proofs.** Use the Lean CPU model to prove properties of the kernel's
+   own machine code, starting with the buffer check `u_chkbuf` (no call can
+   write the ABI cells or a kernel bank), then the protection properties of
+   the CPU.
+6. **The FPGA design and the circuit board.**
+7. **Toolchain, libraries and applications:** the standard libraries,
+   BASIC, Forth, the shell utilities and games.
 
 The three deviations from [spec/kernel.md](spec/kernel.md) found when the
 kernel was imported are fixed, each with a test that fails on the kernel

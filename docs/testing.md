@@ -73,13 +73,26 @@ byte more, and files that fill the disk or overflow it). It compares:
   (`NAME.boot`), and the listing and checksum of the flash the simulator
   saved (`NAME.after`), which pins what the kernel wrote.
 
-The `files` case also has the kernel copy a file with `cp` and requires the
-copy, read back with `gp8fs cat`, to equal the original byte for byte. The
-`fgets_reset` case presses RESET while `cp` writes a file
-(`--reset-after-writes`), at the moment a new sector has been linked to it
-but not yet written, and then reads the repaired file. The images were
-checked byte for byte against the original toolchain's image
-builder when `gp8fs` was written.
+Some cases go further:
+- **Readback.** A case can require a file the kernel wrote, read back with
+  `gp8fs cat`, to equal a host file byte for byte (`cp` in `files`, the
+  editor's save in `edit_save`), or another file of the same image as
+  `gp8fs` built it (`native_asm`: the GP-8's own assembler against the host
+  assembler).
+- **Damaged flash.** A case can change bytes of the image before booting it
+  (`gp8fs poke`): a program whose sector chain is broken or loops, a file
+  whose chain loops, two directories that are each other's parent.
+- **RESET.** A case can press RESET as soon as a given number of flash
+  bytes has been programmed (`gp8 --reset-after-writes`), to see what an
+  interrupted update leaves and how the kernel copes: a file's new sector
+  linked but empty (`fgets_reset`), a file-table compaction
+  (`compact_reset_*`), an editor save (`edit_reset_*`). The points come
+  from sweeps over every flash write of the operation, which all agreed.
+- **Every system call.** `calls` checks BANK, SEL, PAGE and the stack depth
+  after every system call that returns.
+
+The images were checked byte for byte against the original toolchain's
+image builder when `gp8fs` was written.
 
 Text products are recorded with LF line endings. The tools write listings,
 HEX files and messages in text mode, so the runner turns CR LF into LF before
