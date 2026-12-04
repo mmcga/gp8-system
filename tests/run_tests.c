@@ -88,6 +88,8 @@ typedef struct {
     const char *boot;       /* gp8 arguments to boot the image, or NULL */
     const char *readback;   /* after booting, "FSPATH=FILE": the file the
                                kernel wrote must hold FILE's bytes */
+    const char *poke;       /* "OFFSET=BYTE ...": damage the image before
+                               booting it (gp8fs poke), or NULL */
 } ImageCase;
 
 static const AsmCase asm_cases[] = {
@@ -141,71 +143,77 @@ static const SimCase kernel_cases[] = {
 #define T TMP_DIR "/"
 #define BOOT " --max 30000000 --type "
 static const ImageCase image_cases[] = {
-    {"empty", "", BOOT "\"ls\\r\"", NULL},
+    {"empty", "", BOOT "\"ls\\r\"", NULL, NULL},
     {"files",
      "--file /notes=" T "img_notes.txt --file /r=" T "img_ff.bin --file /e=" T "img_empty.txt"
      " --file /data/ff=" T "img_ff.bin --file /data/mixed=" T "img_mixed.bin"
      " --file /data/a=" T "img_3580.bin --file /data/b=" T "img_3581.bin"
      " --file /r=" T "img_notes.txt",
      BOOT "\"cat /notes\\rcat /r\\rls /data\\rcp /data/mixed /m2\\r\"",
-     "/m2=" T "img_mixed.bin"},
+     "/m2=" T "img_mixed.bin", NULL},
     {"programs", "--file /bin/hello=" IMAGE_DIR "/hello.asm",
-     BOOT "\"ls /bin\\rhello\\r\"", NULL},
-    {"app", "--app " IMAGE_DIR "/hello.asm", BOOT "\"mon\\rr\\r\"", NULL},
-    {"full", "--file /filler=" T "img_filler.bin", BOOT "\"cp /filler /x\\rls\\r\"", NULL},
-    {"over", "--file /over=" T "img_over.bin", NULL, NULL},
-    {"badname", "--file /abcdefghijklm=" T "img_notes.txt", NULL, NULL},
-    {"outside", "--file /bin/low=" IMAGE_DIR "/low.asm", NULL, NULL},
+     BOOT "\"ls /bin\\rhello\\r\"", NULL, NULL},
+    {"app", "--app " IMAGE_DIR "/hello.asm", BOOT "\"mon\\rr\\r\"", NULL, NULL},
+    {"full", "--file /filler=" T "img_filler.bin", BOOT "\"cp /filler /x\\rls\\r\"", NULL, NULL},
+    {"over", "--file /over=" T "img_over.bin", NULL, NULL, NULL},
+    {"badname", "--file /abcdefghijklm=" T "img_notes.txt", NULL, NULL, NULL},
+    {"outside", "--file /bin/low=" IMAGE_DIR "/low.asm", NULL, NULL, NULL},
     /* #4: when `write f` fails on a full disk, the shell deletes f, not the
        file named by what the typed line left where the name was; with any
        text, no partial file is left */
     {"write_full", "--file /filler=" T "img_filler.bin",
-     BOOT "\"write f\\rxxxxxx/filler\\rwrite g\\rhello world\\rls\\r\"", NULL},
+     BOOT "\"write f\\rxxxxxx/filler\\rwrite g\\rhello world\\rls\\r\"", NULL, NULL},
     /* #6: a line ended by LF reports K_B = CR */
     {"lineend", "--file /bin/le=" IMAGE_DIR "/lineend.asm",
-     BOOT "\"le\\rab\\ncd\\nef\\r\"", NULL},
+     BOOT "\"le\\rab\\ncd\\nef\\r\"", NULL, NULL},
     /* #10: lines ended by CR LF arrive one each, with K_B = CR, and the
        shell after the program sees no empty line */
     {"crlf", "--file /bin/le=" IMAGE_DIR "/lineend.asm",
-     BOOT "\"le\\rab\\r\\ncd\\r\\nef\\r\\nls\\r\\n\"", NULL},
+     BOOT "\"le\\rab\\r\\ncd\\r\\nef\\r\\nls\\r\\n\"", NULL, NULL},
     /* #7: a script line over 47 characters stops the script; it does not
        run cut short */
     {"script_long",
      "--file /autoexec=" T "img_longline.txt --file /docs/letters/june.txt=" T "img_notes.txt"
      " --file /backup/letters/may.txt=" T "img_notes.txt",
-     BOOT "\"ls /backup/letters\\r\"", NULL},
+     BOOT "\"ls /backup/letters\\r\"", NULL, NULL},
     /* #9: RESET while cp writes /dst, just after the first sector is
        finalized and a second one linked, before its first byte: the 3603rd
        flash byte programmed. /dst then ends in an empty sector, and f_gets
        must still return its last line (no LF) with K_B = E_OK */
     /* k_script: a program starts a script, which the shell then runs */
     {"script", "--file /s=" T "img_script.txt --file /bin/sc=" IMAGE_DIR "/script.asm",
-     BOOT "\"sc\\r\"", NULL},
+     BOOT "\"sc\\r\"", NULL, NULL},
     /* A key typed while a script's last line runs is kept when the script
        ends: the first key ("l") arrives 100000 cycles in, during the
        /autoexec line "ls /bin", and the shell then runs "ls" */
     {"script_keys", "--file /autoexec=" T "img_autoexec.txt",
-     " --max 30000000 --type-delay 100000 --type \"ls\\r\"", NULL},
+     " --max 30000000 --type-delay 100000 --type \"ls\\r\"", NULL, NULL},
     /* A script stops after 255 lines, and says so: line 256 ("ls") does
        not run */
     {"script_256", "--file /autoexec=" T "img_256lines.txt",
-     " --max 300000000", NULL},
+     " --max 300000000", NULL, NULL},
     {"fgets_reset",
      "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
-     " --type \"cp /src /dst\\rfg\\r\"", NULL},
+     " --type \"cp /src /dst\\rfg\\r\"", NULL, NULL},
     /* f_getc and f_gets report bad handles in K_B */
-    {"handles", "--file /bin/hd=" IMAGE_DIR "/handles.asm", BOOT "\"hd\\r\"", NULL},
+    {"handles", "--file /bin/hd=" IMAGE_DIR "/handles.asm", BOOT "\"hd\\r\"", NULL, NULL},
     /* Every system call that returns keeps BANK and SEL and returns with
        PAGE 0 */
-    {"calls", "--file /bin/ca=" IMAGE_DIR "/calls.asm", BOOT "\"ca\\rxab\\rcd\\r\"", NULL},
+    {"calls", "--file /bin/ca=" IMAGE_DIR "/calls.asm", BOOT "\"ca\\rxab\\rcd\\r\"", NULL, NULL},
+    /* k_exec refuses a program whose sector chain is broken: its first
+       sector (18, at 0x12000) links to a free sector, or to itself */
+    {"exec_badlink", "--file /bin/big=" IMAGE_DIR "/big.asm",
+     BOOT "\"big\\r\"", NULL, "12001=30"},
+    {"exec_loop", "--file /bin/big=" IMAGE_DIR "/big.asm",
+     BOOT "\"big\\r\"", NULL, "12001=12"},
     /* k_uptime and k_edline return with PAGE 0 */
-    {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL},
+    {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */
     {"cursor", "--file /bin/cu=" IMAGE_DIR "/cursor.asm",
-     BOOT "\"cu\\rab\\r\" --show-output", NULL},
+     BOOT "\"cu\\rab\\r\" --show-output", NULL, NULL},
     {"write", "", BOOT "\"write w\\rGP-8 notes\\rfirst line\\rsecond line\\r.\\rls\\r\"",
-     "/w=" T "img_notes.txt"},
+     "/w=" T "img_notes.txt", NULL},
 };
 #undef T
 #undef BOOT
@@ -806,6 +814,15 @@ static void run_image_case(const ImageCase *c)
     st = run_log(c->name, cmd, log);
     snprintf(golden, sizeof golden, IMAGE_DIR "/%s.build", c->name);
     check_file("image build", log, golden, true);
+
+    if (st == 0 && c->poke) {
+        char out[PATHLEN], err[PATHLEN];
+        snprintf(out, sizeof out, TMP_DIR "/image_%s.poke.out", c->name);
+        snprintf(err, sizeof err, TMP_DIR "/image_%s.poke.err", c->name);
+        snprintf(cmd, sizeof cmd, "%s poke %s %s", fs_exe, img, c->poke);
+        if (run_cmd(c->name, cmd, out, err) != 0)
+            fail("%s: gp8fs poke failed", c->name);
+    }
 
     if (st == 0) {
         snprintf(log, sizeof log, TMP_DIR "/image_%s.tree", c->name);

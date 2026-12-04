@@ -1282,6 +1282,10 @@ x_open:
             RET
         ENDIF
         CALL fs_size
+        IFZ                     ; a broken chain: never run part of a program
+            LDX E_IO
+            RET
+        ENDIF
         LD fs_nsec
         DEC
         ST w_cnt

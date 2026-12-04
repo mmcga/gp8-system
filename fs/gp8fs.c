@@ -5,6 +5,7 @@
  *     gp8fs ls IMAGE [PATH]
  *     gp8fs cat IMAGE PATH
  *     gp8fs tree IMAGE
+ *     gp8fs poke IMAGE OFFSET=BYTE...
  *
  * An image is the 512KiB flash as a programmer would write it: the kernel
  * at 0x0000, an optional application at APP_START, and a formatted GPFS
@@ -39,6 +40,7 @@ static const char *usage =
     "       gp8fs ls IMAGE [PATH]\n"
     "       gp8fs cat IMAGE PATH\n"
     "       gp8fs tree IMAGE\n"
+    "       gp8fs poke IMAGE OFFSET=BYTE...\n"
     "\n"
     "image: write a 512KiB flash image with the kernel and a file system\n"
     "  -o FILE                the image to write\n"
@@ -46,7 +48,10 @@ static const char *usage =
     "  --app FILE             an application at $B000 (.asm or Intel .hex)\n"
     "  --file FSPATH=HOSTFILE put a file on the disk; a .asm file is assembled\n"
     "                         into an executable\n"
-    "  -I DIR                 an include directory for .asm files\n";
+    "  -I DIR                 an include directory for .asm files\n"
+    "\n"
+    "poke: set bytes of an image in place, to test how the kernel copes with\n"
+    "damaged flash (OFFSET and BYTE in hex)\n";
 
 static const char *prog_dir;    /* this program's directory */
 static const char **incs;       /* include directories for .asm files */
@@ -476,6 +481,32 @@ static int cmd_read(int argc, char **argv)
     return 0;
 }
 
+/* Set bytes of an image, for tests of damaged flash. */
+static int cmd_poke(int argc, char **argv)
+{
+    if (argc < 4) {
+        fputs(usage, stderr);
+        return 2;
+    }
+    uint8_t *flash = read_flash(argv[2]);
+    for (int i = 3; i < argc; i++) {
+        char *end;
+        unsigned long off = strtoul(argv[i], &end, 16), val;
+        if (end == argv[i] || *end != '=' || off >= GPFS_FLASH_SIZE)
+            die("poke: expected OFFSET=BYTE in hex, not %s", argv[i]);
+        const char *v = end + 1;
+        val = strtoul(v, &end, 16);
+        if (end == v || *end || val > 0xFF)
+            die("poke: expected OFFSET=BYTE in hex, not %s", argv[i]);
+        flash[off] = (uint8_t)val;
+    }
+    FILE *f = fopen(argv[2], "wb");
+    if (!f || fwrite(flash, 1, GPFS_FLASH_SIZE, f) != GPFS_FLASH_SIZE || fclose(f))
+        die("cannot write %s", argv[2]);
+    free(flash);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -489,6 +520,8 @@ int main(int argc, char **argv)
     prog_dir = program_dir(argv[0]);
     if (!strcmp(argv[1], "image"))
         return cmd_image(argc, argv);
+    if (!strcmp(argv[1], "poke"))
+        return cmd_poke(argc, argv);
     if (!strcmp(argv[1], "ls") || !strcmp(argv[1], "cat") || !strcmp(argv[1], "tree"))
         return cmd_read(argc, argv);
     fprintf(stderr, "gp8fs: unknown command %s\n%s", argv[1], usage);

@@ -8,6 +8,6 @@
 |bin/                            |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=418A A=03 B=84 SEL=A DEPTH=2 instructions=188973
+state=EXECUTE/WAIT PC=4196 A=03 B=84 SEL=A DEPTH=2 instructions=188976
 waiting for input (INP) and no more input queued
 exit 3

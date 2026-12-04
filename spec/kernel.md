@@ -159,7 +159,7 @@ Paths are NUL-terminated strings of at most 39 characters; names have at most
 | `0x1068` | `f_getcwd` | `K_P` = buffer, `K_B` = size |
 | `0x1070` | `f_free` | → `K_N` = free sectors, `K_B` = free file-table entries |
 | `0x1078` | `k_getargs` | `K_P` = buffer, `K_B` = size → X = `K_A` = length |
-| `0x1080` | `k_exec` | `K_P` = program path, `K_N` = argument string (0 = none). Does not return on success |
+| `0x1080` | `k_exec` | `K_P` = program path, `K_N` = argument string (0 = none). Does not return on success. A program whose sector chain does not end properly (a bad link, a free sector, a loop) is not run: `E_IO` |
 | `0x1088` | `f_puts` | `K_A` = handle, `K_P` = NUL-terminated string |
 | `0x1090` | `f_seek` | `K_A` = handle open for reading, position = `K_B ‖ K_N` (24 bits). Past the end: at the end |
 | `0x1098` | `k_edline` | Edit a line on the current row. `K_P` = buffer, `K_B` = maximum (at most 47), `K_A` bit 0 = no new line after, bit 1 = start with the buffer's text → X = `K_A` = length, `K_B` = CR or ESC; a rejected buffer gives length 0 and `K_B` = 0. The cursor shows while editing and is left as the caller had set it (`ESC C`) |

@@ -1023,7 +1023,8 @@ fs_chksec:
 
 ; fs_sz <- size of the file whose first sector is fs_s, fs_nsec <- the
 ; number of sectors that can be read: the walk stops at a bad sector
-; number, a free sector or a sector seen before (a loop)
+; number, a free sector or a sector seen before (a loop).  X <- 1 if the
+; chain ended properly ($FF), 0 if it is broken
 fs_size:
         STI fs_sz, 0
         STI fs_sz+1, 0
@@ -1063,6 +1064,8 @@ fs_size:
             ST fs_s
             DECM fs_u
         WHILENZ
+        LD fs_s
+        EQI $FF
         RET
 
 ; ============================================================================
