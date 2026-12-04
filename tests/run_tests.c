@@ -216,6 +216,12 @@ static const ImageCase image_cases[] = {
        the root, they do not stop the file system from working */
     {"dir_loop", "--file /a/b/x=" T "img_notes.txt",
      BOOT "\"ls\\rmkdir /c\\rls\\r\"", NULL, "10042=03"},
+    /* k_exec reuses the code RAM for the program it loaded last; the
+       monitor makes it load the file again */
+    {"exec_cache", "--file /bin/cnt=" IMAGE_DIR "/count.asm",
+     BOOT "\"cnt\\rcnt\\r\"", NULL, NULL},
+    {"exec_cache_mon", "--file /bin/cnt=" IMAGE_DIR "/count.asm",
+     BOOT "\"cnt\\rcnt\\rmon\\ro\\rcnt\\r\"", NULL, NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */

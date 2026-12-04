@@ -244,6 +244,23 @@ run without loading the application area:
   `/bin`;
 - **the text and binary editors, the viewer, and the native assembler.**
 
+**Loading programs.** `k_exec` copies a program from its file into the code
+RAM at its load address and runs it. It records which file-table entry it
+copied (the table's generation byte and the entry's slot) in two bytes of
+the code RAM, and when it runs that same entry again it skips the copy:
+running a program again is quick. The record is cleared at power-on (the
+code RAM is reloaded from the flash), whenever the monitor starts (it may
+load code), and by `format`; copying another program replaces it. A file
+that changes gets a new entry, since entries are never rewritten, so a
+changed program is always copied. So:
+- a program that changes its own code (`SCM`) finds those changes when it
+  runs again, unless the monitor or another program ran in between;
+- the code RAM past the end of a program keeps whatever was there;
+- the generation byte wraps after 256 compactions of the file table, so a
+  different program that lands in the same slot after a multiple of 256
+  compactions would not be copied. In practice this needs tens of
+  thousands of file writes between two runs.
+
 ## 5. The monitor
 
 The monitor is a recovery console in the protected core. It writes straight
