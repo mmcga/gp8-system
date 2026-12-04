@@ -270,4 +270,47 @@ theorem repair_ok (g : Flash) (hr : Repairable g) : Inv (repair g) ∧ view (rep
     obtain ⟨hw', hh⟩ := mem_of_winner hw
     exact ⟨(kch w hw' hh.1).1, sec2 w hw' hh.1⟩
 
+/-! ## Repairable states from a well-formed one -/
+
+/-- A flash is repairable if each of its live, not superseded slots reads
+the chain of a different live slot of a well-formed flash `f` (`src`),
+whose sectors are unchanged, and it has no allocated sector `f` lacks. -/
+theorem repairable_map {f g : Flash} (hinv : Inv f) (src : Nat → Nat)
+    (hsrc : ∀ i, i < nSlots → live g i → superseded g i = false →
+      src i < nSlots ∧ live f (src i) ∧ (g.slots i).first = (f.slots (src i)).first)
+    (hinj : ∀ i j, i < nSlots → j < nSlots → live g i → live g j →
+      superseded g i = false → superseded g j = false → src i = src j → i = j)
+    (hsec : ∀ i, i < nSlots → live g i → superseded g i = false →
+      ∀ s ∈ chainOf f (src i), g.secs s = f.secs s)
+    (halloc : ∀ s, (g.secs s).alloc = true → (f.secs s).alloc = true) : Repairable g := by
+  have ch : ∀ i, i < nSlots → live g i → superseded g i = false →
+      chainOf g i = chainOf f (src i) ∧
+        ChainOk g.secs (g.slots i).first (chainOf f (src i)) := by
+    intro i hi hl hs
+    obtain ⟨h1, h2, h3⟩ := hsrc i hi hl hs
+    have c := chainOk_frame (hinv.chain (src i) h1 h2).1 (hsec i hi hl hs)
+    rw [← h3] at c
+    exact ⟨walk_of_chainOk c (walk_length _ _ _), c⟩
+  refine ⟨?_, ?_, ?_⟩
+  · intro i hi hl hs
+    obtain ⟨c1, c2⟩ := ch i hi hl hs
+    obtain ⟨h1, h2, -⟩ := hsrc i hi hl hs
+    rw [c1]
+    refine ⟨c2, (hinv.chain (src i) h1 h2).2, fun s hm => ?_⟩
+    rw [hsec i hi hl hs s hm]
+    exact hinv.finished (src i) h1 h2 s hm
+  · intro i j hi hj hli hlj hsi hsj hij s hs
+    rw [(ch i hi hli hsi).1] at hs
+    rw [(ch j hj hlj hsj).1]
+    obtain ⟨a1, a2, -⟩ := hsrc i hi hli hsi
+    obtain ⟨b1, b2, -⟩ := hsrc j hj hlj hsj
+    exact hinv.disjoint _ _ a1 b1 a2 b2 (fun e => hij (hinj i j hi hj hli hlj hsi hsj e)) s hs
+  · intro s hs
+    exact hinv.range s (halloc s hs)
+
+/-- A well-formed flash is repairable (and the repair has nothing to do). -/
+theorem Inv.repairable {f : Flash} (hinv : Inv f) : Repairable f :=
+  repairable_map hinv id (fun _ hi hl _ => ⟨hi, hl, rfl⟩) (fun _ _ _ _ _ _ _ _ e => e)
+    (fun _ _ _ _ _ _ => rfl) (fun _ h => h)
+
 end GpFs

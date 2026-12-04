@@ -41,14 +41,14 @@ theorem view_slot_frame {f g : Flash} (j : Nat) (hsec : g.secs = f.secs)
     simp [fileAt, contents, hsl i hij, hsec]
 
 /-- `newEntry` is its fields, then the state. -/
-theorem newEntry_split (j x parent : Nat) (name : String) (first : Option Nat) :
-    ∃ E0, newEntry j x parent name first = E0 ++ [.live j] ∧ ∀ p ∈ E0, ∃ fl, p = .field j fl := by
+theorem newEntry_split (j x parent : Nat) (ty : FType) (name : String) (first : Option Nat) :
+    ∃ E0, newEntry j x parent ty name first = E0 ++ [.live j] ∧ ∀ p ∈ E0, ∃ fl, p = .field j fl := by
   cases first with
   | none =>
-    exact ⟨[.field j (.id x), .field j (.parent parent), .field j (.type .file), .field j (.name name)],
+    exact ⟨[.field j (.id x), .field j (.parent parent), .field j (.type ty), .field j (.name name)],
       rfl, by intro p hp; simp at hp; rcases hp with rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩⟩
   | some s =>
-    exact ⟨[.field j (.id x), .field j (.parent parent), .field j (.type .file), .field j (.first s),
+    exact ⟨[.field j (.id x), .field j (.parent parent), .field j (.type ty), .field j (.first s),
         .field j (.name name)],
       rfl, by intro p hp; simp at hp; rcases hp with rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩⟩
 
@@ -70,13 +70,13 @@ theorem run_fields (g : Flash) (j : Nat) (ps : List Prim) (h : ∀ p ∈ ps, ∃
     rw [run_cons, h3, a3]
 
 /-- The new entry's slot, written into an unused slot. -/
-theorem newEntry_slot (g : Flash) (j x p : Nat) (n : String) (first : Option Nat)
+theorem newEntry_slot (g : Flash) (j x p : Nat) (ty : FType) (n : String) (first : Option Nat)
     (hj : g.slots j = {}) :
-    (run g (newEntry j x p n first)).slots j =
-      { state := .live, id := some x, parent := some p, type := some .file, first := first,
+    (run g (newEntry j x p ty n first)).slots j =
+      { state := .live, id := some x, parent := some p, type := some ty, first := first,
         name := some n } ∧
-    (∀ i, i ≠ j → (run g (newEntry j x p n first)).slots i = g.slots i) ∧
-    (run g (newEntry j x p n first)).secs = g.secs := by
+    (∀ i, i ≠ j → (run g (newEntry j x p ty n first)).slots i = g.slots i) ∧
+    (run g (newEntry j x p ty n first)).secs = g.secs := by
   cases first with
   | none =>
     refine ⟨by simp [newEntry, run, apply, Prim.sec, Prim.slot, Prim.onSlot, Slot.set, upd, hj],
@@ -130,8 +130,8 @@ theorem replace_atomic (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
   have hv1 : view g1 = view f :=
     view_frame hinv g1sl (fun i' hi' hl s hs => g1o s (live_out i' hi' hl s hs))
   -- 2. the new entry
-  obtain ⟨n1, n2, n3⟩ := newEntry_slot g1 j x P N first (by rw [g1sl, hslot])
-  generalize hg2 : run g1 (newEntry j x P N first) = g2 at n1 n2 n3
+  obtain ⟨n1, n2, n3⟩ := newEntry_slot g1 j x P .file N first (by rw [g1sl, hslot])
+  generalize hg2 : run g1 (newEntry j x P .file N first) = g2 at n1 n2 n3
   have hfi : fileAt f i = ⟨P, N, .file, contents f (f.slots i).first⟩ := by
     subst hP hN; simp [fileAt, hfile]
   -- the files after the entry is live: x is the new data, the others as before
@@ -285,7 +285,7 @@ theorem replace_atomic (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
       rw [hcw] at hs
       exact e2 s (hinv.disjoint w i hw' hi hh.1 hx.1 hwi s hs)
   -- the RESET point
-  obtain ⟨E0, hE, hE0⟩ := newEntry_split j x P N first
+  obtain ⟨E0, hE, hE0⟩ := newEntry_split j x P .file N first
   rw [run_take_append]
   split
   · rw [run_take_append]
@@ -317,7 +317,7 @@ theorem replace_atomic (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
     · -- the old entry killed
       right
       rw [run_append, hg1, hg2]
-      rcases Nat.eq_zero_or_pos (k - ((writeChain pairs) ++ newEntry j x P N first).length) with h0 | h0
+      rcases Nat.eq_zero_or_pos (k - ((writeChain pairs) ++ newEntry j x P .file N first).length) with h0 | h0
       · rw [h0]; simp only [List.take_zero, run_nil]; exact hv2
       · rw [List.take_of_length_le (by simp only [List.length_singleton]; omega), hg3]; exact hv3
   · -- the old sectors erased
@@ -388,9 +388,9 @@ theorem replace_repair (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
     by_cases hm : s ∈ pairs.map Prod.fst
     · exact Or.inr hm
     · exact Or.inl (by rw [← g1o s hm]; exact hs)
-  obtain ⟨n1, n2, n3⟩ := newEntry_slot g1 j x P N first (by rw [g1sl, hslot])
-  generalize hg2 : run g1 (newEntry j x P N first) = g2 at n1 n2 n3
-  obtain ⟨E0, hE, hE0⟩ := newEntry_split j x P N first
+  obtain ⟨n1, n2, n3⟩ := newEntry_slot g1 j x P .file N first (by rw [g1sl, hslot])
+  generalize hg2 : run g1 (newEntry j x P .file N first) = g2 at n1 n2 n3
+  obtain ⟨E0, hE, hE0⟩ := newEntry_split j x P .file N first
   -- after the entry is live: slot i live or dead, the old sectors (some) erased
   have new_ok : ∀ (h : Flash) (m : Nat), h.secs = g1.secs →
       (∀ i', i' ≠ i → h.slots i' = g2.slots i') →
@@ -546,7 +546,7 @@ theorem replace_repair (f : Flash) (hinv : Inv f) (x i j : Nat) (pairs : List (N
           simpa using this
     · -- the old entry killed
       rw [run_append, hg1, hg2]
-      rcases Nat.eq_zero_or_pos (k - ((writeChain pairs) ++ newEntry j x P N first).length) with h0 | h0
+      rcases Nat.eq_zero_or_pos (k - ((writeChain pairs) ++ newEntry j x P .file N first).length) with h0 | h0
       · rw [h0]
         have := new_ok g2 0 n3 (fun _ _ => rfl) (Or.inl (by rw [n2 i (by omega), g1sl]; exact hx.1))
           (by rw [n2 i (by omega), g1sl]) (by rw [n2 i (by omega), g1sl])

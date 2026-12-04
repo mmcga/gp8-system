@@ -16,8 +16,10 @@ it. This model keeps that discipline and leaves out the bit patterns:
 * `Prim` is one write the kernel makes, and `run` applies a list of them.
   A RESET after the k-th write leaves `run f (ops.take k)`.
 
-The model has one table (compaction comes later). A data byte of `0xFF`
-counts as written once its marker is, as the kernel measures it.
+This is one table; `Fs.Compact` adds the second table sector and
+compaction, and shows that every other update is a write through the
+table mounting uses. A data byte of `0xFF` counts as written once its
+marker is, as the kernel measures it.
 -/
 
 namespace GpFs

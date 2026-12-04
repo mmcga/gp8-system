@@ -4,6 +4,9 @@ import Gp8.Fs.Inv
 import Gp8.Fs.Ops
 import Gp8.Fs.Repair
 import Gp8.Fs.Replace
+import Gp8.Fs.Delete
+import Gp8.Fs.Rename
+import Gp8.Fs.Compact
 
 /-!
 # GPFS crash safety
@@ -19,8 +22,18 @@ the states the update is allowed to leave.
 | `Fs.Inv` | A well-formed file system (`Inv`), and `view_frame` |
 | `Fs.Ops` | The writes of an update, in the kernel's order; a written chain |
 | `Fs.Repair` | The repair after a RESET; `repair_ok` |
-| `Fs.Replace` | `replace_atomic`, `replace_repair`: replacing a file, and the repair after a RESET in it |
+| `Fs.Replace` | `replace_atomic`, `replace_repair`, `replace_crash`: replacing a file |
+| `Fs.Delete` | `delete_atomic`, `delete_repair`, `delete_crash`: deleting a file |
+| `Fs.Rename` | `rename_atomic`, `rename_repair`, `rename_crash`: renaming or moving a file |
+| `Fs.Compact` | The two table sectors (`Disk`); `runD_active`: updates go through the active table; `compact_atomic`, `compact_done`: compaction |
+
+Each `*_crash` theorem has the same shape: from a well-formed file system
+(`Inv`), a RESET after any number of the update's writes, followed by the
+repair, leaves a well-formed file system in which every file reads as
+before the update or as after it, and nothing else.
 
 The model is hand-transcribed from the assembly: the theorems are about the
-order of writes the kernel makes, not about its machine code.
+order of writes the kernel makes, not about its machine code. Not modelled
+yet: writing a new file (the repair's finishing of a last sector without a
+count), and a check of the model against the kernel's RESET tests.
 -/

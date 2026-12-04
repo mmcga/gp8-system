@@ -15,6 +15,11 @@ The kernel's writes, in its order (`kernel/fs.asm`):
 * `replaceOps`: `f_close` of a file opened to replace an existing one
   (`fs_commit`): the new contents, the new entry (with the old one's id,
   parent and name), then the old entry killed, then its sectors erased.
+* `deleteOps`: `f_delete` (`sys_fdelete`): the entry killed, then its
+  sectors erased (`fs_freechain`).
+* `renameOps`: `f_rename` (`sys_frename`): a new entry with the old one's
+  id, type and first sector and the new parent and name, then the old
+  entry killed.
 -/
 
 namespace GpFs
@@ -33,9 +38,9 @@ def writeChain : List (Nat × List Byte) → List Prim
   | (s, d) :: rest => .alloc s :: secBytes s d ++ writeRest s d rest
 
 /-- `fs_newent`: the new entry's fields, then its state. A file with no
-data has first sector `0xFF`, which programs nothing. -/
-def newEntry (j x parent : Nat) (name : String) (first : Option Nat) : List Prim :=
-  [.field j (.id x), .field j (.parent parent), .field j (.type .file)] ++
+data, or a directory, has first sector `0xFF`, which programs nothing. -/
+def newEntry (j x parent : Nat) (ty : FType) (name : String) (first : Option Nat) : List Prim :=
+  [.field j (.id x), .field j (.parent parent), .field j (.type ty)] ++
     (match first with
      | some s => [.field j (.first s)]
      | none => []) ++
@@ -45,8 +50,17 @@ def newEntry (j x parent : Nat) (name : String) (first : Option Nat) : List Prim
 contents in `pairs`, its new entry in slot `j`. -/
 def replaceOps (i j x parent : Nat) (name : String) (pairs : List (Nat × List Byte))
     (old : List Nat) : List Prim :=
-  writeChain pairs ++ newEntry j x parent name (pairs.head?.map Prod.fst) ++ [.kill i] ++
+  writeChain pairs ++ newEntry j x parent .file name (pairs.head?.map Prod.fst) ++ [.kill i] ++
     old.map .erase
+
+/-- `f_delete` of the entry in slot `i`, whose chain is `old`. -/
+def deleteOps (i : Nat) (old : List Nat) : List Prim := .kill i :: old.map .erase
+
+/-- `f_rename` of file `x` (in slot `i`, of type `ty`, from sector
+`first`) to `parent` and `name`, its new entry in slot `j`. -/
+def renameOps (i j x parent : Nat) (ty : FType) (name : String) (first : Option Nat) :
+    List Prim :=
+  newEntry j x parent ty name first ++ [.kill i]
 
 /-! ## What the writes do to sectors -/
 
