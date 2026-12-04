@@ -417,7 +417,10 @@ static int alloc_sector(Gpfs *fs)
 static bool add(Gpfs *fs, int parent, const char *name, int type, int first)
 {
     size_t len = strlen(name);
-    if (len < 1 || len > GPFS_NAMELEN || strchr(name, '/'))
+    bool bad = len < 1 || len > GPFS_NAMELEN || strchr(name, '/');
+    for (size_t i = 0; i < len; i++)        /* as the kernel: '!' to '~' */
+        bad |= (uint8_t)name[i] < 0x21 || (uint8_t)name[i] > 0x7E;
+    if (bad)
         return fail(fs, "bad name %s", name);
     int slot = free_slot(fs);
     if (slot < 0)

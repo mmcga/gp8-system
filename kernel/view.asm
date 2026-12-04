@@ -703,6 +703,34 @@ vw_disrow:
         VOUTI 'K'
         RET
 
+; X, vw_ch <- vw_ch as text shows it: TAB a space, CR nothing (0, which the
+; console ignores), other control codes and $7F-$FF '.'
+vw_safe:
+        LD vw_ch
+        EQI CR
+        IFNZ
+            CLR
+            ST vw_ch
+            RET
+        ENDIF
+        LD vw_ch
+        EQI TAB
+        IFNZ
+            STI vw_ch, ' '
+        ENDIF
+        LD vw_ch
+        LTI $20
+        PSH
+        LD vw_ch
+        GTI $7E
+        POPY
+        BOR
+        IFNZ
+            STI vw_ch, '.'
+        ENDIF
+        LD vw_ch
+        RET
+
 ; a text row from vw_pos (shown when vw_draw = 1): up to 32 characters,
 ; ended by LF (consumed) or the end; a full row swallows a directly
 ; following LF.  vw_pos ends at the next row's start.
@@ -723,22 +751,7 @@ vw_row:
             BNZ .next           ; CR: not shown
             LD vw_draw
             IFNZ
-                LD vw_ch        ; control codes and $7F-$FF: '.', TAB: ' '
-                EQI TAB
-                IFNZ
-                    STI vw_ch, ' '
-                ENDIF
-                LD vw_ch
-                LTI $20
-                PSH
-                LD vw_ch
-                GTI $7E
-                POPY
-                BOR
-                IFNZ
-                    STI vw_ch, '.'
-                ENDIF
-                LD vw_ch
+                CALL vw_safe
                 VOUT
             ENDIF
             INCM vw_col
@@ -1450,25 +1463,23 @@ vw_inline:
             FOREVER
             RET
         ENDIF
-        LD vw_h
-        EQI $FF
-        IFNZ                    ; the capture buffer
-            LDX CON_BANK
-            SBK
-            CALL con_dumpcap
-            LDX VIEW_BANK
-            SBK
-            RET
-        ENDIF
-        STI vw_pos, 0           ; a file: its bytes as they are
-        STI vw_pos+1, 0
-        STI vw_pos+2, 0
-        STI vw_ch, LF
+        STI vw_pos, 0           ; a file or the capture buffer: its lines,
+        STI vw_pos+1, 0         ; their bytes shown as in the viewer, so
+        STI vw_pos+2, 0         ; that none moves the cursor or starts an
+        STI vw_ch, LF           ; escape sequence
         DO
             CALL vw_eof
             BREAKNZ
             CALL vw_get
             ST vw_ch
+            LD vw_err           ; a damaged file: stop where it breaks
+            BREAKNZ
+            LD vw_ch
+            EQI LF
+            IFZ
+                CALL vw_safe
+            ENDIF
+            LD vw_ch
             VOUT
         FOREVER
         LD vw_ch                ; end the last line

@@ -307,7 +307,11 @@ run without loading the application area:
   `cat`, `more`/`view`, `xd`, `dis`, `os`, `run`, `format`, `mon`, `cls`
   and `help`, which shows the text in `/bin/help.txt` as `cat` would;
 - **the viewer,** behind `more`, `xd`, `dis` and the scrolling of long
-  command output.
+  command output. `cat` and `help`, and the listings of `ls` and `pwd`,
+  print in place what fits above the prompt; there, as in the
+  viewer, a control byte or a byte from `0x7F` up shows as `.`, TAB as a
+  space and CR not at all, so a file's bytes or a name cannot move the
+  cursor, clear the screen or send an escape sequence.
 
 **The console.** Output through the system calls takes the same bytes as
 the display (isa.md §9.2), with these differences: text that goes below the
@@ -427,7 +431,7 @@ target of a compaction. A table is 128 slots of 32 bytes:
 | 3 | Type: 1 file, 2 directory |
 | 4 | First data sector; `0xFF` for an empty file or a directory |
 | 5–7 | Reserved, `0xFF` |
-| 8–19 | Name: 1–12 bytes, padded with NUL; no `/` |
+| 8–19 | Name: 1–12 bytes from `!` to `~` (`0x21`–`0x7E`), padded with NUL; no `/` |
 | 20–31 | Reserved, `0xFF` |
 
 The root has id 0 and no entry. Entries are appended in the first free slot,

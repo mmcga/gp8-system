@@ -186,6 +186,8 @@ static const ImageCase image_cases[] = {
     {"full", SYS "--file /filler=" T "img_sysfiller.bin", BOOT "\"cp /filler /x\\rls\\r\"", NULL, NULL},
     {"over", "--file /over=" T "img_over.bin", NULL, NULL, NULL},
     {"badname", "--file /abcdefghijklm=" T "img_notes.txt", NULL, NULL, NULL},
+    /* a name byte below '!' (here a space), as the kernel refuses it */
+    {"badchar", "--file \"/a b=" T "img_notes.txt\"", NULL, NULL, NULL},
     {"outside", "--file /bin/low=" IMAGE_DIR "/low.asm", NULL, NULL, NULL},
     /* A program cannot have a system call write into or read from a kernel
        bank by selecting it: k_readln into the shell's bank 61, and f_write
@@ -375,6 +377,13 @@ static const ImageCase image_cases[] = {
     /* The monitor's help text is the OS's; without the OS, h says so */
     {"mon_help", "", BOOT "\"mon\\rh\\r\"", NULL, NULL},
     {"mon_help_noos", "", BOOT "\"mon\\re 1000\\rh\\r\"", NULL, NULL},
+    /* cat and ls show a control byte, and $7F-$FF, as the viewer does:
+       '.', TAB a space, CR nothing; so a file's bytes, or a name from a
+       host-built image (dx, its x made 0C, FF), cannot move the cursor, clear
+       the screen or define a glyph (the shell before this sent them to
+       the console as they were) */
+    {"ctrl", "--file /c=" T "img_ctrl.txt --file /dx=" T "img_notes.txt",
+     BOOT "\"cat /c\\rls\\r\"", NULL, "10069=0C"},
     /* The shell's help is /bin/help.txt, shown as cat shows a file */
     {"help", SYS, BOOT "\"help\\r\"", NULL, NULL},
     {"help_missing", "", BOOT "\"help\\r\"", NULL, NULL},
@@ -939,6 +948,11 @@ static void make_image_inputs(void)
         {"img_fill.txt", 115, 7, "touch t"},
         {"img_notes_zz.txt", 0, 0, "ZZGP-8 notes\nfirst line\nsecond line\n"},
         {"img_zz.txt", 0, 0, "ZZ\n"},
+        /* control bytes: ESC Y 1 5, CR, BS, TAB, a glyph defined (ESC D
+           $80 and 8 rows), $80 and $7F */
+        {"img_ctrl.txt", 0, 0,
+         "ok\x1b" "Y\x01\x05" "X\rY\bZ\tT\x1b" "D\x80\x0f\x0f\x0f\x0f\x0f\x0f\x0f\x0f"
+         "\x80\x7f\n"},
         {"img_fill80.bin", 80 * 3580, 4, NULL},
         {"img_native.asm", 0, 8, IMAGE_DIR "/native.s"},  /* for gp8fs */
     };

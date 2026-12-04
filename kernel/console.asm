@@ -39,7 +39,6 @@ EL_MAX    = 47                  ; longest line k_edline edits
         .var con_cap            ; 1: capturing
         .var con_cpos, 2        ; capture: bytes so far
         .var con_covf           ; capture: overflowed
-        .var con_dpos, 2        ; con_dumpcap: position
         .var con_i              ; row / column scratch
         .var con_j
         .var con_k
@@ -599,30 +598,6 @@ con_capon:
 
 con_capoff:
         STI con_cap, 0
-        RET
-
-; print the captured bytes on the screen
-con_dumpcap:
-        STI con_cap, 0
-        STI con_dpos, 0
-        STI con_dpos+1, 0
-        DO
-            LD2 con_dpos, con_cpos
-            EQU
-            PSH
-            LD2 con_dpos+1, con_cpos+1
-            EQU
-            POPY
-            AND
-            BREAKNZ
-            MOVM con_i, con_dpos
-            MOVM con_k, con_dpos+1
-            CALL cap_addr
-            CALL scr_get
-            ST con_ch
-            CALL con_byte
-            INC16 con_dpos
-        FOREVER
         RET
 
 ; ============================================================================

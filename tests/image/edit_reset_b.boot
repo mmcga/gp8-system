@@ -8,6 +8,6 @@
 |*program stopped by RESET       |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=3FB5 A=03 B=84 SEL=A DEPTH=2 instructions=634032
+state=EXECUTE/WAIT PC=3F62 A=03 B=84 SEL=A DEPTH=2 instructions=634032
 waiting for input (INP) and no more input queued
 exit 3
