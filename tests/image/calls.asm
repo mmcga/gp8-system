@@ -5,7 +5,7 @@
 ; strings and buffers are in bank 5's window. After the call it reads back
 ; BANK, SEL and the flash byte at 0x0000 (0x2B, the kernel's first byte, in
 ; page 0), and prints the call's address with a letter for each it got
-; wrong: B (BANK), S (SEL), P (PAGE).
+; wrong: B (BANK), S (SEL), P (PAGE), D (stack depth).
 ; k_exit and k_exec do not return and are not called.
 ;
 ; Input, typed after "ca": "x" (k_getc), "ab" CR (k_readln), "cd" CR
@@ -26,6 +26,8 @@ R_ID  = $C2                     ; the call (2 bytes)
 R_BK  = $C4                     ; BANK, SEL and the byte read back
 R_SL  = $C5
 R_PG  = $C6
+R_SP  = $C7                     ; the stack depth (low byte) after the call
+R_BASE = $C8                    ; ... and before it
 
 .macro PRE                      ; bank 5, page 5, SEL 1 (SEL is 0 here)
         LDX 5
@@ -36,6 +38,8 @@ R_PG  = $C6
 .endm
 
 .macro POST call                ; read back, then bank 0, page 0, SEL 0
+        SPL                     ; the depth, before anything is pushed
+        PSH
         GBK
         PSH
         CLR                     ; X <- A: 1 with SEL 1
@@ -60,6 +64,8 @@ R_PG  = $C6
         ST R_SL
         POP
         ST R_BK
+        POP
+        ST R_SP
         STI R_ID, lo(\call)
         STI R_ID+1, hi(\call)
         CALL check
@@ -72,6 +78,8 @@ R_PG  = $C6
 .endm
 
 main:
+        SPL
+        ST R_BASE
         BANK 5
         PATH P_T, 't'
         PATH P_U, 'u'
@@ -252,8 +260,13 @@ main:
 ; after a call that got any of them wrong, print its address and a letter
 ; for each: B (BANK not 5), S (SEL not 1), P (PAGE not 0), then a space
 check:
+        LD2 R_SP, R_BASE
+        EQU
+        PSH
         LD R_BK
         EQI 5
+        POPY
+        AND
         PSH
         LD R_SL
         EQI 1
@@ -283,6 +296,11 @@ check:
             EQI $2B
             IFZ
                 KPUTI 'P'
+            ENDIF
+            LD2 R_SP, R_BASE
+            EQU
+            IFZ
+                KPUTI 'D'
             ENDIF
             KPUTI ' '
         ENDIF
