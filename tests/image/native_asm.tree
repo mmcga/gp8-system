@@ -1,18 +1,18 @@
 bin/
   asm  6728
-  cp  1062
-  df  806
+  cp  1074
+  df  811
   edit  6801
   help.txt  850
   hexedit  6801
-  mv  679
-  recv  837
-  touch  696
-  write  747
+  mv  709
+  recv  867
+  touch  726
+  write  806
 h  66
 src/
   t.s  909
 exit 0
 12 files, 2 directories, 15 sectors in use: no damage
 exit 0
-file system checksum F307CA8F
+file system checksum FCFF0D9B

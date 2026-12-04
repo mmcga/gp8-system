@@ -3,16 +3,16 @@ abcdefghijkl/
     abcdefghijkl/
 bin/
   asm  6728
-  cp  1062
-  df  806
+  cp  1074
+  df  811
   edit  6801
   help.txt  850
   hexedit  6801
-  mv  679
-  recv  837
-  touch  696
-  write  747
+  mv  709
+  recv  867
+  touch  726
+  write  806
 exit 0
 10 files, 4 directories, 13 sectors in use: no damage
 exit 0
-file system checksum 631A0EF7
+file system checksum 64E456AF

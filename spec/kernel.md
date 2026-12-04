@@ -119,8 +119,15 @@ is *rejected* when:
 - it lies in bank 1's window, which shows the common area, and ends above
   `0xEF`;
 - it lies in the window of any other bank except 0, 2–55, 128–254, and the
-  shell's bank 61 for the OS's own calls. That rules out the kernel banks,
-  the framebuffer and the media registers.
+  shell's bank 61 for the OS's own calls (while no program runs:
+  `K_RUN` = 0). That rules out the kernel banks, the framebuffer and the
+  media registers.
+
+The calls that read the caller's RAM above `0x7F` (the file-system calls,
+for paths, `f_write`, `f_puts` and `k_exec`'s arguments; `k_script`) refuse
+a program's call made with BANK set to a kernel bank (56–63 or 255) with
+`E_RANGE`, and read nothing: a program cannot read those banks itself, and
+a call does not read them for it.
 
 A call that rejects a buffer returns `E_RANGE`, except the calls that return
 a length: `k_readln` and `k_edline` return length 0 with `K_B` = 0, and
@@ -157,7 +164,7 @@ Paths are NUL-terminated strings of at most 39 characters; names have at most
 | `0x1010` | `f_open` | `K_P` = path, `K_A` = mode (0 read, 1 write) → `K_B` = handle. Writing an existing file writes new contents that replace the old ones when the handle is closed; until then the file keeps its old contents, and it cannot be opened again (`E_BUSY`) |
 | `0x1018` | `f_close` | `K_A` = handle. Closing a file opened to replace it puts the new contents in place; `E_NOSPC` if the file table has no room for that, and the file keeps its old contents |
 | `0x1020` | `f_getc` | `K_A` = handle → X = `K_A` = byte, `K_B` = status (0, `E_EOF` or an error) |
-| `0x1028` | `f_putc` | `K_A` = handle, `K_B` = byte |
+| `0x1028` | `f_putc` | `K_A` = handle, `K_B` = byte. A write that finds the disk full returns `E_NOSPC`. For a file opened to replace an existing one, the new contents are then dropped and the handle closed (a later `f_close` returns `E_BADF`): the file keeps its old contents. A new file stays open with what was written. The same holds for `f_puts` and `f_write` |
 | `0x1030` | `f_gets` | `K_A` = handle, `K_P` = buffer, `K_B` = maximum → X = `K_A` = length, `K_B` = status (`E_EOF` only when nothing was read). A line ends at LF, CR is dropped, NUL is added; the rest of a long line is skipped, with `K_N` = 1 |
 | `0x1038` | `f_delete` | `K_P` = path of a file or an empty directory |
 | `0x1040` | `f_rename` | `K_P` = old path, `K_N` = new path (renames or moves) |

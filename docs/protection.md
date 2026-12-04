@@ -117,8 +117,9 @@ the machine. spec/kernel.md §3 describes the interface.
 **Space.** The core (`0x0000`–`0x0FFF`) must keep working without the
 OS. Moving the monitor's help text to the OS (`OS_HELP`) and the `CALL`
 macro's use of `CAL` left it 560 bytes free; the entry, the program start,
-the hook's gate and `k_putsi` under `SYS` took 400 of them, and 160 are
-left.
+the hook's gate and `k_putsi` under `SYS` took 400 of them, and refusing a
+program's kernel bank (the shell's bank 61 in `u_chkbuf`, `u_callbank`) 32
+more; 128 are left.
 
 The system area is `0x1000`–`0x5FFF` and programs get `0x6000`–`0xFFFF`,
 40KiB: what moving the tools to `/bin` freed, and `CAL`, went to programs.
@@ -126,7 +127,8 @@ The fault report took 256 bytes of the OS, the mount's damage checks
 (spec/kernel.md §6.3) 256 more and `f_read`/`f_write` about 110; turning the viewer's constant output
 and the file calls' prologue into calls won back 350, and checksums took
 392 (with the viewer's report of a damaged file), and capping a sector's
-count at 3580 68 more; it has 77 left.
+count at 3580 68 more, and refusing a program's kernel bank for reads and
+keeping a replaced file when the disk fills 60; it has 17 left.
 
 ## What the Lean model proves
 

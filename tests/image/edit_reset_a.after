@@ -1,18 +1,18 @@
 .edit.tmp  11
 bin/
   asm  6728
-  cp  1062
-  df  806
+  cp  1074
+  df  811
   edit  6801
   help.txt  850
   hexedit  6801
-  mv  679
-  recv  837
-  touch  696
-  write  747
+  mv  709
+  recv  867
+  touch  726
+  write  806
 n  34
 exit 0
 unfinished: /.edit.tmp: last sector 32 has no count (repaired on the next write)
 12 files, 1 directory, 15 sectors in use: no damage
 exit 0
-file system checksum B137FC8B
+file system checksum 54C71CDF

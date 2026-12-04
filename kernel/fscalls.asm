@@ -60,8 +60,13 @@
         JP sys_filewrite
 
 ; X <- 0 if K_A is a handle open for writing (H_WRITE, H_REPL), else
-; the error: no file system, a bad handle, not open for writing
+; the error: a program's kernel bank (u_callbank: f_write and f_puts read
+; the caller's RAM), no file system, a bad handle, not open for writing
 fs_wrhandle:
+        CALL u_callbank
+        IFNZ
+            RET
+        ENDIF
         LD fs_ok
         IFZ
             LDX E_NOFS
@@ -130,6 +135,11 @@ sys_script:
         SPG
         GBK
         ST K_SAVBANK
+        CALL u_callbank         ; a program's kernel bank: refused
+        IFNZ
+            ST K_A
+            RET
+        ENDIF
         STI K_T0, sc_path
         DO
             LD K_SAVBANK
@@ -418,16 +428,21 @@ sys_fclose:
 fs_enter:
         GBK
         ST K_SAVBANK
+        CALL u_callbank         ; E_RANGE: a program's kernel bank
+        PSH
         LDX FS_BANK
         SBK
-        LD fs_ok
-        IFNZ
-            RET
+        POP
+        IFZ
+            LD fs_ok
+            IFNZ
+                RET
+            ENDIF
+            LDX E_NOFS
         ENDIF
+        ST K_A
         POP                     ; (our return address)
         POP
-        LDX E_NOFS
-        ST K_A
 fs_leave:
         CLR
         SPG

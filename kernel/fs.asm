@@ -1376,7 +1376,8 @@ fs_wbyte:
         IFNZ                    ; empty file: first sector
             CALL fs_alloc
             IFNZ
-                RET
+                PSH             ; (the jump clobbers X)
+                JP fs_wfail
             ENDIF
             MOVM w_sec, fs_s
             LD w_mode
@@ -1397,7 +1398,8 @@ fs_wbyte:
             IFNZ
                 CALL fs_alloc   ; fs_s = new sector
                 IFNZ
-                    RET
+                    PSH
+                    JP fs_wfail
                 ENDIF
                 LD fs_s
                 PSH             ; new sector
@@ -1487,6 +1489,20 @@ fs_wbyte:
         ENDIF
         INC16 w_off
         CLR
+        RET
+
+; a write found the disk full (the error pushed).  New contents for an
+; existing file are erased and the handle closed, so the old contents stay
+; and f_close commits nothing (E_BADF).  A new file stays open as written.
+fs_wfail:
+        LD w_mode
+        EQI H_REPL
+        IFNZ
+            MOVM fs_s, w_first
+            CALL fs_freechain
+            STI w_mode, 0
+        ENDIF
+        POP
         RET
 
 ; K_A = handle number -> fs_h, w_blk (cached: the handle's state lives in

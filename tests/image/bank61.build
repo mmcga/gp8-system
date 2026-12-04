@@ -1,0 +1,4 @@
+tests/tmp/image_bank61.bin: 524288 bytes
+GPFS: /bin/b61
+GPFS free: 93 of 94 data sectors (325 KiB)
+exit 0

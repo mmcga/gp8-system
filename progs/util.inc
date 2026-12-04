@@ -144,17 +144,27 @@ u_closeall:
         ENDIF
         RET
 
-; a write into a new file failed (error K_A): close it and delete it, so
+; a write failed (error K_A).  A file being replaced the kernel has already
+; closed, with its old contents kept, so its f_close fails; a new file it
+; has left open as far as it was written: close and delete that one, so
 ; that no partial file is left behind
 u_fail1:                        ; the file u_w1
+        MOVM u_n, K_A
+        MOVM K_A, u_h1
+        STI u_h1, $FF
         MOVM K_P, u_w1
         J u_wfail
 u_fail2:                        ; the file u_w2
-        MOVM K_P, u_w2
-u_wfail:                        ; the file K_P
         MOVM u_n, K_A
+        MOVM K_A, u_h2
+        STI u_h2, $FF
+        MOVM K_P, u_w2
+u_wfail:                        ; handle K_A of the file K_P
+        KCALL f_close
+        IFZ
+            KCALL f_delete
+        ENDIF
         CALL u_closeall
-        KCALL f_delete
         MOVM K_A, u_n
 u_check:
         LD K_A

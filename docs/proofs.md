@@ -53,7 +53,7 @@ The project aims at three guarantees (README, "Roadmap").
 | `u_start`, `u_start_user` | Ustart | Starting a program enters user mode at its start with an empty kernel stack and the exit gate on its stack |
 | `isolation` | Isolation | Composed: from `u_start`, for every program and every cycle up to its first entry into the kernel, the kernel's code, stack and RAM are unchanged, and the entry reaches only `entryTarget` (the tick held off) |
 | `isolation_ticks` | Ticks | On the reference devices as they are, with the tick free to arrive between any two instructions: at every step of a program's run, the program or its hook is running with the kernel intact, or the kernel is handling a tick or the hook's return and will come back to one of those, or the program has entered the kernel for a reason of its own, with the kernel intact |
-| `u_chkbuf_safe` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write |
+| `u_chkbuf_safe`, `chkbuf_no_kernel_bank` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write; when a program calls, never in a kernel bank |
 | `tick_kernel` | Tick | The tick, interrupting the kernel, returns with every register and stack cell as they were, changing only the tick's cells |
 | `tick_from_user` | TickUser | The tick, interrupting a program with no hook, returns to it with every register and both stacks as they were |
 | `tick_hook`, `hook_return`, `hook_cycle` | TickUser, Hook | With a hook set, the handler enters the hook in user mode behind a gate; when the hook returns through it, the kernel returns to the interrupted instruction with A, B, BANK, SEL, PAGE and the kernel stack as they were, whatever the hook did |

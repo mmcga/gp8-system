@@ -1,15 +1,15 @@
 autoexec  1157
 bin/
   asm  6728
-  cp  1062
-  df  806
+  cp  1074
+  df  811
   edit  6801
   help.txt  850
   hexedit  6801
-  mv  679
-  recv  837
-  touch  696
-  write  747
+  mv  709
+  recv  867
+  touch  726
+  write  806
 t1  0
 t10  0
 t100  0
@@ -128,4 +128,4 @@ x  0
 exit 0
 126 files, 1 directory, 14 sectors in use: no damage
 exit 0
-file system checksum 1C7331AA
+file system checksum DEF4128E

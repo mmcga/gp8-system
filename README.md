@@ -125,8 +125,8 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     system call runs before it writes into its caller's RAM: for every
     start, length, bank and SEL it returns to its caller with the stack,
     SEL and BANK as they were, and it accepts a buffer only if every byte
-    of it is a cell a call may write: never an ABI cell and never a kernel
-    bank;
+    of it is a cell a call may write: never an ABI cell, and, when a
+    program calls, never a kernel bank (`chkbuf_no_kernel_bank`);
   - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
     mode at the program's start with the kernel stack empty and the exit
     gate on the program's stack;

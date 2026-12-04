@@ -1029,11 +1029,35 @@ u_chkbuf:
         ENDIF
         LD K_SAVBANK
         EQI SH_BANK
-        IFNZ
-            CLR                 ; the shell's own buffers
-            RET
+        IFNZ                    ; the shell's own buffers, for the OS's own
+            LD K_RUN            ; calls only: not while a program runs
+            IFZ
+                RET             ; (X = 0)
+            ENDIF
         ENDIF
         LDX E_RANGE
+        RET
+
+; X <- E_RANGE if a program made this call with a kernel bank selected
+; (56-63, 255), whose RAM it may not read; else 0.  The calls that read the
+; caller's RAM above $7F check it first.
+u_callbank:
+        LD K_RUN
+        IFNZ
+            LD K_SAVBANK
+            SUBI APP_BANKS
+            LTI 8
+            PSH
+            LD K_SAVBANK
+            EQI OSX_BANK
+            POPY
+            BOR
+            IFNZ
+                LDX E_RANGE
+                RET
+            ENDIF
+        ENDIF
+        CLR
         RET
 
 ; X, K_A <- FLASH[(K_B & 7) : K_P]

@@ -184,6 +184,20 @@ static const ImageCase image_cases[] = {
     {"over", "--file /over=" T "img_over.bin", NULL, NULL, NULL},
     {"badname", "--file /abcdefghijklm=" T "img_notes.txt", NULL, NULL, NULL},
     {"outside", "--file /bin/low=" IMAGE_DIR "/low.asm", NULL, NULL, NULL},
+    /* A program cannot have a system call write into or read from a kernel
+       bank by selecting it: k_readln into the shell's bank 61, and f_write
+       from the kernel's bank 63, are refused (the kernel before this took
+       both) */
+    {"bank61", "--file /bin/b61=" IMAGE_DIR "/bank61.asm", BOOT "\"b61\\rXYZ\\r\"", NULL, NULL},
+    {"readbank", "--file /bin/rb=" IMAGE_DIR "/readbank.asm", BOOT "\"rb\\rls\\r\"", NULL, NULL},
+    /* A write that finds the disk full leaves the file as it was: replacing
+       /n keeps its old contents, and a new /m is not left behind (the
+       kernel before this emptied /n at f_close, and `write` then deleted
+       it) */
+    {"replace_full", SYS "--file /n=" T "img_notes.txt --file /filler=" T "img_fill80.bin",
+     BOOT "\"write /n\\rZZ\\r.\\rls\\r\"", "/n=" T "img_notes.txt", NULL},
+    {"new_full", SYS "--file /n=" T "img_notes.txt --file /filler=" T "img_fill80.bin",
+     BOOT "\"write /m\\rZZ\\r.\\rls\\r\"", NULL, NULL},
     /* #4: when `write f` fails on a full disk, the shell deletes f, not the
        file named by what the typed line left where the name was; with any
        text, no partial file is left */

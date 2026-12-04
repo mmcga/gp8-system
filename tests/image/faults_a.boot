@@ -8,6 +8,6 @@
 |PC 0018  ADDR 0018              |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=3F68 A=03 B=84 SEL=A DEPTH=2 instructions=463542
+state=EXECUTE/WAIT PC=3FA4 A=03 B=84 SEL=A DEPTH=2 instructions=463666
 waiting for input (INP) and no more input queued
 exit 3

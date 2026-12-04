@@ -1,0 +1,17 @@
+bin/
+  asm  6728
+  cp  1074
+  df  811
+  edit  6801
+  help.txt  850
+  hexedit  6801
+  mv  709
+  recv  867
+  touch  726
+  write  806
+filler  286400
+n  34
+exit 0
+12 files, 1 directory, 94 sectors in use: no damage
+exit 0
+file system checksum CE44078E

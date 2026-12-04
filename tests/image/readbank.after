@@ -1,0 +1,7 @@
+bin/
+  rb  112
+leak  0
+exit 0
+2 files, 1 directory, 1 sector in use: no damage
+exit 0
+file system checksum C0A1DFBF
