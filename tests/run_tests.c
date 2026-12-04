@@ -1187,6 +1187,7 @@ int main(int argc, char **argv)
         run_kernel_case(&kernel_cases[i]);
     run_proof_code_check("Chkbuf.lean", "chkbuf", "u_chkbuf");
     run_proof_code_check("Entry.lean", "entry", "u_entry");
+    run_proof_code_check("Ustart.lean", "ustart", "u_start");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);
