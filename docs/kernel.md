@@ -129,8 +129,9 @@ and the proof rebuilt (`make lean`). The same holds for the kernel entry
 `u_entry` at `0x0080` and `lean/Gp8/Entry.lean` (`entryCode`); its targets
 (`uFault`, `uSethook`, `uBadcall`, `uRte`) are addresses in the proof, so a
 change that moves them needs them updated too. Likewise `u_start`
-(`lean/Gp8/Ustart.lean`, `ustartCode`) and the interrupt vector and `irq`
-(`lean/Gp8/Tick.lean`, `vectorCode` and `irqCode`).
+(`lean/Gp8/Ustart.lean`, `ustartCode`), the interrupt vector and `irq`
+(`lean/Gp8/Tick.lean`, `vectorCode` and `irqCode`), and `u_fault` up to its
+jump to `irq_hookret` (`lean/Gp8/Hook.lean`, `ufaultCode`).
 
 The file system's write order is modelled in `lean/Gp8/Fs/Ops.lean`
 (`createOps`, `replaceOps`, `deleteOps`, `renameOps`, and `compactOps` in

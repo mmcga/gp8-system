@@ -137,9 +137,10 @@ Some cases go further:
   `exec_badlink` and `exec_loop` show the damaged program or file named at
   boot.
 
-**Proved code.** `lean/Gp8/Chkbuf.lean`, `Entry.lean`, `Ustart.lean` and
-`Tick.lean` prove properties of `u_chkbuf`, `u_entry`, `u_start`, the
-interrupt vector and `irq` from copies of their bytes. The runner checks
+**Proved code.** `lean/Gp8/Chkbuf.lean`, `Entry.lean`, `Ustart.lean`,
+`Tick.lean` and `Hook.lean` prove properties of `u_chkbuf`, `u_entry`,
+`u_start`, the interrupt vector, `irq` and `u_fault` from copies of their
+bytes. The runner checks
 each copy, and the address it starts at, against `bin/kernel.bin` and
 `bin/kernel.lst` (`run_proof_code_check`). docs/proofs.md describes the
 proofs.

@@ -160,6 +160,12 @@ theorems into one statement about the whole machine: from `u_start`, for
 every program, every cycle up to its first entry into the kernel leaves
 the kernel's code, stack and RAM unchanged, and that entry reaches only
 `entryTarget`. That is guarantee 1 at the boundary between a program and
-the kernel, with the interrupt line held low; the tick interrupting a
-program, and what each call does after its slot, are still to be proved
-(docs/proofs.md).
+the kernel, with the interrupt line held low. `lean/Gp8/TickUser.lean`
+and `Hook.lean` prove the tick interrupting a program: with no hook the
+handler returns to it unchanged (`tick_from_user`), and with one
+(`hook_cycle`) the handler enters the hook as described above and, when
+the hook returns through its gate, `u_fault` and `irq_hookret` return to
+the interrupted instruction with A, B, BANK, SEL, PAGE and the kernel
+stack as they were. Composing these with the isolation theorem for ticks
+at any moment, and what each call does after its slot, are still to be
+proved (docs/proofs.md).

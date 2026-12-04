@@ -25,7 +25,8 @@ simulator: the two produce identical instruction traces over kernel boot,
 34 misbehaving programs and programs running in user mode (`make test`).
 
 **About the kernel's machine code** (`Chkbuf.lean`, `Entry.lean`,
-`Ustart.lean`, `Tick.lean`, `Isolation.lean`). The proofs execute the
+`Ustart.lean`, `Tick.lean`, `TickUser.lean`, `Hook.lean`,
+`Isolation.lean`). The proofs execute the
 routine's bytes on the model symbolically, for every value of the state
 they read. Each file holds a copy of the bytes and their address, and
 `make test` fails if the built kernel differs (`run_proof_code_check` in
@@ -53,6 +54,8 @@ The project aims at three guarantees (README, "Roadmap").
 | `isolation` | Isolation | Composed: from `u_start`, for every program and every cycle up to its first entry into the kernel, the kernel's code, stack and RAM are unchanged, and the entry reaches only `entryTarget` |
 | `u_chkbuf_safe` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write |
 | `tick_kernel` | Tick | The tick, interrupting the kernel, returns with every register and stack cell as they were, changing only the tick's cells |
+| `tick_from_user` | TickUser | The tick, interrupting a program with no hook, returns to it with every register and both stacks as they were |
+| `tick_hook`, `hook_return`, `hook_cycle` | TickUser, Hook | With a hook set, the handler enters the hook in user mode behind a gate; when the hook returns through it, the kernel returns to the interrupted instruction with A, B, BANK, SEL, PAGE and the kernel stack as they were, whatever the hook did |
 
 **2. A program that crashes does not crash the computer.** `user_runs`: a
 cycle in user mode never stops the machine; a fault enters the kernel at
@@ -80,9 +83,15 @@ it misses, with examples.
 
 ## What is not proved
 
-- **Interrupts in user mode.** `isolation` holds with the interrupt line
-  held low. `tick_kernel` covers the tick interrupting the kernel; the tick
-  interrupting a program, and the hook path, are not proved.
+- **Ticks at any moment.** `isolation` holds with the interrupt line held
+  low. The tick itself is proved wherever it lands: in the kernel
+  (`tick_kernel`), in a program with no hook (`tick_from_user`), and in
+  one with a hook, there and back (`hook_cycle`). What is not done is
+  putting these into `isolation`, as excursions a run can make between
+  any two instructions. The tick proofs also assume no second interrupt
+  while the handler and the hook run; the reference devices hold the tick
+  off from its acknowledgement to the `RTI`, but that is not itself
+  proved here.
 - **System calls after their slot.** Only `u_chkbuf` is proved; what each
   call then does is tested, not proved. The fault path after `uFault` is
   tested.
@@ -106,7 +115,7 @@ it misses, with examples.
 | `Theorems` | The CPU: opcodes, shifts, faults, `CAL`/`RET`, `PSH`/`POP`, RAM |
 | `Steps` | `run`, `CodeAt`, and lemmas for executing code |
 | `Protection` | User mode |
-| `Chkbuf`, `Entry`, `Ustart`, `Tick` | Kernel routines, from their bytes |
+| `Chkbuf`, `Entry`, `Ustart`, `Tick`, `TickUser`, `Hook` | Kernel routines, from their bytes |
 | `Isolation` | The whole machine, from a program's start to its first kernel entry |
 | `Checksum` | The data-sector checksum |
 | `Fs` and `Fs/` | The file system's crash safety: `Flash`, `Mount`, `Inv`, `Ops`, `Repair`, `Replace`, `Delete`, `Rename`, `Create`, `Compact`; `Trace` checks the model's writes against the kernel's |

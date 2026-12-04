@@ -20,6 +20,12 @@ interrupted program.
   returns to the program's PC in user mode with A, B and BANK from
   `tk_a`, `tk_b` and `tk_bank`, SEL and PAGE as interrupt entry saved
   them, and `tk_busy` cleared.
+* `hook_cycle`: on the reference devices, all of it together. A tick with a
+  hook set interrupts a program; the kernel enters the hook; whatever the
+  hook does in user mode, if it returns (reaches the gate), the kernel
+  returns to the program at the instruction it interrupted, with A, B,
+  BANK, SEL and PAGE as they were and the kernel stack as it was. The
+  program's own stack and RAM are as the hook left them.
 
 `make test` checks that `ufaultCode` is the kernel's.
 -/
@@ -211,4 +217,197 @@ theorem entry_fault (m : Machine σ) (cr : CommonRam bus) (tr : TickRam bus)
   clear hroom hf
   cases hsel : m.sel <;> fault_run
 
+theorem run_add : ∀ (a b : Nat) (m : Machine σ), run bus (a + b) m = run bus b (run bus a m)
+  | 0, b, m => by simp [run]
+  | a + 1, b, m => by
+    rw [Nat.add_right_comm]; exact run_add a b (m.cycle bus)
+
 end Machine
+
+/-! ## The whole cycle, on the reference devices -/
+
+namespace Devices
+
+open Machine
+
+/-- `tickRam` for the quiet bus: its RAM is the reference devices' RAM. -/
+def quietTick : TickRam quiet where
+  val := tickRam.val
+  read := tickRam.read
+  write_same := tickRam.write_same
+  write_other := tickRam.write_other
+  write_bank := tickRam.write_bank
+  cycle := tickRam.cycle
+  irqReturn := tickRam.irqReturn
+  irqAcknowledge := tickRam.irqAcknowledge
+
+/-- Writing `K_T0` leaves bank 255's window alone. -/
+theorem kt0_window (d : Devices) (bank v a : Byte) (ha : 0x80 ≤ a) :
+    cell (ramWrite d bank 0x7D v) 0xFF a = cell d 0xFF a := by
+  have h' : ¬ a < 128#8 := by bv_omega
+  simp [ramWrite, cell, h']
+
+/-- What a program cannot change includes bank 255's window. -/
+theorem kept_window {d₀ d : Devices} (hk : Kept d₀ d) (a : Byte) (ha : 0x80 ≤ a) :
+    cell d 0xFF a = cell d₀ 0xFF a := by
+  have h : ¬ a < 0x80 := by bv_omega
+  have e : ((255 : Byte) ^^^ 1).setWidth 7 = 0x7E#7 := by decide
+  have h64 : ¬ (255 : Byte) < 64 := by decide
+  have h128 : (128 : Byte) ≤ 255 := by decide
+  simp only [cell, h, h64, h128, ite_false, ite_true, e]
+  exact hk.2.1 _
+
+theorem kept_run (p : Machine Devices) (k : Nat) (hall : ∀ j < k, (run quiet j p).mode = true) :
+    Kept p.dev (run quiet k p).dev := by
+  cases k with
+  | zero => exact kept_refl _
+  | succ k => exact user_kept p k (fun j hj => hall j (by omega))
+
+-- The composition only; the symbolic runs are in the theorems it uses.
+set_option maxHeartbeats 4000000 in
+/-- **A program's tick hook, there and back.** On the reference devices, a
+tick interrupts a program `m` (in user mode, in state FETCH, at an address
+in the application area) that has set a hook, with room on both stacks and
+the kernel's code in place. Interrupt entry and the handler (`tick_hook`)
+bring the machine to the hook in user mode, with the gate on the program's
+stack. Then, whatever the hook does, if it stays in user mode until it
+returns (reaches the gate `0x0008` in state FETCH, as its `RET` does), the
+kernel (`entry_fault`, `hook_return`) returns to the program at the
+instruction the tick interrupted, with A, B, BANK, SEL and PAGE as they
+were and the kernel stack (pointer and every cell below it) as it was.
+The program's stack and RAM are as the hook left them. The tick's
+interrupt is held off throughout, as the reference devices do from its
+acknowledgement to the `RTI` (`quiet`). -/
+theorem hook_cycle (m : Machine Devices) (hu : m.mode = true) (hs : m.state = .fetch)
+    (hpc : userBase ≤ m.pc)
+    (hvec : CodeAt m.code vectorAddr vectorCode) (hirqc : CodeAt m.code irqAddr irqCode)
+    (hentry : CodeAt m.code entryAddr entryCode) (hfault : CodeAt m.code ufaultAddr ufaultCode)
+    (hroomK : m.osp.toNat ≤ 8185) (hroomU : m.sp.toNat < 0x1F00)
+    (hhook : cell m.dev 0xFF 0xFE ≠ 0) :
+    ∃ n, let h := run quiet n (finish quiet (m.enterInterrupt quiet))
+      h.mode = true ∧ h.state = .fetch ∧ h.pc = cell m.dev 0xFF 0xFE ++ cell m.dev 0xFF 0xFD ∧
+      h.sp = m.sp + 2 ∧ h.stack.read m.sp = 0x00 ∧ h.stack.read (m.sp + 1) = 0x08 ∧
+      (∀ i, i < m.sp → h.stack.read i = m.stack.read i) ∧
+      ∀ k, (∀ j ≤ k, (run quiet j h).mode = true) → (run quiet k h).pc = 0x0008 →
+        (run quiet k h).state = .fetch →
+        ∃ n', let r := run quiet n' (run quiet k h)
+          r.pc = m.pc ∧ r.state = .fetch ∧ r.mode = true ∧
+          r.a = m.a ∧ r.b = m.b ∧ r.bank = m.bank ∧ r.sel = m.sel ∧ r.page = m.page ∧
+          r.sp = (run quiet k h).sp ∧ r.stack = (run quiet k h).stack ∧
+          r.osp = m.osp ∧ (∀ i, i < m.osp → r.ostack.read i = m.ostack.read i) := by
+  have hcyc : ∀ d a, cell (cycle d) 0xFF a = cell d 0xFF a := fun d a => tickRam.cycle d _ a
+  have hack : ∀ d a, cell (quiet.irqAcknowledge d) 0xFF a = cell d 0xFF a :=
+    fun d a => tickRam.irqAcknowledge d _ a
+  -- interrupt entry
+  obtain ⟨k1, s1, pc1, sel1, im1, ssel1, spage1, sp1, st1, osp1, ostack1, a1, b1, bank1, code1,
+    epc1, smode1, cause1, faddr1, fault1, wait1, spw1, write1, dev1⟩ :=
+    enter_user quiet m hu hs (by omega)
+  generalize hm1 : finish quiet (m.enterInterrupt quiet) = m1 at *
+  have hdev1 : ∀ a, cell m1.dev 0xFF a = cell m.dev 0xFF a := by
+    intro a; rw [dev1]; exact (hcyc _ a).trans (hack _ a)
+  -- the handler, to the hook
+  have hret : 0x60 ≤ m1.stack.read (m1.sp - 2) := by
+    have e : m.osp + 2 - 2 = m.osp := by bv_omega
+    have d0 : m.osp + 1 ≠ m.osp := by bv_omega
+    rw [st1, sp1, e, Mem.read_write_ne _ _ d0, Mem.read_write_self]
+    simp only [userBase] at hpc
+    bv_omega
+  obtain ⟨n, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18,
+    h19, h20, h21, h22, h23, h24, h25, h26, h27, h28, h29, -, -, -, -⟩ :=
+    tick_hook quiet m1 quietTick quiet_irq k1 s1 pc1 sel1 im1 (code1 ▸ hvec) (code1 ▸ hirqc)
+      (by rw [sp1]; bv_omega) (by rw [sp1]; bv_omega) (by rw [osp1]; exact hroomU)
+      (by show cell m1.dev 0xFF 0xFE ≠ 0; rw [hdev1]; exact hhook) hret
+  refine ⟨n, ?_⟩
+  generalize hh : run quiet n m1 = h at *
+  have hpch : h.pc = cell m.dev 0xFF 0xFE ++ cell m.dev 0xFF 0xFD := by
+    rw [h1]
+    show (cell m1.dev 0xFF 0xFE ++ cell m1.dev 0xFF 0xFD : BitVec 16) =
+      cell m.dev 0xFF 0xFE ++ cell m.dev 0xFF 0xFD
+    rw [hdev1, hdev1]
+  refine ⟨h3, h2, hpch, by rw [h12, osp1], by rw [← osp1]; exact h13,
+    by rw [← osp1]; exact h14, fun i hi => by rw [h15 i (osp1 ▸ hi), ostack1], ?_⟩
+  intro k hall hpck hsk
+  -- the hook's run, in user mode
+  have hns : h.stopped = false := by simp [stopped, h2]
+  have hroomh : h.osp ≤ 8189 := by rw [h16, sp1]; bv_omega
+  obtain ⟨w1, w2, w3⟩ := user_runs_while quiet h h3 hns hroomh k hall
+  have w4 := user_ostack_while quiet h h3 hns hroomh k hall
+  obtain ⟨w5, w6, w7⟩ := run_saved quiet quiet_irq k h
+  have w8 := kept_run h k (fun j hj => hall j (by omega))
+  generalize hw : run quiet k h = w at *
+  have wu : w.mode = true := hw ▸ hall k (Nat.le_refl k)
+  -- the hook's return: its fetch at the gate faults into the kernel
+  have hlt : w.pc < userBase := by rw [hpck]; decide
+  have hcf := Ustart.cycle_user_fault quiet w quiet_irq wu hsk hlt
+  generalize hwc : w.cycle quiet = v at hcf
+  have v1 : v.mode = false ∧ v.state = .fetch ∧ v.pc = entryAddr ∧ v.cause = 8 ∧
+      v.epc = 0x0008 ∧ v.sp = w.osp ∧ v.stack = w.ostack ∧ v.osp = w.sp ∧ v.ostack = w.stack ∧
+      v.imode = w.imode ∧ v.ssel = w.ssel ∧ v.spage = w.spage ∧ v.code = w.code ∧
+      v.dev = cycle w.dev := by
+    rw [hcf]; simp [userFault, switchMode, wu, hpck, Fault.code, entryAddr, quiet, bus]
+  obtain ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14⟩ := v1
+  have below : ∀ (bs : List Byte) (a : Word), CodeAt m.code a bs →
+      a.toNat + bs.length ≤ userBase.toNat →
+      CodeAt v.code a bs := by
+    intro bs a hc hl
+    rw [v13]
+    exact CodeAt.below (fun x hx => (w3 x hx).trans (by rw [h20, code1])) hl hc
+  have hroomv : v.sp.toNat ≤ 8190 := by rw [v6, w2, h16, sp1]; bv_omega
+  -- the entry, for the fault
+  have e := entry_fault quiet v quietCommon quietTick
+    (fun d bank v a ha => kt0_window d bank v a ha) quiet_irq v1 v2 v3
+    (below _ _ hentry (by decide)) (by rw [v4]; decide) hroomv
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, -, e17, e18⟩ := e
+  generalize hu2 : run quiet 9 v = u at *
+  -- u_fault and irq_hookret
+  have tk : ∀ a, 0x80 ≤ a → cell u.dev 0xFF a = cell h.dev 0xFF a := by
+    intro a ha
+    have := e18 a ha
+    simp only [quietTick, tickRam] at this
+    rw [this, v14, hcyc]
+    exact kept_window w8 a ha
+  have hk0 : quietCommon.val u.dev 0x7D = 8 := by rw [e17, v4]
+  obtain ⟨n2, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, -, -, -, -, -, -, -, -, -, -, -,
+    -⟩ := hook_return quiet u quietCommon quietTick quiet_irq e3 e2 e1
+    (by rw [e13]; exact below _ _ hfault (by decide))
+    (by rw [e13]; exact below _ _ hirqc (by decide +kernel)) hk0 (by rw [e8, v5])
+    (by show cell u.dev 0xFF 0xFF ≠ 0; rw [tk 0xFF (by decide)];
+        show quietTick.val h.dev 0xFF 0xFF ≠ 0; rw [h29]; decide)
+    (by rw [e10, v10, w5, h9]) (by rw [e4, v6, w2, h16, sp1]; bv_omega)
+    (by rw [e4, v6, w2, h16, sp1]; bv_omega)
+  refine ⟨1 + (9 + n2), ?_⟩
+  simp only [run_add]
+  rw [show run quiet 1 w = v by rw [← hwc]; rfl, hu2]
+  -- the program's PC, from the kernel stack
+  have usp : u.sp = m.osp + 3 := by rw [e4, v6, w2, h16, sp1]; bv_omega
+  have kst : ∀ i, i < m.osp + 2 → u.stack.read i = m1.stack.read i := by
+    intro i hi
+    have hv : i < v.sp := by rw [v6, w2, h16, sp1]; exact hi
+    rw [e5 i hv, v7, w4 i (by rw [h16, sp1]; exact hi), h17 i (by rw [sp1]; exact hi)]
+  have pchi : u.stack.read (u.sp - 3) = (m.pc >>> 8).setWidth 8 := by
+    have e3' : u.sp - 3 = m.osp := by rw [usp]; bv_omega
+    have d0 : m.osp + 1 ≠ m.osp := by bv_omega
+    rw [e3', kst _ (by bv_omega), st1, Mem.read_write_ne _ _ d0, Mem.read_write_self]
+  have pclo : u.stack.read (u.sp - 2) = m.pc.setWidth 8 := by
+    have e2' : u.sp - 2 = m.osp + 1 := by rw [usp]; bv_omega
+    rw [e2', kst _ (by bv_omega), st1, Mem.read_write_self]
+  refine ⟨by rw [r1, pchi, pclo, word_halves], r2, r3, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [r4]; show cell u.dev 0xFF 0xC0 = _; rw [tk _ (by decide)]
+    show quietTick.val h.dev 0xFF 0xC0 = _; rw [h25, a1]
+  · rw [r5]; show cell u.dev 0xFF 0xC1 = _; rw [tk _ (by decide)]
+    show quietTick.val h.dev 0xFF 0xC1 = _; rw [h26, b1]
+  · rw [r6]; show cell u.dev 0xFF 0xC2 = _; rw [tk _ (by decide)]
+    show quietTick.val h.dev 0xFF 0xC2 = _; rw [h27, bank1]
+  · rw [r7, e11, v11, w6, h10, ssel1]
+  · rw [r8, e12, v12, w7, h11, spage1]
+  · rw [r9, e14, v8]
+  · rw [r10, e15, v9]
+  · rw [r11, usp]; bv_omega
+  · intro i hi
+    have hi' : i < u.sp - 3 := by rw [usp]; bv_omega
+    rw [r12 i hi', kst i (by bv_omega), st1]
+    have n0 : m.osp ≠ i := by bv_omega
+    have n1 : m.osp + 1 ≠ i := by bv_omega
+    rw [Mem.read_write_ne _ _ n1, Mem.read_write_ne _ _ n0]
+
+end Devices

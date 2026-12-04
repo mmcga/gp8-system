@@ -130,9 +130,14 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
     mode at the program's start with the kernel stack empty and the exit
     gate on the program's stack;
-  - the tick handler (`lean/Gp8/Tick.lean`): when the tick interrupts the
-    kernel, it counts the hundredth and returns with every register and
-    stack cell the kernel can see as it was.
+  - the tick handler (`lean/Gp8/Tick.lean`, `TickUser.lean`): when the
+    tick interrupts the kernel, or a program with no hook, it counts the
+    hundredth and returns with every register and stack cell as it was;
+  - a program's tick hook (`lean/Gp8/Hook.lean`): the handler enters the
+    hook in user mode with a gate on the program's stack, and when the
+    hook returns through the gate, `u_entry`, `u_fault` and the handler
+    return to the interrupted instruction with A, B, BANK, SEL, PAGE and
+    the kernel stack as they were, whatever the hook did meanwhile.
 
   `lean/Gp8/Isolation.lean` puts these together with the user-mode
   theorems: from `u_start`, for every program, every cycle up to its first
@@ -192,13 +197,13 @@ any moment does not corrupt files already written.
    checksum, checked before its data is read or run (§6.2).
 5. **Proofs.** The kernel's own machine code, proved against its
    specification on the Lean CPU model, and the file system's crash
-   safety. Done: `u_chkbuf`, the kernel entry, `u_start` and the tick
-   handler from their bytes, composed into one isolation theorem; the
-   checksum; RESET at any point of every file-system update. Next: the
-   tick interrupting a program (the hook path), the system calls after
-   their slots, and the file system's crash model checked against the
-   kernel on more than the five runs it is now
-   ([docs/proofs.md](docs/proofs.md)).
+   safety. Done: `u_chkbuf`, the kernel entry, `u_start`, the tick
+   handler and the tick hook's round trip from their bytes, composed into
+   one isolation theorem; the checksum; RESET at any point of every
+   file-system update. Next: the isolation theorem with ticks arriving at
+   any moment, the system calls after their slots, and the file system's
+   crash model checked against the kernel on more than the five runs it
+   is now ([docs/proofs.md](docs/proofs.md)).
 6. **The FPGA design and the circuit board.**
 7. **Toolchain, libraries and applications:** the standard libraries,
    BASIC, Forth, the shell utilities and games.
