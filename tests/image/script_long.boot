@@ -8,6 +8,6 @@
 |may.txt       34                |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=4304 A=03 B=84 SEL=A DEPTH=2 instructions=346222
+state=EXECUTE/WAIT PC=4309 A=03 B=84 SEL=A DEPTH=2 instructions=346228
 waiting for input (INP) and no more input queued
 exit 3

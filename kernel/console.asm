@@ -58,6 +58,7 @@ EL_MAX    = 47                  ; longest line k_edline edits
         .var el_key
         .var el_i
         .var el_cr              ; 1: the last line ended with CR
+        .var el_curs            ; the caller's cursor setting (ESC C)
         .pool view              ; ---- bank VIEW_BANK (shared) ---------------
         .var el_hist, EL_MAX+1  ; the last line entered
         .var el_hlen
@@ -713,6 +714,7 @@ sys_edline:
         XCH
         SUB
         ST el_w
+        MOVM el_curs, con_curs  ; (restored at the end)
         STI con_ch, 3           ; show the cursor (blinking)
         CALL el_cursor
         DO
@@ -838,7 +840,7 @@ sys_edline:
             INCM el_pos
 .next:
         FOREVER
-        STI con_ch, 0           ; hide the cursor
+        MOVM con_ch, el_curs    ; the cursor as the caller had it
         CALL el_cursor
         LD el_key
         EQI ESC

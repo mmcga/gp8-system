@@ -189,6 +189,9 @@ static const ImageCase image_cases[] = {
      "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
      " --type \"cp /src /dst\\rfg\\r\"", NULL},
+    /* k_edline restores the program's cursor setting */
+    {"cursor", "--file /bin/cu=" IMAGE_DIR "/cursor.asm",
+     BOOT "\"cu\\rab\\r\" --show-output", NULL},
     {"write", "", BOOT "\"write w\\rGP-8 notes\\rfirst line\\rsecond line\\r.\\rls\\r\"",
      "/w=" T "img_notes.txt"},
 };

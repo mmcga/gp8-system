@@ -160,7 +160,7 @@ Paths are NUL-terminated strings of at most 39 characters; names have at most
 | `0x1080` | `k_exec` | `K_P` = program path, `K_N` = argument string (0 = none). Does not return on success |
 | `0x1088` | `f_puts` | `K_A` = handle, `K_P` = NUL-terminated string |
 | `0x1090` | `f_seek` | `K_A` = handle open for reading, position = `K_B ‖ K_N` (24 bits). Past the end: at the end |
-| `0x1098` | `k_edline` | Edit a line on the current row. `K_P` = buffer, `K_B` = maximum (at most 47), `K_A` bit 0 = no new line after, bit 1 = start with the buffer's text → X = `K_A` = length, `K_B` = CR or ESC; a rejected buffer gives length 0 and `K_B` = 0 |
+| `0x1098` | `k_edline` | Edit a line on the current row. `K_P` = buffer, `K_B` = maximum (at most 47), `K_A` bit 0 = no new line after, bit 1 = start with the buffer's text → X = `K_A` = length, `K_B` = CR or ESC; a rejected buffer gives length 0 and `K_B` = 0. The cursor shows while editing and is left as the caller had set it (`ESC C`) |
 | `0x10A0` | `k_script` | `K_P` = path of a script; the shell runs one line before each prompt. A key typed before a line starts stops the script, and that key is dropped; keys typed while the last line runs are kept for the shell. A line over 47 characters is not run: the shell prints "script line too long" and stops the script |
 | `0x10A8` | `k_uptime` | → X = `K_A` = hundredths of a second, `K_N` = seconds bits 15–0, `K_P` = seconds bits 31–16 |
 
