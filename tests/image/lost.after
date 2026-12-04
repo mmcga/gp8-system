@@ -11,4 +11,7 @@ bin/
   touch  696
   write  747
 exit 0
+lost: b (lost): directory 119 does not exist
+12 files, 1 directory, 16 sectors in use: damaged
+exit 1
 file system checksum B7D6A300

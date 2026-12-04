@@ -26,6 +26,7 @@
 #define GP8_GPFS_H
 
 #include <stdbool.h>
+#include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -81,5 +82,13 @@ bool gpfs_write(Gpfs *fs, const char *path, const uint8_t *data, size_t len);
 
 /* Sector s's checksum: 1 if it matches, 0 if not, -1 if it is not sealed. */
 int gpfs_sector_ok(Gpfs *fs, int s);
+
+/* Check the whole file system, as the kernel would find it (spec/kernel.md
+ * 6.2, 6.3), writing what it finds to out. Returns the number of problems
+ * that are damage: a chain that breaks, loops or runs into another file's
+ * sector, a lost entry, a checksum that does not match. What a RESET leaves
+ * (an unreachable sector, a last sector without its count) is reported but
+ * not counted: the kernel repairs it on the next write. */
+int gpfs_check(Gpfs *fs, FILE *out);
 
 #endif

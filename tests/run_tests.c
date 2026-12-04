@@ -959,9 +959,21 @@ static int run_log(const char *what, const char *cmd, const char *log)
  * status. */
 static bool list_image(const char *what, const char *image, const char *path)
 {
-    char cmd[CMDBUF];
+    char cmd[CMDBUF], chk[PATHLEN + 8];
     snprintf(cmd, sizeof cmd, "%s tree %s", fs_exe, image);
     run_log(what, cmd, path);
+    /* then gp8fs check: what it finds, checksums the kernel wrote included */
+    snprintf(cmd, sizeof cmd, "%s check %s", fs_exe, image);
+    snprintf(chk, sizeof chk, "%s.chk", path);
+    run_log(what, cmd, chk);
+    size_t cn;
+    char *report = read_all(chk, &cn);
+    FILE *g = fopen(path, "ab");
+    if (!report || !g)
+        die("cannot append %s to %s", chk, path);
+    fwrite(report, 1, cn, g);
+    fclose(g);
+    free(report);
     size_t n;
     char *flash = read_all(image, &n);
     if (!flash || n != 0x80000)

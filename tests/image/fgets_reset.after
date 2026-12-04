@@ -13,4 +13,8 @@ bin/
 dst  3580
 src  3587
 exit 0
+unfinished: /dst: last sector 35 has no count (repaired on the next write)
+1 sector without a checksum
+13 files, 1 directory, 18 sectors in use: no damage
+exit 0
 file system checksum 90450661

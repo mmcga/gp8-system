@@ -33,7 +33,10 @@ bin/gp8fs tree bin/after.bin
 instead, where the monitor's `r` runs it. `-k FILE` takes another kernel
 image. `gp8fs ls`, `cat` and `tree` read a flash image, including one the
 simulator saved with `--save-flash`, so a test can check what the kernel
-wrote.
+wrote. `gp8fs check` checks a whole image as the kernel would find it:
+broken, looping and shared chains, lost entries and every sealed
+sector's checksum (damage: exit status 1), and what a RESET left behind
+(reported, since the kernel repairs it on the next write).
 
 To see what a RESET in the middle of an update leaves, and how the kernel
 repairs it, `gp8 --reset-after-writes N` presses RESET as soon as the Nth

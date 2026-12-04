@@ -82,10 +82,12 @@ compares:
   cases: a full disk, a name too long, a program outside the application
   area;
 - the `gp8fs tree` listing with a checksum of the file-system area, pages
-  1–6 (`NAME.tree`), which pins every byte the builder wrote;
+  1–6, and `gp8fs check`'s report (`NAME.tree`), which pins every byte the
+  builder wrote;
 - for the cases that boot: the display after typing the case's commands
-  (`NAME.boot`), and the listing and checksum of the flash the simulator
-  saved (`NAME.after`), which pins what the kernel wrote.
+  (`NAME.boot`), and the listing, checksum and check of the flash the
+  simulator saved (`NAME.after`), which pins what the kernel wrote; the
+  check verifies, independently of the kernel, every checksum it wrote.
 
 Some cases go further:
 - **Readback.** A case can require a file the kernel wrote, read back with

@@ -5,6 +5,7 @@
  *     gp8fs ls IMAGE [PATH]
  *     gp8fs cat IMAGE PATH
  *     gp8fs tree IMAGE
+ *     gp8fs check IMAGE
  *     gp8fs poke IMAGE OFFSET=BYTE...
  *
  * An image is the 512KiB flash as a programmer would write it: the kernel
@@ -41,6 +42,7 @@ static const char *usage =
     "       gp8fs ls IMAGE [PATH]\n"
     "       gp8fs cat IMAGE PATH\n"
     "       gp8fs tree IMAGE\n"
+    "       gp8fs check IMAGE\n"
     "       gp8fs poke IMAGE OFFSET=BYTE...\n"
     "\n"
     "image: write a 512KiB flash image with the kernel and a file system\n"
@@ -505,6 +507,22 @@ static int cmd_read(int argc, char **argv)
     return 0;
 }
 
+/* Check an image's file system: exit status 1 if it is damaged. */
+static int cmd_check(int argc, char **argv)
+{
+    if (argc != 3) {
+        fputs(usage, stderr);
+        return 2;
+    }
+    Gpfs fs;
+    uint8_t *flash = read_flash(argv[2]);
+    if (!gpfs_mount(&fs, flash))
+        die("%s: %s", argv[2], fs.err);
+    int damage = gpfs_check(&fs, stdout);
+    free(flash);
+    return damage ? 1 : 0;
+}
+
 /* Set bytes of an image, for tests of damaged flash. */
 static int cmd_poke(int argc, char **argv)
 {
@@ -546,6 +564,8 @@ int main(int argc, char **argv)
         return cmd_image(argc, argv);
     if (!strcmp(argv[1], "poke"))
         return cmd_poke(argc, argv);
+    if (!strcmp(argv[1], "check"))
+        return cmd_check(argc, argv);
     if (!strcmp(argv[1], "ls") || !strcmp(argv[1], "cat") || !strcmp(argv[1], "tree"))
         return cmd_read(argc, argv);
     fprintf(stderr, "gp8fs: unknown command %s\n%s", argv[1], usage);

@@ -1,4 +1,8 @@
 bin/
   big  3580
 exit 0
+damaged: /bin/big: links to sector 48, which is free
+unreachable: sector 19 belongs to no file (erased on the next write, unless there is damage)
+1 file, 1 directory, 1 sector in use: damaged
+exit 1
 file system checksum 17346F11

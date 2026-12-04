@@ -11,4 +11,7 @@ bin/
   touch  696
   write  747
 exit 0
+unreachable: sector 20 belongs to no file (erased on the next write, unless there is damage)
+11 files, 1 directory, 15 sectors in use: no damage
+exit 0
 file system checksum 1DF96AEA

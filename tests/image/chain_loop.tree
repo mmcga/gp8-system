@@ -12,4 +12,8 @@ bin/
 f  400960
 g  34
 exit 0
+damaged: /f: its chain loops at sector 18
+unreachable: sector 19 belongs to no file (erased on the next write, unless there is damage)
+12 files, 1 directory, 15 sectors in use: damaged
+exit 1
 file system checksum 7CB38D76

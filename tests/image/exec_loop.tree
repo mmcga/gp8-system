@@ -1,4 +1,8 @@
 bin/
   big  400960
 exit 0
+damaged: /bin/big: its chain loops at sector 18
+unreachable: sector 19 belongs to no file (erased on the next write, unless there is damage)
+1 file, 1 directory, 1 sector in use: damaged
+exit 1
 file system checksum B55D37E7

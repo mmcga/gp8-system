@@ -11,4 +11,6 @@ bin/
   touch  696
   write  747
 exit 0
+11 files, 1 directory, 14 sectors in use: no damage
+exit 0
 file system checksum 3611FF76

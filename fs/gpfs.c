@@ -280,6 +280,100 @@ int gpfs_free_sectors(Gpfs *fs)
     return n;
 }
 
+/* ---- checking ----------------------------------------------------------- */
+
+/* The path of entry e, or its name and "(lost)" when no path reaches it. */
+static void path_of(const GpfsEntry *ents, int n, const GpfsEntry *e, char *out, size_t size)
+{
+    char tmp[256];
+    const GpfsEntry *node = e;
+    int depth = 0;
+    out[0] = 0;
+    while (node && depth++ < GPFS_SLOTS) {
+        snprintf(tmp, sizeof tmp, "/%s%s", node->name, out);
+        snprintf(out, size, "%s", tmp);
+        if (node->parent == 0)
+            return;
+        node = by_id(ents, n, node->parent);
+    }
+    snprintf(tmp, sizeof tmp, "%s (lost)", e->name);
+    snprintf(out, size, "%s", tmp);
+}
+
+int gpfs_check(Gpfs *fs, FILE *out)
+{
+    GpfsEntry ents[MAX_ENTRIES];
+    int n = entries(fs, ents), damage = 0, owner[GPFS_SEC_END];
+    int files = 0, dirs = 0, used = 0, unsealed = 0;
+    char path[256], other[256];
+    for (int s = 0; s < GPFS_SEC_END; s++)
+        owner[s] = -1;
+    for (int i = 0; i < n; i++) {
+        const GpfsEntry *e = &ents[i];
+        path_of(ents, n, e, path, sizeof path);
+        if (e->parent != 0) {
+            const GpfsEntry *p = by_id(ents, n, e->parent);
+            if (!p || p->type != GPFS_T_DIR) {
+                fprintf(out, "lost: %s: directory %d does not exist\n", path, e->parent);
+                damage++;
+            }
+        }
+        if (e->type == GPFS_T_DIR) {
+            dirs++;
+            continue;
+        }
+        files++;
+        for (int s = e->first, len = 0; s != GPFS_FREE; len++) {
+            if (s < GPFS_SEC_FIRST || s >= GPFS_SEC_END) {
+                fprintf(out, "damaged: %s: links to sector %d, outside the data\n", path, s);
+                damage++;
+                break;
+            }
+            const uint8_t *b = fs->f + sector_addr(s);
+            if (b[0] != GPFS_LIVE) {
+                fprintf(out, "damaged: %s: links to sector %d, which is free\n", path, s);
+                damage++;
+                break;
+            }
+            if (owner[s] == i) {
+                fprintf(out, "damaged: %s: its chain loops at sector %d\n", path, s);
+                damage++;
+                break;
+            }
+            if (owner[s] >= 0) {
+                path_of(ents, n, &ents[owner[s]], other, sizeof other);
+                fprintf(out, "damaged: %s: sector %d belongs to %s too\n", path, s, other);
+                damage++;
+                break;
+            }
+            owner[s] = i;
+            used++;
+            int ok = gpfs_sector_ok(fs, s);
+            if (ok == 0) {
+                fprintf(out, "damaged: %s: sector %d fails its checksum\n", path, s);
+                damage++;
+            } else if (ok < 0) {
+                if (b[3] == 0xFF && b[1] == GPFS_FREE)
+                    fprintf(out, "unfinished: %s: last sector %d has no count "
+                            "(repaired on the next write)\n", path, s);
+                else
+                    unsealed++;
+            }
+            s = b[1];
+        }
+    }
+    for (int s = GPFS_SEC_FIRST; s < GPFS_SEC_END; s++)
+        if (fs->f[sector_addr(s)] == GPFS_LIVE && owner[s] < 0)
+            fprintf(out, "unreachable: sector %d belongs to no file "
+                    "(erased on the next write, unless there is damage)\n", s);
+    if (unsealed)
+        fprintf(out, "%d sector%s without a checksum\n", unsealed, unsealed == 1 ? "" : "s");
+    fprintf(out, "%d file%s, %d director%s, %d sector%s in use: %s\n",
+            files, files == 1 ? "" : "s", dirs, dirs == 1 ? "y" : "ies",
+            used, used == 1 ? "" : "s", damage ? "damaged" : "no damage");
+    return damage;
+}
+
 /* ---- writing ------------------------------------------------------------ */
 
 static int free_slot(Gpfs *fs)

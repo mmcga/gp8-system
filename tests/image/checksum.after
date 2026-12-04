@@ -13,4 +13,8 @@ bin/
   touch  696
   write  747
 exit 0
+damaged: /a: sector 18 fails its checksum
+damaged: /bin/hello: sector 19 fails its checksum
+13 files, 1 directory, 15 sectors in use: damaged
+exit 1
 file system checksum 5395A404

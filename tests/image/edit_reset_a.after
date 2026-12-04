@@ -12,4 +12,7 @@ bin/
   write  747
 n  34
 exit 0
+unfinished: /.edit.tmp: last sector 32 has no count (repaired on the next write)
+12 files, 1 directory, 15 sectors in use: no damage
+exit 0
 file system checksum B137FC8B

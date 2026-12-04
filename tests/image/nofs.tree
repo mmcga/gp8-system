@@ -1,3 +1,5 @@
 gp8fs: tests/tmp/image_nofs.bin: no file system
 exit 1
+gp8fs: tests/tmp/image_nofs.bin: no file system
+exit 1
 file system checksum 80CC3B29

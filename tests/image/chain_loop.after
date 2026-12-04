@@ -12,4 +12,8 @@ bin/
 g  34
 h  3580
 exit 0
+unreachable: sector 18 belongs to no file (erased on the next write, unless there is damage)
+unreachable: sector 19 belongs to no file (erased on the next write, unless there is damage)
+12 files, 1 directory, 15 sectors in use: no damage
+exit 0
 file system checksum 8E0FE8C4

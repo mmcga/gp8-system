@@ -12,4 +12,7 @@ bin/
   touch  696
   write  747
 exit 0
+damaged: /b: sector 19 belongs to /a too
+12 files, 1 directory, 16 sectors in use: damaged
+exit 1
 file system checksum A6164D13
