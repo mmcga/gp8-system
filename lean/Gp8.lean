@@ -7,6 +7,7 @@ import Gp8.Theorems
 import Gp8.Steps
 import Gp8.Chkbuf
 import Gp8.Entry
+import Gp8.Tick
 import Gp8.Protection
 import Gp8.Checksum
 import Gp8.Ustart
