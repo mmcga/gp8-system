@@ -8,10 +8,10 @@
 ; an executable: "G8", load address (LE), code.  Runs as an application
 ; and uses only system calls.
 ;
-; Language (a subset of gp8asm, see docs/TOOLS.md):
+; Language (a subset of gp8asm, spec/asm.md):
 ;   label:  MNEMONIC operand    ; comment
 ;   NAME = expression
-;   all 59 instructions; LDX/LDY/LDR take a byte expression
+;   all 61 instructions; LDX/LDY/LDR take a byte expression
 ;   pseudo-instructions (fixed sizes):
 ;     CALL t (11)  RET (2)  JP t (5)  BZ t / BNZ t (8, far, X kept)
 ;     JR t / BZS t / BNZS t (3, short: -128..127)  LD a (2)

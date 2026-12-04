@@ -77,7 +77,9 @@ Reset starts at `0x0000`, which jumps to the boot code:
    counters, and arrange for the script `/autoexec` to run.
 4. Warm reset: stop any running script and count the reset. If `K_RUN` is
    set, the reset interrupted an application: clear `K_RUN` and set
-   `K_EXITCODE` to `0xFF`. If the input queue holds ESC, enter the monitor.
+   `K_EXITCODE` to `0xFF`. If the input queue is not empty, take its first
+   byte; if that is ESC, enter the monitor. (A byte other than ESC is lost:
+   the CPU cannot look at queued input without taking it.)
 5. Clear the application tick hook, set the tick period to 10ms and enable
    interrupts.
 6. If the system area begins with the signature `GPOS` (`OS_MAGIC`,

@@ -1,4 +1,5 @@
-; Generated from gp8vm.MNEMONICS; do not edit.
+; The disassembler's mnemonics, generated from the opcode table
+; (sim/opcodes.h); keep them consistent with it (docs/kernel.md).
 DX_COUNT = 61
         .align 256
 dx_mnems:

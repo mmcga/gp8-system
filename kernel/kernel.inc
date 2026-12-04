@@ -3,13 +3,13 @@
 ;
 ; Include this file FIRST in every application:
 ;
-;         .include "../kernel/kernel.inc"
+;         .include "kernel.inc"         (assemble with -I kernel)
 ;         .org APP_START
 ;   main: KPRINTLN "hello"
 ;         KEXIT 0
 ;
 ; The kernel itself includes it too, so both sides agree on every address.
-; See ../KERNEL.md for the full description.
+; spec/kernel.md describes the interface in full.
 ; ============================================================================
         .once
 
@@ -121,7 +121,7 @@ F_NSYSCALLS = 20
 
 ; ---- the kernel's tick (interrupt vector $0008, every TICK_MS) -------------
 ; Cells in bank OSX_BANK (255).  The tick handler updates them; read them
-; with k_uptime.  K_HOOK: an application's tick routine (see KERNEL.md);
+; with k_uptime.  K_HOOK: an application's tick routine (spec/kernel.md §3.5);
 ; write the low byte first, then the high byte; high byte 0 = none.  The
 ; kernel clears it when an application ends or k_exec replaces it.
 TICK_MS     = 10                ; tick period the kernel programs (ms)

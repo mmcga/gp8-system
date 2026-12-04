@@ -1,7 +1,7 @@
 ; ============================================================================
 ; kernel.asm - GP8K 2.1, the resident kernel for the GP-8 (top-level file)
 ;
-;   python3 tools/gp8k.py kernel        (or gp8asm.py kernel/kernel.asm)
+;   make kernel                  (bin/gp8asm kernel/kernel.asm)
 ;
 ; Flash layout of the build:
 ;   $0000-$0FFF  the CORE, in the write-protected loader sector (this file):
@@ -23,7 +23,8 @@
 ; SEL 0, an empty stack plus a return address into the kernel, so a
 ; top-level RET ends the program with exit code X.
 ;
-; See docs/KERNEL.md, docs/FILESYSTEM.md and docs/TOOLS.md.
+; The interface is specified in spec/kernel.md; docs/kernel.md describes
+; the sources.
 ; ============================================================================
 
         .include "kernel.inc"
