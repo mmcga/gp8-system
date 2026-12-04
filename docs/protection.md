@@ -75,6 +75,19 @@ The plan for the kernel on the protected CPU. Not implemented yet.
   A private flag says a hook is running, so a stray jump to `0x0008` is an
   ordinary fault. A hook still must not make system calls, since it can
   interrupt one.
+- **The editor, hex editor and assembler become programs in `/bin`**, once
+  the entry works: the first real programs in user mode. User mode fetches
+  only from `0xB000` up, so tools kept in the system area would have to run
+  in kernel mode. They already reach the kernel only through system calls
+  and keep their data in program banks (2–55), so the port is `KCALL`,
+  building them onto the disk image with the host assembler, and the shell
+  finding them by its search path. The hex editor uses the text editor's
+  routines, so the two ship as one program with two entry points (unless
+  the shell's own commands need those routines too). This frees about
+  15.6KiB of the system area for the file-system checker and checksums. A
+  disk without `/bin` has no editor or assembler; the monitor's HEX loader
+  stays the recovery path. The viewer stays in the OS: it uses the
+  console's internals.
 
 **Space.** The core (`0x0000`–`0x0FFF`) must keep working without the
 OS. Moving the monitor's help text to the OS (`OS_HELP`) left it 144 bytes
