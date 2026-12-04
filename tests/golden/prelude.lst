@@ -6,25 +6,20 @@
                     LD $10
 0005  36 10           LDR $10
                     CALL start
-0007  2A 00           LDX hi(__CALL_4_ret)
-0009  0E              PSH
-000A  2A 10           LDX lo(__CALL_4_ret)
-000C  0E              PSH
-                      J start
-                        JR start
-000D  2A F0               LDX (start) - __JR_6_n
-000F  0D                  JMP
+0007  2B 00           LDY lo(start)
+0009  2A 00           LDX hi(start)
+000B  41              CAL
                     J start
                       JR start
-0010  2A ED             LDX (start) - __JR_8_n
-0012  0D                JMP
+000C  2A F1             LDX (start) - __JR_6_n
+000E  0D                JMP
                     BZ start
                       BZS start
-0013  2B EA             LDY (start) - __BZS_10_n
-0015  2C                JZ
+000F  2B EE             LDY (start) - __BZS_8_n
+0011  2C                JZ
                     CLRY
-0016  2B 00           LDY 0
-0018  18            .db $
+0012  2B 00           LDY 0
+0014  14            .db $
 
 Functions linked:  
 Functions dropped: 

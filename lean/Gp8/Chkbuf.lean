@@ -25,7 +25,7 @@ namespace Machine
 variable {σ : Type} (bus : Bus σ)
 
 /-- Where u_chkbuf starts in the kernel image. -/
-def chkbufAddr : Word := 0x075B
+def chkbufAddr : Word := 0x06BB
 
 /-- u_chkbuf's bytes, `chkbufAddr` to its last `RET`. -/
 def chkbufCode : List Byte :=

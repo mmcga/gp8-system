@@ -1,4 +1,4 @@
 tests/tmp/image_fgets_reset.bin: 524288 bytes
 GPFS: /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/fg, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write, /src
-GPFS free: 75 of 94 data sectors (262 KiB)
+GPFS free: 78 of 94 data sectors (272 KiB)
 exit 0

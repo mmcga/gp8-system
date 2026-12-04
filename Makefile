@@ -50,7 +50,7 @@ FS_SRC = fs/gp8fs.c fs/gpfs.c $(ASM_LIB)
 FS_HDR = fs/gpfs.h $(ASM_HDR)
 
 # The GP8K kernel and resident OS (kernel/); see docs/kernel.md.
-KERNEL_SRC = $(wildcard kernel/*.asm) $(wildcard kernel/*.inc) lib/media.inc
+KERNEL_SRC = $(wildcard kernel/*.asm) $(wildcard kernel/*.inc) lib/media.inc lib/prelude.inc
 
 # gp8asm and gp8fs find lib/prelude.inc at ../lib from their directory.
 all: $(SIM_BIN) $(ASM_BIN) $(DIS_BIN) $(FS_BIN)
@@ -79,7 +79,7 @@ kernel: $(KERNEL_BIN)
 
 # A flash image to boot: the kernel, and the system's programs (progs/) in
 # /bin of an otherwise empty disk.
-$(SYSTEM_IMG): $(KERNEL_BIN) $(FS_BIN) $(wildcard progs/*)
+$(SYSTEM_IMG): $(KERNEL_BIN) $(FS_BIN) $(wildcard progs/*) lib/prelude.inc
 	$(FS_RUN) image -o $@ --system
 
 image: $(SYSTEM_IMG)

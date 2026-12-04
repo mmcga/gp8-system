@@ -16,6 +16,7 @@
 NEXT    = 0x10                  ; the index of the next program
 TICKS   = 0x11                  ; ticks counted at 0x0008
 ARG     = 0x12                  ; the byte hex prints
+DIG     = 0x13                  ; the nibble nib prints
 TABLE   = 0x0400
 
         .org 0x0000
@@ -156,19 +157,20 @@ done:   POP                     ; the unused low byte
 ; ---- print RAM[ARG] as two hex digits; A and B clobbered, SEL kept ---------
 hex:    LDR ARG
         SWN
-        SEL
+        ST DIG
         CALL nib
-        LDR ARG
-        SEL
+        MOVM DIG, ARG
         CALL nib
         RET
 
-nib:    LDX 0x0F                ; output the digit for Y's low nibble; SEL flips
+nib:    LDR DIG                 ; output the digit for RAM[DIG]'s low nibble
+        LDY 0x0F
         AND
         SEL
         LDX hi(digits)
         LPM
         OUT
+        SEL
         RET
 
         .org 0x0300

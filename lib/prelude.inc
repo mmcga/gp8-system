@@ -350,33 +350,25 @@ ESC     = $1B
 .endm
 
 ; ---------------------------------------------------------------------------
-; Subroutines.  CALL is software: it pushes the return address on the data
-; stack (high byte first, so the low byte is on top) and jumps.  RET is the
-; hardware pair PLL/PPC and preserves A and B, so routines can return
-; results in the accumulators.  CALL itself clobbers X (and Y too when the
-; target is out of JR range), so pass arguments in RAM or on the stack.
+; Subroutines.  CALL loads the target into X:Y, and CAL pushes the return
+; address on the stack (high byte first, so the low byte is on top) and
+; jumps.  RET is the hardware pair PLL/PPC and preserves A and B, so
+; routines can return results in the accumulators.  CALL itself clobbers A
+; and B, so pass arguments in RAM or on the stack.
 ; ---------------------------------------------------------------------------
 
-.macro CALL target      ; X clobbered (A,B if far), 2 stack bytes.   [7/9]
-        LDX hi(%%ret)
-        PSH
-        LDX lo(%%ret)
-        PSH
-        J \target
-%%ret:
+.macro CALL target      ; A,B clobbered, 2 stack bytes.              [5]
+        LDY lo(\target)
+        LDX hi(\target)
+        CAL
 .endm
 
-.macro CALLV var        ; call the routine whose address is in       [14]
-        LDX hi(%%ret)   ; RAM16[var].  A,B clobbered.
-        PSH
-        LDX lo(%%ret)
-        PSH
-        LD \var
+.macro CALLV var        ; call the routine whose address is in       [9]
+        LD \var         ; RAM16[var].  A,B clobbered.
         PSH
         LD (\var)+1
         POPY
-        GTO
-%%ret:
+        CAL
 .endm
 
 .macro RET              ; return via the stack.  A,B kept!           [2]

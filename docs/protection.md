@@ -98,8 +98,8 @@ The plan for the kernel on the protected CPU. Not implemented yet.
   inspector (it reads the kernel's code) and the viewer stay too.
 
 **Space.** The core (`0x0000`–`0x0FFF`) must keep working without the
-OS. Moving the monitor's help text to the OS (`OS_HELP`) left it 144 bytes
-free; this needs about 150, so the code will have to be tight.
+OS. Moving the monitor's help text to the OS (`OS_HELP`) and the `CALL`
+macro's use of `CAL` left it 560 bytes free; this needs about 150.
 
 ## What the Lean model proves
 

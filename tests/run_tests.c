@@ -316,7 +316,7 @@ static const ImageCase image_cases[] = {
        /.edit.tmp (a sweep of all 76 flash writes of a save agreed) */
     {"edit_save", SYS "--file /n=" T "img_notes.txt",
      BOOT "\"edit /n\\rZZ\\x1bs\\x1bq\\r\"", "/n=" T "img_notes_zz.txt", NULL},
-    {"edit_full", SYS "--file /n=" T "img_notes.txt --file /filler=" T "img_fill77.bin",
+    {"edit_full", SYS "--file /n=" T "img_notes.txt --file /filler=" T "img_fill80.bin",
      BOOT "\"edit /n\\rZZ\\x1bs\\x1bq\\x1bq\\r\"", "/n=" T "img_notes.txt", NULL},
     {"edit_reset_a", SYS "--file /n=" T "img_notes.txt",
      " --max 30000000 --reset-after-writes 30 --type \"edit /n\\rZZ\\x1bs\"", NULL, NULL},
@@ -828,7 +828,7 @@ static void make_image_inputs(void)
         {"img_empty.txt", 0, 4, NULL}, {"img_ff.bin", 5000, 1, NULL},
         {"img_mixed.bin", 9000, 2, NULL}, {"img_3580.bin", 3580, 3, NULL},
         {"img_3581.bin", 3581, 3, NULL},
-        {"img_sysfiller.bin", 335800 - 16 * 3580, 4, NULL},
+        {"img_sysfiller.bin", 335800 - 13 * 3580, 4, NULL},
         {"img_over.bin", 336521, 4, NULL},
         /* #7: the first line is 53 characters; cut at 47 it would copy to
            /backup/letters/ju */
@@ -843,7 +843,7 @@ static void make_image_inputs(void)
         {"img_fill.txt", 115, 7, "touch t"},
         {"img_notes_zz.txt", 0, 0, "ZZGP-8 notes\nfirst line\nsecond line\n"},
         {"img_zz.txt", 0, 0, "ZZ\n"},
-        {"img_fill77.bin", 77 * 3580, 4, NULL},
+        {"img_fill80.bin", 80 * 3580, 4, NULL},
         {"img_native.asm", 0, 8, IMAGE_DIR "/native.s"},  /* for gp8fs */
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {

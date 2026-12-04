@@ -1,4 +1,4 @@
 tests/tmp/image_empties.bin: 524288 bytes
 GPFS: /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write, /bin/z, /e
-GPFS free: 78 of 94 data sectors (272 KiB)
+GPFS free: 81 of 94 data sectors (283 KiB)
 exit 0

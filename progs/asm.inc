@@ -1337,29 +1337,13 @@ as_emitjp:
         EMITI $20               ; GTO
         RET
 
-; emit the 7-byte call prologue for a call returning to as_pc + 11, then
-; the far jump to as_val
+; emit CALL as_val: LDY lo, LDX hi, CAL
 as_emitcall:
-        MOVM as_t, as_val
-        MOVM as_t+1, as_val+1
-        LD as_pc                ; return address
-        ADDI 11
-        ST as_l
-        LTI 11
-        PSH
-        LD as_pc+1
-        POPY
-        ADD
-        ST as_l+1
-        EMITI $2A               ; LDX hi(ret)
-        EMITM as_l+1
-        EMITI $0E               ; PSH
-        EMITI $2A               ; LDX lo(ret)
-        EMITM as_l
-        EMITI $0E               ; PSH
-        MOVM as_val, as_t
-        MOVM as_val+1, as_t+1
-        CALL as_emitjp
+        EMITI $2B               ; LDY lo
+        EMITM as_val
+        EMITI $2A               ; LDX hi
+        EMITM as_val+1
+        EMITI $41               ; CAL
         RET
 
 ; a string literal at as_p: emit its bytes

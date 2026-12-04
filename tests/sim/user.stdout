@@ -45,5 +45,5 @@ FF B002 0000 00 0000
 86 B0A8 0000 42 0003
 5A 4200B0
 
-state=FAULTED PC=01A9 A=08 B=0A SEL=B DEPTH=0 instructions=73222
+state=FAULTED PC=0169 A=08 B=0A SEL=B DEPTH=0 instructions=72266
 FAULT F01: POP on empty stack (PC points at the faulting instruction)

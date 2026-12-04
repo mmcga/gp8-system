@@ -1,4 +1,4 @@
 tests/tmp/image_table_compact.bin: 524288 bytes
 GPFS: /autoexec, /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write
-GPFS free: 77 of 94 data sectors (269 KiB)
+GPFS free: 80 of 94 data sectors (279 KiB)
 exit 0

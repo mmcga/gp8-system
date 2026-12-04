@@ -101,11 +101,12 @@ be unchanged except where the change means them to be; the counts may move.
 ## Space
 
 The core must end by `0x1000` (`kernel.asm` asserts it); it now ends at
-`0x0F70`, leaving 144 bytes. The system area must end by `0xB000`; it ends at
-`0x6941`, leaving 18,111 bytes, since the editors, the assembler, six file
+`0x0DD0`, leaving 560 bytes. The system area must end by `0xB000`; it ends at
+`0x5CED`, leaving 21,267 bytes, since the editors, the assembler, six file
 utilities and the shell's help text became programs in `/bin`. Moving
 `sys_script` and the monitor's help text out of the core made room
-there. A change to the core before `u_chkbuf`
+there, and the `CALL` macro's use of `CAL` (5 bytes instead of 9 or 11)
+took a quarter off both. A change to the core before `u_chkbuf`
 moves it: update `chkbufAddr` in `lean/Gp8/Chkbuf.lean` (`make test` says
 so).
 

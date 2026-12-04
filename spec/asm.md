@@ -369,8 +369,8 @@ macros. Every macro leaves `SEL` as it found it. Sizes are in bytes.
 | `SKIP4NZ` / `SKIP4Z` | Skip the next 4 bytes if X ≠ 0 / X = 0 | X | 4 |
 | `ZAPX` | RAM[X] ← 0 | Y | 4 |
 | `INC16 a` / `DEC16 a` / `SET16 a, v` | 16-bit little-endian RAM word | X, Y | |
-| `CALL t` | Push the return address (high, then low) and jump | X; far: Y | 7 or 9 |
-| `CALLV v` | Call the address held in RAM[v], RAM[v+1] | X, Y | 14 |
+| `CALL t` | `CAL` to t: push the return address (high, then low) and jump | X, Y | 5 |
+| `CALLV v` | Call the address held in RAM[v], RAM[v+1] | X, Y | 9 |
 | `RET` | `PLL`, `PPC`; A and B kept | | 2 |
 | `SAVERET s` / `RETFROM s` | Move the return address to RAM[s..s+1] / return through it | X, Y | 8 / 11 |
 | `PUSHI v` / `DROP` / `DUP` | Push v / discard top / duplicate top | X | 3 / 1 / 2 |
