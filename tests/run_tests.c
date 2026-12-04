@@ -222,6 +222,19 @@ static const ImageCase image_cases[] = {
      BOOT "\"cnt\\rcnt\\r\"", NULL, NULL},
     {"exec_cache_mon", "--file /bin/cnt=" IMAGE_DIR "/count.asm",
      BOOT "\"cnt\\rcnt\\rmon\\ro\\rcnt\\r\"", NULL, NULL},
+    /* Names of 12 characters and paths of 39 work; 13 and 41 are refused
+       ("bad name") */
+    {"paths", "",
+     BOOT "\"mkdir /abcdefghijkl\\rmkdir /abcdefghijklm\\rmkdir /abcdefghijkl/abcdefghijkl\\r"
+     "mkdir /abcdefghijkl/abcdefghijkl/abcdefghijkl\\r"
+     "touch /abcdefghijkl/abcdefghijkl/abcdefghijkl/x\\r\"", NULL, NULL},
+    /* Relative names go deeper than a 39-character path: the prompt's
+       f_getcwd (40-byte buffer) then says E_RANGE and the prompt shows
+       "?"; pwd (48 bytes) still prints the 41-character path, and the
+       rest works */
+    {"deep", "",
+     BOOT "\"mkdir /abcdefghijkl\\rcd /abcdefghijkl\\rmkdir abcdefghijkl\\rcd abcdefghijkl\\r"
+     "mkdir abcdefghijkl\\rcd abcdefghijkl\\rmkdir q\\rcd q\\rpwd\\rcd ..\\rls\\r\"", NULL, NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */

@@ -374,6 +374,10 @@ if the load address is at least `APP_START` (`0xB000`), the code is at least
 - Files are written from the start, and read sequentially or with `f_seek`.
 - A script runs at most 255 lines; the shell then prints "script too long"
   and stops it.
+- A path given to a call has at most 39 characters (`PATH_MAX`), and a name
+  at most 12. Relative paths can reach directories whose full path is
+  longer; there `f_getcwd` returns `E_RANGE` when the path does not fit
+  its buffer, and the shell's prompt shows `?`.
 - After a reset, the fault code and the PC of a fault are lost.
 
 The kernel in `kernel/` implements this specification, except where an open
