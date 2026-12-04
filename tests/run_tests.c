@@ -1090,7 +1090,7 @@ static int lean_opcode(const char *name, size_t len)
 }
 
 /* The proofs about the kernel's own machine code (lean/Gp8/Chkbuf.lean,
- * Entry.lean) hold a copy of its bytes and its address: they must be the
+ * Entry.lean, Tick.lean) hold a copy of its bytes and its address: they must be the
  * kernel's as it was built. `file` defines `<name>Addr` and `<name>Code`,
  * and `sym` is the routine's label in bin/kernel.lst. */
 static void run_proof_code_check(const char *file, const char *name, const char *sym_name)
@@ -1187,6 +1187,8 @@ int main(int argc, char **argv)
         run_kernel_case(&kernel_cases[i]);
     run_proof_code_check("Chkbuf.lean", "chkbuf", "u_chkbuf");
     run_proof_code_check("Entry.lean", "entry", "u_entry");
+    run_proof_code_check("Tick.lean", "vector", "IRQ_VECTOR");
+    run_proof_code_check("Tick.lean", "irq", "irq");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);
