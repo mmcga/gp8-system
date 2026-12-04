@@ -907,6 +907,72 @@ ed_save:
         LDX 1
         RET
 
+; save safely (both editors): write the whole file to /.edit.tmp first,
+; then delete ed_name and rename the copy to it.  A failed write (a full
+; disk) or a RESET while writing leaves the original intact; a RESET
+; between the delete and the rename leaves the text in /.edit.tmp.
+; X <- 1 if saved
+ed_safe:
+        SET16 ed_t, ed_temp
+        STI ed_k, 0
+        DO
+            LPMP ed_t
+            PSH
+            LD ed_k
+            ADDI ed_in
+            SEL
+            CPY
+            SEL
+            POP
+            WRI
+            PSH
+            INCM ed_k
+            INC16 ed_t
+            POP
+        WHILENZ
+        STI K_P, ed_in
+        STI K_N, ed_info
+        CALL f_stat
+        EQI E_NOENT
+        IFZ
+            EDMSG "check /.edit.tmp first"
+            CLR
+            RET
+        ENDIF
+        STI ed_out, ed_in
+        CALL ed_save
+        ST ed_f
+        STI ed_out, ed_name
+        LD ed_f
+        IFZ
+            STI K_P, ed_in
+            CALL f_delete
+            STI ed_mod, 1
+            CLR
+            RET
+        ENDIF
+        STI K_P, ed_name
+        CALL f_delete
+        IFNZ
+            EQI E_NOENT
+            BZ .recover
+        ENDIF
+        STI K_P, ed_in
+        STI K_N, ed_name
+        CALL f_rename
+        BNZ .recover
+        STI ed_mod, 0
+        EDMSG "saved"
+        LDX 1
+        RET
+.recover:
+        STI ed_mod, 1
+        EDMSG "recover /.edit.tmp"
+        CLR
+        RET
+ed_temp:
+        .asciz "/.edit.tmp"
+
 ; ---- main ---------------------------------------------------------------------------
 
 ed_main:
@@ -1122,13 +1188,13 @@ ed_menu:
         ST ed_ch
         EQI 's'
         IFNZ
-            CALL ed_save
+            CALL ed_safe
             JP ed_loop
         ENDIF
         LD ed_ch
         EQI 'x'
         IFNZ
-            CALL ed_save
+            CALL ed_safe
             BNZ ed_exit
             JP ed_loop
         ENDIF
@@ -1186,7 +1252,7 @@ ed_menu:
                 BREAKZ
                 INCM ed_i
             FOREVER
-            CALL ed_save
+            CALL ed_safe
             JP ed_loop
         ENDIF
         LD ed_ch

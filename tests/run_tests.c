@@ -277,6 +277,20 @@ static const ImageCase image_cases[] = {
     {"native_asm",
      "--file /src/t.s=" IMAGE_DIR "/native.s --file /h=" T "img_native.asm",
      " --max 200000000 --type \"asm /src/t.s /t\\rls\\r\"", "/t=@/h", NULL},
+    /* The text editor saves through /.edit.tmp: an edit is saved whole; on
+       a full disk the save fails and the file keeps its old text; a RESET
+       while the copy is written leaves the old file (and a partial copy),
+       and one after the old file is deleted leaves the new text in
+       /.edit.tmp (a sweep of all 76 flash writes of a save agreed) */
+    {"edit_save", "--file /n=" T "img_notes.txt",
+     BOOT "\"edit /n\\rZZ\\x1bs\\x1bq\\r\"", "/n=" T "img_notes_zz.txt", NULL},
+    {"edit_full", "--file /n=" T "img_notes.txt --file /filler=" T "img_fill93.bin",
+     BOOT "\"edit /n\\rZZ\\x1bs\\x1bq\\x1bq\\r\"", "/n=" T "img_notes.txt", NULL},
+    {"edit_reset_a", "--file /n=" T "img_notes.txt",
+     " --max 30000000 --reset-after-writes 30 --type \"edit /n\\rZZ\\x1bs\"", NULL, NULL},
+    {"edit_reset_b", "--file /n=" T "img_notes.txt",
+     " --max 30000000 --reset-after-writes 60 --type \"edit /n\\rZZ\\x1bs\"",
+     "/.edit.tmp=" T "img_notes_zz.txt", NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */
@@ -794,6 +808,8 @@ static void make_image_inputs(void)
         {"img_autoexec.txt", 0, 0, "ls /bin\n"},
         {"img_256lines.txt", 255, 6, "ls\n"},
         {"img_fill.txt", 125, 7, "touch t"},
+        {"img_notes_zz.txt", 0, 0, "ZZGP-8 notes\nfirst line\nsecond line\n"},
+        {"img_fill93.bin", 93 * 3580, 4, NULL},
         {"img_native.asm", 0, 8, IMAGE_DIR "/native.s"},  /* for gp8fs */
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {

@@ -243,6 +243,12 @@ run without loading the application area:
 - **the shell,** which finds programs in the current directory, then in
   `/bin`;
 - **the text and binary editors, the viewer, and the native assembler.**
+  The editors save a file through a copy: they write `/.edit.tmp` whole,
+  then delete the file and rename the copy to its name. A full disk or a
+  RESET while the copy is written leaves the file as it was; a RESET
+  between the delete and the rename leaves the new text in `/.edit.tmp`,
+  and the next save asks for it to be checked first. Saving therefore
+  needs room for a second copy of the file.
 
 **Loading programs.** `k_exec` copies a program from its file into the code
 RAM at its load address and runs it. It records which file-table entry it

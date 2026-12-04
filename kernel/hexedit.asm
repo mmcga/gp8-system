@@ -173,7 +173,7 @@ hx_menu:
         POPY
         BOR
         IFNZ
-            CALL hx_save
+            CALL ed_safe
             IFNZ
                 LD ed_vk
                 EQI 'x'
@@ -394,65 +394,3 @@ hx_digit:
         ENDIF
         RET
 
-; Stage a complete binary file before replacing its name. A failed write
-; leaves the original intact. Interrupted replacement leaves the staging file.
-hx_save:
-        SET16 ed_t, hx_temp
-        STI ed_k, 0
-        DO
-            LPMP ed_t
-            PSH
-            LD ed_k
-            ADDI ed_in
-            SEL
-            CPY
-            SEL
-            POP
-            WRI
-            PSH
-            INCM ed_k
-            INC16 ed_t
-            POP
-        WHILENZ
-        STI K_P, ed_in
-        STI K_N, ed_info
-        CALL f_stat
-        EQI E_NOENT
-        IFZ
-            EDMSG "check /.hexedit.tmp first"
-            CLR
-            RET
-        ENDIF
-        STI ed_out, ed_in
-        CALL ed_save
-        ST ed_f
-        STI ed_out, ed_name
-        LD ed_f
-        IFZ
-            STI K_P, ed_in
-            CALL f_delete
-            STI ed_mod, 1
-            CLR
-            RET
-        ENDIF
-        STI K_P, ed_name
-        CALL f_delete
-        IFNZ
-            EQI E_NOENT
-            BZ .recover
-        ENDIF
-        STI K_P, ed_in
-        STI K_N, ed_name
-        CALL f_rename
-        BNZ .recover
-        STI ed_mod, 0
-        EDMSG "saved"
-        LDX 1
-        RET
-.recover:
-        STI ed_mod, 1
-        EDMSG "recover /.hexedit.tmp"
-        CLR
-        RET
-hx_temp:
-        .asciz "/.hexedit.tmp"
