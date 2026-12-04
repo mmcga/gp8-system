@@ -144,7 +144,11 @@ Some cases go further:
 `u_start`, the interrupt vector, `irq` and `u_fault` from copies of their
 bytes. The runner checks
 each copy, and the address it starts at, against `bin/kernel.bin` and
-`bin/kernel.lst` (`run_proof_code_check`). docs/proofs.md describes the
+`bin/kernel.lst` (`run_proof_code_check`), and that it ends where its
+docstring says: in whole instructions, the last of them at an address the
+runner records (`u_chkbuf`'s last `RET`, the `RTE`s of `u_rte` and
+`u_start`, the vector's jump to `irq`, `irq`'s last `RTI`, `u_fault`'s
+jump to `irq_hookret`). docs/proofs.md describes the
 proofs.
 
 **The Lean model against the simulator.** When `bin/gp8lean` is built

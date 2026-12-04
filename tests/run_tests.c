@@ -1123,11 +1123,21 @@ static void run_image_case(const ImageCase *c)
 static const struct {
     const char *name;
     int code;
+    int length;
 } opcode_names[] = {
-#define OPNAME(code, mnemonic, length) {#mnemonic, code},
+#define OPNAME(code, mnemonic, length) {#mnemonic, code, length},
     GP8_OPCODES(OPNAME)
 #undef OPNAME
 };
+
+/* The length of the instruction with opcode `code`, or 0 if none. */
+static int opcode_length(int code)
+{
+    for (size_t i = 0; i < sizeof opcode_names / sizeof opcode_names[0]; i++)
+        if (opcode_names[i].code == code)
+            return opcode_names[i].length;
+    return 0;
+}
 
 /* The value of a Lean `Op.xxx.byte`, or -1. */
 static int lean_opcode(const char *name, size_t len)
@@ -1146,8 +1156,11 @@ static int lean_opcode(const char *name, size_t len)
 /* The proofs about the kernel's own machine code (lean/Gp8/Chkbuf.lean,
  * Entry.lean, Tick.lean) hold a copy of its bytes and its address: they must be the
  * kernel's as it was built. `file` defines `<name>Addr` and `<name>Code`,
- * and `sym` is the routine's label in bin/kernel.lst. */
-static void run_proof_code_check(const char *file, const char *name, const char *sym_name)
+ * and `sym` is the routine's label in bin/kernel.lst. The copy must also
+ * end where its docstring says: in whole instructions, the last of them
+ * `last_op` at `last_at`, so a copy cut short, or one that runs on, fails. */
+static void run_proof_code_check(const char *file, const char *name, const char *sym_name,
+                                 unsigned long last_at, const char *last_op)
 {
     char lean_path[PATHLEN], addr_def[64], code_def[64], sym_key[64];
     snprintf(lean_path, sizeof lean_path, "lean/Gp8/%s", file);
@@ -1201,6 +1214,20 @@ static void run_proof_code_check(const char *file, const char *name, const char 
     }
     if (n == 0)
         fail("proved code: %sCode is empty", name);
+    if (failures == before) {               /* where the copy ends */
+        unsigned long pos = addr, last = addr;
+        while (pos < addr + n && pos < nk) {
+            int len = opcode_length((uint8_t)kern[pos]);
+            if (len == 0)
+                break;
+            last = pos;
+            pos += (unsigned long)len;
+        }
+        int op = lean_opcode(last_op, strlen(last_op));
+        if (pos != addr + n || last != last_at || (uint8_t)kern[last] != op)
+            fail("proved code: %sCode ends at 0x%04lX, not with the %s at 0x%04lX", name,
+                 addr + n - 1, last_op, last_at);
+    }
     printf("%s %s (the code lean/Gp8/%s proves, %u bytes)\n",
            failures == before ? "PASS" : "FAIL", sym_name, file, (unsigned)n);
     free(lean);
@@ -1484,12 +1511,15 @@ int main(int argc, char **argv)
     run_kernel_test();
     for (size_t i = 0; i < sizeof kernel_cases / sizeof kernel_cases[0]; i++)
         run_kernel_case(&kernel_cases[i]);
-    run_proof_code_check("Chkbuf.lean", "chkbuf", "u_chkbuf");
-    run_proof_code_check("Entry.lean", "entry", "u_entry");
-    run_proof_code_check("Ustart.lean", "ustart", "u_start");
-    run_proof_code_check("Tick.lean", "vector", "IRQ_VECTOR");
-    run_proof_code_check("Tick.lean", "irq", "irq");
-    run_proof_code_check("Hook.lean", "ufault", "u_fault");
+    /* each to the instruction its docstring names: u_chkbuf's last RET
+       (PLL PPC), u_rte's RTE, u_start's RTE, the vector's GTO (JP irq),
+       irq's last RTI, and u_fault's GTO to irq_hookret (a prefix of it) */
+    run_proof_code_check("Chkbuf.lean", "chkbuf", "u_chkbuf", 0x08B7, "ppc");
+    run_proof_code_check("Entry.lean", "entry", "u_entry", 0x00D3, "rte");
+    run_proof_code_check("Ustart.lean", "ustart", "u_start", 0x06BA, "rte");
+    run_proof_code_check("Tick.lean", "vector", "IRQ_VECTOR", 0x000F, "gto");
+    run_proof_code_check("Tick.lean", "irq", "irq", 0x0687, "rti");
+    run_proof_code_check("Hook.lean", "ufault", "u_fault", 0x012F, "gto");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);
