@@ -58,6 +58,8 @@
 ; k_uptime: read the tick's cells until the hundredths did not change
 ; meanwhile (a tick between two reads)
 sys_uptime:
+        CLR                     ; PAGE 0, as every call returns with
+        SPG
         GBK
         ST K_SAVBANK
         LDX OSX_BANK

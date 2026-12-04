@@ -643,6 +643,8 @@ con_dumpcap:
 .endm
 
 sys_edline:
+        CLR                     ; PAGE 0, as every call returns with
+        SPG
         GBK
         ST K_SAVBANK
         LDX CON_BANK

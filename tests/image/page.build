@@ -1,0 +1,4 @@
+tests/tmp/image_page.bin: 524288 bytes
+GPFS: /bin/pg
+GPFS free: 93 of 94 data sectors (325 KiB)
+exit 0
