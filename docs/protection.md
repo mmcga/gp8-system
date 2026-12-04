@@ -170,5 +170,7 @@ the hook returns through its gate, `u_fault` and `irq_hookret` return to
 the interrupted instruction with A, B, BANK, SEL, PAGE and the kernel
 stack as they were. `lean/Gp8/Ticks.lean` composes these with the
 user-mode theorems into isolation with ticks at any moment, on the
-reference devices as they are (`isolation_ticks`); what each call does
+reference devices as they are (`isolation_ticks`), and
+`lean/Gp8/UstartTicks.lean` adds `u_start` before it (`ustart_ticks`,
+`ustart_program`); what each call does
 after its slot is still to be proved (docs/proofs.md).

@@ -10,6 +10,7 @@ import Gp8.Isolation
 import Gp8.Ticks
 import Gp8.Checksum
 import Gp8.Fs
+import Gp8.UstartTicks
 
 /-!
 # The axioms the headline theorems rest on
@@ -105,3 +106,18 @@ here.
 
 /-- info: 'GpFs.repair_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms GpFs.repair_ok
+
+/-- info: 'Devices.sim_execute' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.sim_execute
+
+/-- info: 'Devices.tick_kernel_dev' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.tick_kernel_dev
+
+/-- info: 'Devices.kernel_ticks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.kernel_ticks
+
+/-- info: 'Devices.ustart_ticks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.ustart_ticks
+
+/-- info: 'Devices.ustart_program' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.ustart_program

@@ -31,7 +31,7 @@ says SKIP otherwise.
 
 **About the kernel's machine code** (`Chkbuf.lean`, `Entry.lean`,
 `Ustart.lean`, `Tick.lean`, `TickUser.lean`, `Hook.lean`,
-`Isolation.lean`). The proofs execute the
+`Isolation.lean`, `Ticks.lean`, `KernelTicks.lean`, `UstartTicks.lean`). The proofs execute the
 routine's bytes on the model symbolically, for every value of the state
 they read. Each file holds a copy of the bytes and their address, and
 `make test` fails if the built kernel differs, or if a copy does not end
@@ -58,7 +58,9 @@ The project aims at three guarantees (README, "Roadmap").
 | `entry` | Entry | From `0x0080`, for every `CAUSE`, the kernel goes only to the fault path, `k_sethook`, the bad-call path or a call that exists, keeping BANK, SEL, EPC, SMODE, the code and the RAM cells below `0x80` other than `K_T0`; A, B, PAGE and other RAM are not stated |
 | `u_start`, `u_start_user` | Ustart | Starting a program enters user mode at its start with an empty kernel stack and the exit gate on its stack |
 | `isolation` | Isolation | Composed: from `u_start`, for every program and every cycle up to its first entry into the kernel, the kernel's code, stack and RAM are unchanged, and the entry reaches only `entryTarget` (the tick held off) |
-| `isolation_ticks` | Ticks | On the reference devices as they are, with the tick free to arrive between any two instructions, from a program in user mode with an empty kernel stack and the proved routines in place (`KernelCode`): up to the program's first entry into the kernel for a reason of its own (call, fault, exit), each step is the program or its hook running with the kernel intact, or the kernel handling a tick or the hook's return and coming back to one of those; that entry finds the kernel intact. Nothing is stated after it, and it is not composed with `u_start` |
+| `isolation_ticks` | Ticks | On the reference devices as they are, with the tick free to arrive between any two instructions, from a program in user mode with an empty kernel stack and the proved routines in place (`KernelCode`): up to the program's first entry into the kernel for a reason of its own (call, fault, exit), each step is the program or its hook running with the kernel intact, or the kernel handling a tick or the hook's return and coming back to one of those; that entry finds the kernel intact. Nothing is stated after it |
+| `ustart_ticks`, `ustart_program` | UstartTicks | The same for `u_start`, from `ustartAddr` with room on the kernel stack: with ticks at any moment, each step is u_start running as it does without ticks (`Sim` to a state of that run) or the kernel handling a tick; a state related to that run's end is the program's start (user mode at `hi ‖ lo`, kernel stack empty, `k_fault` 0, RAM as before apart from `k_fault` and the tick's cells), from which `isolation_ticks` holds. A run that ticks so often that u_start never ends is allowed: the statement then says only that it is still in u_start |
+| `sim_execute`, `tick_kernel_dev`, `kernel_ticks` | Transparent, KernelRuns | A tick that interrupts the kernel leaves it in a state related (`Sim`) to the one it interrupted, and from related states a pure instruction (no console I/O, flash, `IEM`, `RTI`, `PPC`, device register or tick cell) gives related states; so any run of kernel code whose states are `Ready` runs alike with ticks |
 | `u_chkbuf_safe`, `chkbuf_no_kernel_bank` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write; when a program calls, never in a kernel bank |
 | `tick_kernel` | Tick | The tick, interrupting the kernel, returns with A, B, SEL, PAGE, BANK, SP and the stack below it, EPC, SMODE, CAUSE, FADDR, the code, the user stack and the fault state as they were, changing only the tick's cells. LAT, IR, IMODE, SSEL, SPAGE and the stack cells above SP are not stated |
 | `tick_from_user` | TickUser | The tick, interrupting a program with no hook, returns to it with the same registers, the program's stack and the kernel stack below its pointer as they were |
@@ -96,9 +98,11 @@ it misses, with examples.
   that requests no interrupt while a property `Q` holds (`tick_return_q`
   and the other `_q` theorems), and on the reference devices `Q` is "the
   enable is off", which interrupt entry makes true and only `RTI` undoes.
-  Before the program, `u_start`, and after an exit, the entry's dispatch,
-  are still proved with the tick held off (a tick there is the kernel
-  case, `tick_kernel`, but the two are not composed).
+  `u_start` before it is proved with ticks too (`ustart_ticks`,
+  `ustart_program`), as two statements: the run reaches the program's
+  start, and `isolation_ticks` holds from there. After an exit, the
+  entry's dispatch is still proved with the tick held off; `kernel_ticks`
+  would carry it over once each state of its paths is shown `Ready`.
 - **System calls after their slot.** Only `u_chkbuf` is proved; what each
   call then does is tested, not proved. The fault path after `uFault` is
   tested.
@@ -127,5 +131,7 @@ it misses, with examples.
 | `Chkbuf`, `Entry`, `Ustart`, `Tick`, `TickUser`, `Hook` | Kernel routines, from their bytes |
 | `Isolation` | The whole machine, from a program's start to its first kernel entry, the tick held off |
 | `Anchors`, `Ticks` | The same with ticks at any moment: `run_anchors`, `anchor_step`, `isolation_ticks` |
+| `Transparent`, `KernelTicks`, `KernelRuns`, `UstartTicks` | Kernel code with ticks at any moment: `sim_execute`, `tick_kernel_dev`, `kernel_ticks`; `u_start` (`ustart_ticks`, `ustart_program`) |
+| `Axioms` | `#guard_msgs` on the headline theorems' axioms |
 | `Checksum` | The data-sector checksum |
 | `Fs` and `Fs/` | The file system's crash safety: `Flash`, `Mount`, `Inv`, `Ops`, `Repair`, `Replace`, `Delete`, `Rename`, `Create`, `Compact`; `Trace` checks the model's writes against the kernel's |

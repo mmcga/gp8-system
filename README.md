@@ -153,14 +153,18 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   `lean/Gp8/Ticks.lean` proves the same with the tick free to arrive at
   any moment, on the reference devices as they are, from a program in
   user mode with an empty kernel stack and the proved routines' bytes in
-  place (`KernelCode`; `u_start` leaves the machine so, but the two are
-  not composed with ticks): up to the program's first entry into the
+  place (`KernelCode`): up to the program's first entry into the
   kernel for a reason of its own (a system call, a fault, the exit), every
   step is the program or its hook running with the kernel intact, or the
   kernel handling a tick or the hook's return, which it finishes; and
-  that entry finds the kernel intact. Nothing is stated after it. `make
-  test` checks that the bytes the proofs are about are the ones in the
-  kernel that is built.
+  that entry finds the kernel intact. Nothing is stated after it.
+  `lean/Gp8/UstartTicks.lean` adds `u_start` with ticks at any moment: a
+  tick that interrupts the kernel leaves it in a state that runs its next
+  instruction as before (`sim_execute`, `tick_kernel_dev`), so u_start's
+  run with ticks follows its run without them, handling ticks on the way,
+  and if it ends, it ends at the program's start from which `isolation_ticks`
+  holds (`ustart_ticks`, `ustart_program`). `make test` checks that the
+  bytes the proofs are about are the ones in the kernel that is built.
 
 - **Proved in Lean about the file system** (`lean/Gp8/Fs`), on a model of
   the kernel's order of flash writes: from a well-formed file system, a
@@ -216,8 +220,8 @@ any moment does not corrupt files already written.
    safety. Done: `u_chkbuf`, the kernel entry, `u_start`, the tick
    handler and the tick hook's round trip from their bytes, composed into
    an isolation theorem from `u_start` with the tick held off, and one
-   with ticks at any moment from the program's first instruction to its
-   first entry into the kernel;
+   with ticks at any moment from `u_start` to the program's first entry
+   into the kernel;
    the checksum; on a model of the kernel's order of flash writes, RESET
    at any point of a replace, delete, rename, new file or table
    compaction. Next: the
