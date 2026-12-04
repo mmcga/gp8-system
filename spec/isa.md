@@ -6,6 +6,10 @@ a 512KiB flash, byte-wide input and output queues, and one interrupt source.
 It defines the architectural state, the encoding and meaning of every
 instruction, the faults, the interrupt, the devices the CPU can observe, and a
 reference timing model that makes execution deterministic to the cycle.
+The CPU has two modes: kernel mode, in which every instruction works as
+described, and user mode, in which every fetch and memory access is checked
+against a fixed map and a fault enters the kernel instead of stopping the
+machine (§12).
 
 The C simulator in [`sim/`](../sim) implements this document.
 
@@ -36,11 +40,17 @@ unchanged.
 | `SEL` | 1 | 0 | Accumulator selector |
 | `PC` | 16 | 0 | Program counter, addresses `CODE` |
 | `IR` | 8 | 0 | Opcode of the current (or most recent) instruction |
-| `SP` | 13 | 0 | Stack depth, 0 to 8191 |
+| `MODE` | 1 | 0 | 0 = kernel, 1 = user (§12) |
+| `KSP`, `USP` | 13 | 0 | Depths of the kernel stack and the user stack, 0 to 8191 |
+| `SP` | | | Names the current mode's stack depth: `KSP` in kernel mode, `USP` in user mode |
 | `LAT` | 8 | 0 | Return-address low-byte latch, loaded by `PLL` and `RTI` |
 | `BANK` | 8 | 0 | Selects what scratch addresses `0x80`–`0xFF` show (§3.3) |
 | `PAGE` | 3 | 0 | Flash page for `LPM`, `SPM` and `SER` |
-| `SSEL`, `SPAGE` | 1, 3 | 0 | `SEL` and `PAGE` saved by interrupt entry |
+| `SSEL`, `SPAGE`, `IMODE` | 1, 3, 1 | 0 | `SEL`, `PAGE` and `MODE` saved by interrupt entry |
+| `SMODE` | 1 | 0 | `MODE` saved by `SYS` and by a user-mode fault (§12.3) |
+| `EPC` | 16 | 0 | The address `ERET` returns to |
+| `CAUSE` | 8 | 0 | Why the kernel was last entered at `0x0080` (§12.3) |
+| `FADDR` | 16 | 0 | The address a user-mode fault concerned (§12.3) |
 | `S` | 2 | `FETCH` | Controller state: `FETCH`, `EXECUTE`, `HALTED`, `FAULTED` |
 | `F` | 3 | 0 | Fault code (§7); 0 means no fault |
 | `WAIT` | 1 | 0 | Set while `INP`, `OUT`, `SPM` or `SER` waits |
@@ -57,7 +67,7 @@ or `SEL` directly.
 |---|---|---|
 | `CODE` | 64KiB | `PC`, instruction operands, page-0 `LPM`, `SCM` |
 | `FLASH` | 512KiB: 8 pages of 64KiB, 4KiB sectors | `LPM`, `SPM`, `SER` as `PAGE ‖ X ‖ Y` |
-| `STACK` | 8191 bytes | `SP` only |
+| `KSTACK`, `USTACK` | 8191 bytes each | `KSP` and `USP` only |
 | `SRAM` | 8KiB: 64 blocks of 128 bytes | Scratch addresses through `BANK` |
 | `XRAM` | 16KiB: 128 blocks of 128 bytes | Scratch addresses through `BANK` |
 | `FB` | 1KiB | Scratch addresses through `BANK` |
@@ -78,9 +88,11 @@ Flash page 0, addresses `0x0000`–`0x0FFF`, is the protected core. `SPM` and
 
 ### 3.2 Stack
 
-`STACK` is a separate memory reached only through the stack instructions.
-`SP` counts the bytes on it: 0 is empty and 8191 is full. Lowering `SP` does
-not erase the bytes above it.
+There are two stacks, `KSTACK` for kernel mode and `USTACK` for user mode,
+separate memories reached only through the stack instructions. `STACK`
+names the current mode's stack and `SP` its depth: 0 is empty and 8191 is
+full. Lowering `SP` does not erase the bytes above it. A program in user
+mode cannot reach the kernel stack at all.
 
 ### 3.3 Scratch RAM
 
@@ -102,9 +114,9 @@ its window aliases the common area.
 
 ## 4. Encoding
 
-An instruction is one opcode byte. `LDX`, `LDY` and `LDR` take one operand
-byte, which follows the opcode in `CODE`. Opcodes `0x00`–`0x3C` are defined.
-Every other byte (`0x3D`–`0xFF`) faults F04 when executed.
+An instruction is one opcode byte. `LDX`, `LDY`, `LDR` and `SYS` take one
+operand byte, which follows the opcode in `CODE`. Opcodes `0x00`–`0x40` are
+defined. Every other byte (`0x41`–`0xFF`) faults F04 when executed.
 
 | | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 |
 |---|---|---|---|---|---|---|---|---|
@@ -115,7 +127,8 @@ Every other byte (`0x3D`–`0xFF`) faults F04 when executed.
 | **0x20** | GTO | LTU | LPM | EQU | REA | WRI | PCL | PCH |
 | **0x28** | ROL | ROR | LDX n | LDY n | JZ | JNZ | SPL | PLL |
 | **0x30** | PPC | CLI | CLO | SBK | GBK | SPH | LDR n | RDX |
-| **0x38** | SPM | SPG | SER | SCM | RTI | | | |
+| **0x38** | SPM | SPG | SER | SCM | RTI | SYS n | ERET | GSR |
+| **0x40** | SSR | | | | | | | |
 
 ## 5. Execution
 
@@ -127,9 +140,12 @@ cycle():
     if interrupt_due():                    -- §8
         enter_interrupt()
     elif S = FETCH:
-        IR ← CODE[PC++]
-        S ← FETCH
-        execute(IR)                        -- §6
+        if MODE = user and PC < 0xB000:    -- §12.2
+            user fault F08 at PC
+        else:
+            IR ← CODE[PC++]
+            S ← FETCH
+            execute(IR)                    -- §6
     elif S = EXECUTE:                      -- retry a waiting instruction
         S ← FETCH
         execute(IR)
@@ -197,7 +213,9 @@ panel's RUN or STEP sets `S ← FETCH`; execution then continues after the
 | 0x27 | `PCH` | `X ← PC[15:8]` |
 | 0x2F | `PLL` | if `SP = 0`: F01; else `LAT ← STACK[--SP]` |
 | 0x30 | `PPC` | if `SP = 0`: F01; else `PC ← STACK[--SP] ‖ LAT` |
-| 0x3C | `RTI` | if `SP < 2`: F01; else `LAT ← STACK[--SP]`, `PC ← STACK[--SP] ‖ LAT`, `SEL ← SSEL`, `PAGE ← SPAGE`, interrupts enabled (§8) |
+| 0x3C | `RTI` | if `SP < 2`: F01; else `LAT ← STACK[--SP]`, `PC ← STACK[--SP] ‖ LAT`, `SEL ← SSEL`, `PAGE ← SPAGE`, `MODE ← IMODE`, interrupts enabled (§8) |
+| 0x3D | `SYS n` | Enter the kernel at `0x0080` with `CAUSE ← 0x80 OR n` (§12.3) |
+| 0x3E | `ERET` | `PC ← EPC`, `MODE ← SMODE` (§12.3) |
 | 0x01 | `HLT` | `S ← HALTED` |
 | 0x00 | `NOP` | None |
 
@@ -287,13 +305,37 @@ ignores `PAGE` and `WRITE`.
 
 `INP` and `OUT` clear `WAIT` when they complete.
 
+### 6.8 Mode registers
+
+`GSR` and `SSR` reach the registers of §12 by a number in `Y`:
+
+| `Y` | Register |
+|---|---|
+| 0 | `CAUSE` |
+| 1, 2 | `EPC` bits 7–0, 15–8 |
+| 3, 4 | `FADDR` bits 7–0, 15–8 |
+| 5 | `SMODE` (bit 0) |
+| 6, 7 | `USP` bits 7–0, 12–8 |
+| 8 | The user stack: `SSR` pushes `X` onto it (`USTACK[USP++] ← X`, F02 if `USP = 8191`), `GSR` pops it (`X ← USTACK[--USP]`, F01 if `USP = 0`) |
+
+| Op | Mnemonic | Operation |
+|---|---|---|
+| 0x3F | `GSR` | `X ←` register `Y`; other numbers read 0 |
+| 0x40 | `SSR` | register `Y ← X`; other numbers are ignored |
+
+With register 8 the kernel can put a return address on a program's stack
+before it starts it, and read what a program left there.
+
 ## 7. Faults
 
-A fault sets `F` and `S ← FAULTED`, and the faulting instruction has no other
-effect: nothing is popped, pushed or stored. Then `PC ← PC − 1`. Every
-instruction that can fault is one byte long, so `PC` holds the address of the
-faulting instruction. A fault during interrupt entry leaves `PC` unchanged.
-Software cannot catch a fault; only reset clears it.
+In kernel mode a fault sets `F` and `S ← FAULTED`, and the faulting
+instruction has no other effect: nothing is popped, pushed or stored. Then
+`PC` holds the address of the faulting instruction's opcode. A fault during
+interrupt entry leaves `PC` unchanged. Software cannot catch a fault in
+kernel mode; only reset clears it.
+
+In user mode a fault instead enters the kernel (§12.3). It still has no
+other effect, and `EPC` holds the address of the faulting instruction.
 
 | Code | Cause |
 |---|---|
@@ -302,6 +344,10 @@ Software cannot catch a fault; only reset clears it.
 | F03 | `SPM` or `SER` with `WRITE` off, or with `PAGE = 0` and `X < 0x10`; `SCM` with `X < 0x10` |
 | F04 | Invalid opcode, `0x3D`–`0xFF` |
 | F05 | Illegal controller state. Reserved for hardware; cannot occur in the architecture |
+| F06 | User mode: a write outside the user-mode map (§12.2) |
+| F07 | User mode: a read outside the user-mode map |
+| F08 | User mode: a fetch, of an opcode or an operand, outside the application area |
+| F09 | User mode: a kernel-only instruction |
 
 ## 8. The tick interrupt
 
@@ -326,14 +372,18 @@ An interrupt is never taken while `SPM` or `SER` waits, or while the machine
 is halted or faulted. Interrupt entry:
 
 ```
-if SP > 8189: F ← F02; S ← FAULTED                 -- PC unchanged
+if KSP > 8189: F ← F02; S ← FAULTED                -- PC unchanged
 else:
+    IMODE ← MODE; MODE ← kernel                    -- the kernel stack from here
     STACK[SP++] ← PC[15:8]
     STACK[SP++] ← PC[7:0]
     SSEL ← SEL; SPAGE ← PAGE; SEL ← 0; PAGE ← 0
     enable ← 0; pending ← 0
     PC ← 0x0008
 ```
+
+From user mode, the return address therefore goes on the kernel stack, and
+`RTI` returns to user mode.
 
 The stack then holds a return address exactly as a call leaves it. `RTI`
 restores `PC`, `SEL` and `PAGE` and sets *enable*. The handler must save and
@@ -492,7 +542,7 @@ except `WRITE`. It also stops the tick and clears *enable* and *pending*. It
 turns off the framebuffer display and sound, and resets the synthesizer:
 every step, configuration and the staging register become 0 and every noise
 decay rate becomes 1. It does not change:
-- `CODE`, `FLASH`, `STACK` bytes, `SRAM`, `XRAM` or `FB`;
+- `CODE`, `FLASH`, the bytes of `KSTACK` and `USTACK`, `SRAM`, `XRAM` or `FB`;
 - the input and output queues, the keypad entry, or the display's contents
   and glyphs;
 - the timer;
@@ -501,8 +551,8 @@ decay rate becomes 1. It does not change:
 
 **Power-on** does everything reset does, and also:
 - reloads `CODE` from flash page 0;
-- fills `SRAM`, `XRAM` and `STACK` with unspecified values (zero in the
-  simulator unless random contents are requested);
+- fills `SRAM`, `XRAM`, `KSTACK` and `USTACK` with unspecified values (zero
+  in the simulator unless random contents are requested);
 - empties both queues and the keypad entry;
 - restores the built-in glyphs, clears the display and makes the display
   controller busy for 1600 cycles;
@@ -512,3 +562,78 @@ decay rate becomes 1. It does not change:
 - ends any flash operation.
 
 The flash keeps its contents.
+
+## 12. User mode and protection
+
+### 12.1 Modes
+
+Reset starts the CPU in kernel mode, where everything in §2–§11 applies as
+written: programs written for a GP-8 without modes run unchanged in it. User
+mode is for programs the kernel starts. In user mode the CPU checks every
+fetch and every memory access against the map of §12.2, uses the user stack,
+and a fault enters the kernel (§12.3) instead of stopping the machine.
+
+Only these change `MODE`:
+- `SYS`, and a fault in user mode, enter kernel mode at `0x0080`;
+- interrupt entry enters kernel mode at `0x0008` (§8);
+- `ERET` and `RTI`, which only kernel mode may execute, restore the mode
+  saved by those entries.
+
+### 12.2 The user-mode map
+
+| Access in user mode | Allowed | Otherwise |
+|---|---|---|
+| Fetch of an opcode or an operand byte | `CODE` `0xB000`–`0xFFFF` | F08 |
+| `LPM` with `PAGE = 0` | `X ‖ Y ≥ 0xB000` | F07 |
+| `LPM` with `PAGE` 1–6 (the kernel's file system) | Never | F07 |
+| `LPM` with `PAGE = 7` | Always | |
+| `SCM` | `X ‖ Y ≥ 0xB000` | F06 |
+| `SPM`, `SER`, `HLT`, `RTI`, `ERET`, `GSR`, `SSR` | Never | F09 |
+| RAM read (`LDR`, `RDX`, `REA`) | Every cell except the windows of banks 56–63 and 255 | F07 |
+| RAM write (`WRI`) | As for reads, except the common cells `0x76`–`0x7F` and the media registers `0xAA` and `0xAB` of bank 127 | F06 |
+
+A RAM access is checked on the cell §3.3 selects: with `BANK = 1`, address
+`0x80 + k` is the common cell `k` and is checked as one. `SBK` and `SPG` are
+not checked; the access that follows is. An access that fails a check
+changes nothing. Everything else, the console instructions among them, is
+allowed in user mode.
+
+The map keeps the kernel's code (`0x0000`–`0xAFFF`), its RAM banks, its
+private ABI cells, the flash and the tick out of a program's reach, while a
+program keeps direct use of the console, the framebuffer and the media
+registers it may need.
+
+### 12.3 Entering and leaving the kernel
+
+`SYS n` takes one cycle, in either mode:
+
+```
+EPC ← PC                                   -- past the operand
+SMODE ← MODE; MODE ← kernel
+CAUSE ← 0x80 OR n[6:0]
+PC ← 0x0080
+```
+
+A fault in user mode, with code `f` (§7), instead of stopping the machine:
+
+```
+EPC ← the address of the faulting instruction
+FADDR ← the address the failed check concerned: the fetch address (F08),
+        X ‖ Y for LPM and SCM, BANK ‖ a for a RAM access, 0 otherwise
+CAUSE ← f
+SMODE ← user; MODE ← kernel
+PC ← 0x0080; S ← FETCH
+```
+
+Nothing else changes: as in kernel mode, nothing is popped, pushed or
+stored. The entry counts as one instruction. A fault in kernel mode stops
+the machine as before.
+
+`ERET` sets `PC ← EPC` and `MODE ← SMODE`; in user mode it faults F09. The
+kernel starts a program by setting `EPC` and `SMODE` (with `SSR`) and
+executing `ERET`.
+
+So `CAUSE` tells the kernel why it was entered: `0x80` and up is a system
+call (`SYS n`), 1–9 a fault. The kernel reads `CAUSE`, `EPC` and `FADDR` with
+`GSR`. `SYS` and faults share `SMODE` and `EPC` and interrupts have their own
+shadows, so a tick during a system call does not disturb them.
