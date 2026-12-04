@@ -264,6 +264,12 @@ static const ImageCase image_cases[] = {
      BOOT "\"cp /e /f\\rz\\rmkdir d\\rls d\\rrmdir /bin\\rrm d\\r\"", NULL, NULL},
     {"fgets_empty", "--file /dst=" T "img_empty.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      BOOT "\"fg\\r\"", NULL, NULL},
+    /* The monitor checks its arguments: too many digits, page 8, the
+       protected core, below the application area, page 1 for r, no
+       address, an unknown command; dumps stop at the end of the flash */
+    {"mon_args_a", "", BOOT "\"mon\\rd 123456\\rd 80000\\re 0\\r\"", NULL, NULL},
+    {"mon_args_b", "", BOOT "\"mon\\re\\rr a000\\rr 1b000\\r\"", NULL, NULL},
+    {"mon_args_c", "", BOOT "\"mon\\rx\\rd 7fffc\\r\"", NULL, NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL, NULL},
     /* k_edline restores the program's cursor setting */
