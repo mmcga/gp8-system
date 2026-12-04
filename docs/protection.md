@@ -76,11 +76,9 @@ The plan for the kernel on the protected CPU. Not implemented yet.
   ordinary fault. A hook still must not make system calls, since it can
   interrupt one.
 
-**Space.** The core (`0x0000`–`0x0FFF`) has 48 bytes free; this needs
-about 150. The core must keep working without the OS, so the room has to
-come from the core itself: moving the page-7 flash calls (`k_fread`,
-`k_fwrite`, `k_ferase`, about 180 bytes) or parts of the monitor to the OS
-area, or tightening the code.
+**Space.** The core (`0x0000`–`0x0FFF`) must keep working without the
+OS. Moving the monitor's help text to the OS (`OS_HELP`) left it 144 bytes
+free; this needs about 150, so the code will have to be tight.
 
 ## What the Lean model proves
 

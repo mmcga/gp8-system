@@ -278,6 +278,9 @@ static const ImageCase image_cases[] = {
     {"mon_args_a", "", BOOT "\"mon\\rd 123456\\rd 80000\\re 0\\r\"", NULL, NULL},
     {"mon_args_b", "", BOOT "\"mon\\re\\rr a000\\rr 1b000\\r\"", NULL, NULL},
     {"mon_args_c", "", BOOT "\"mon\\rx\\rd 7fffc\\r\"", NULL, NULL},
+    /* The monitor's help text is the OS's; without the OS, h says so */
+    {"mon_help", "", BOOT "\"mon\\rh\\r\"", NULL, NULL},
+    {"mon_help_noos", "", BOOT "\"mon\\re 1000\\rh\\r\"", NULL, NULL},
     /* The native assembler (asm) and the host assembler produce the same
        executable from the syntax they share */
     {"native_asm",

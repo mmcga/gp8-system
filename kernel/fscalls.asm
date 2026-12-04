@@ -89,6 +89,12 @@ sys_uptime:
         ; The disassembler's mnemonics need a 256-byte boundary: right here
         ; it costs 8 bytes, wherever the code around it grows.
         .include "dis_tables.inc"
+        .assert $ <= OS_HELP, "disassembler table overlaps OS_HELP"
+        .org OS_HELP
+        .db "r[addr] run  l load", LF
+        .db "d addr dump  i info", LF
+        .db "e addr erase sector", LF
+        .db "o = back to the OS", LF, 0
 
 ; k_script: K_P = path of a script in the caller's RAM (cut after PATH_MAX
 ; characters).  The shell runs its lines, one before each prompt.  The

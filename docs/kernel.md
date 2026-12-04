@@ -90,10 +90,11 @@ be unchanged except where the change means them to be; the counts may move.
 ## Space
 
 The core must end by `0x1000` (`kernel.asm` asserts it); it now ends at
-`0x0FD0`, leaving 48 bytes. The system area must end by `0xB000`; it ends at
-`0xAEFA`, leaving 262 bytes. Most of that room came from sharing the end of
-the file-system calls (`FSLEAVE` jumps to `fs_leave`); moving `sys_script`
-out of the core made room there. A change to the core before `u_chkbuf`
+`0x0F70`, leaving 144 bytes. The system area must end by `0xB000`; it ends at
+`0xAF83`, leaving 125 bytes. Most of the system area's room came from
+sharing the end of the file-system calls (`FSLEAVE` jumps to `fs_leave`);
+moving `sys_script` and the monitor's help text out of the core made room
+there. A change to the core before `u_chkbuf`
 moves it: update `chkbufAddr` in `lean/Gp8/Chkbuf.lean` (`make test` says
 so).
 

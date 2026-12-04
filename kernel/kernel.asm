@@ -936,11 +936,12 @@ shell:
         MSGLN "? try h"
         JP shell
 
-cmd_help:
-        MSGLN "r[addr] run  l load"
-        MSGLN "d addr dump  i info"
-        MSGLN "e addr erase sector"
-        MSGLN "o = back to the OS"
+cmd_help:                       ; the text is the OS's, at OS_HELP
+        CALL i_hasos
+        BZ cmd_run.none
+        STI k_sp, lo(OS_HELP)
+        STI k_sp+1, hi(OS_HELP)
+        CALL i_puts
         JP shell
 
 cmd_os:

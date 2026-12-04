@@ -288,7 +288,8 @@ to the display, without the OS console. It starts when:
 | `o` | Return to the OS |
 
 `r` and `o` print "not installed" when there is no program at the address
-or no OS in the system area.
+or no OS in the system area, and so does `h` when there is no OS: the help
+text belongs to the OS, a NUL-terminated string at `OS_HELP` (`0x11C8`).
 
 The HEX loader accepts data records of up to 47 bytes and type 04 records
 that select flash pages 0–7. It erases each 4KiB sector the first time a

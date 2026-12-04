@@ -8,4 +8,4 @@
 |                                |
 |                                |
 +--------------------------------+
-state=HALTED PC=B0C7 A=22 B=DF SEL=A DEPTH=2 instructions=140768
+state=HALTED PC=B0C7 A=22 B=DF SEL=A DEPTH=2 instructions=140764

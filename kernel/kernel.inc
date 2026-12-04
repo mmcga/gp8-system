@@ -69,6 +69,7 @@ OS_MAGIC    = $1000             ; "GPOS" when the system area is installed
 OS_BOOT     = $1004             ; JP: mount the file system, start the shell
 OS_RETURN   = $100A             ; JP: an application ended: back to the shell
 OS_CONPUT   = $10F0             ; JP: console output (kernel internal)
+OS_HELP     = $11C8             ; the monitor's help text, NUL-terminated
 OS_LOADED   = $10F8             ; code RAM, 2 bytes: table generation and
                                 ;   slot of the program k_exec loaded
                                 ;   (kernel internal; flash: $FF = none)
