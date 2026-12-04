@@ -135,12 +135,7 @@ SH_ARGMAX = 47
 
 .macro FSLEAVE                  ; X = result: K_A <- X, PAGE 0, caller's bank
         ST K_A
-        CLR
-        SPG
-        LD K_SAVBANK
-        SBK
-        LD K_A
-        RET
+        J fs_leave              ; (one copy of the rest)
 .endm
 
 .macro NEEDFS                   ; fail with E_NOFS unless mounted

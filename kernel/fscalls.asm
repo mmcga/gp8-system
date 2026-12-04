@@ -352,6 +352,16 @@ sys_fclose:
         CLR
         FSLEAVE
 
+; the end of every file-system call (FSLEAVE): X = K_A, PAGE 0, the
+; caller's bank
+fs_leave:
+        CLR
+        SPG
+        LD K_SAVBANK
+        SBK
+        LD K_A
+        RET
+
 ; f_getc and f_gets report their status in K_B, every error included.
 ; X <- 0 if K_A is a handle open for reading; else K_B <- the error (no
 ; file system, a bad handle, not open for reading) and X <- not 0.

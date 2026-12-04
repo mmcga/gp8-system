@@ -90,11 +90,10 @@ be unchanged except where the change means them to be; the counts may move.
 ## Space
 
 The core must end by `0x1000` (`kernel.asm` asserts it); it now ends at
-`0x0FD0`, leaving 48 bytes. The system area must end by `0xB000`, and it has
-3 bytes left. The space comes from moving code that the monitor does not
-need out of the core (`sys_script`) and from sharing code in the system
-area; the shell's help text was also shortened. A change that needs more
-in the system area must first make room there.
+`0x0FD0`, leaving 48 bytes. The system area must end by `0xB000`; it ends at
+`0xAE7A`, leaving 390 bytes. Most of that came from sharing the end of the
+file-system calls (`FSLEAVE` jumps to `fs_leave`); moving `sys_script` out
+of the core made room there.
 
 Because the tables are aligned to 16 bytes, the code before them can grow by
 up to 15 bytes without moving `kernel_end`, and a single byte more can move
