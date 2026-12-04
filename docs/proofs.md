@@ -34,7 +34,8 @@ says SKIP otherwise.
 `Isolation.lean`). The proofs execute the
 routine's bytes on the model symbolically, for every value of the state
 they read. Each file holds a copy of the bytes and their address, and
-`make test` fails if the built kernel differs (`run_proof_code_check` in
+`make test` fails if the built kernel differs, or if a copy does not end
+at the instruction its docstring names (`run_proof_code_check` in
 `tests/run_tests.c`). These are statements about the kernel as built, not
 about its source or a description of it.
 
