@@ -292,8 +292,7 @@ fs_taberase:
         ANDI 1
         ADDI 16
         ST fs_s
-        CALL fs_erase
-        RET
+        J fs_erase
 
 ; X <- 1 if entry fs_slot is live (fs_ahi/fs_alo set) and not superseded
 fs_islive:
@@ -605,14 +604,12 @@ fs_lookup:
         IFNZ
             RET
         ENDIF
-        CALL fs_resolve
-        RET
+        J fs_resolve
 
 ; fs_slot, fs_ahi/alo <- entry of fs_tid (fs_tid != 0)
 fs_entof:
         STI fs_excl, 0
-        CALL fs_byid
-        RET
+        J fs_byid
 
 ; ============================================================================
 ; Table updates
@@ -1011,8 +1008,7 @@ fs_count:
             ENDIF
             DECM fs_i
         FOREVER
-        CALL fs_sec             ; (PAGE for the callers' next header reads)
-        RET
+        J fs_sec                ; (PAGE for the callers' next header reads)
 
 ; X <- 1 if fs_s is an allocated data sector
 fs_chksec:
@@ -1969,8 +1965,7 @@ fs_qformat:
             INCM fs_i
             EQI NAME_MAX+1
         WHILEZ
-        CALL fs_newent
-        RET
+        J fs_newent
 
 ; ============================================================================
 ; Results for the caller

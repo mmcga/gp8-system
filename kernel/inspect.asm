@@ -117,8 +117,7 @@ os_range:
         MOVM K_A, sh_off+1
         CALL k_puthex
         MOVM K_A, sh_off
-        CALL k_puthex
-        RET
+        J k_puthex
 
 os_parts:
         .asciz "core"

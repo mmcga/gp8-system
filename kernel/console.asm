@@ -192,14 +192,12 @@ con_newline:
 
 con_lf:
         CALL con_newline
-        CALL con_sync
-        RET
+        J con_sync
 
 con_cr:
         STI con_col, 0
         STI con_pend, 0
-        CALL con_sync
-        RET
+        J con_sync
 
 con_bs:                         ; back one position, nothing erased
         LD con_pend
@@ -211,8 +209,7 @@ con_bs:                         ; back one position, nothing erased
                 DECM con_col
             ENDIF
         ENDIF
-        CALL con_sync
-        RET
+        J con_sync
 
 con_tab:                        ; next multiple of 4
         LD con_pend
@@ -227,8 +224,7 @@ con_tab:                        ; next multiple of 4
         IFZ
             STI con_col, SCR_COLS-1
         ENDIF
-        CALL con_sync
-        RET
+        J con_sync
 
 con_ff:
         CALL scr_clear
@@ -307,8 +303,7 @@ con_escape:
             ENDIF
             STI con_pend, 0
             STI con_lrow, $FF   ; always sent: the program may have moved
-            CALL con_sync       ; the LCD with raw output
-            RET
+            J con_sync          ; the LCD with raw output
         ENDIF
         LD con_esc
         EQI 4
@@ -542,8 +537,7 @@ con_init:
         RAWOUT ESC              ; cursor hidden
         RAWOUT 'C'
         RAWOUT 0
-        CALL con_ff
-        RET
+        J con_ff
 
 ; finish the current line and move the content down so that the cursor
 ; is on the last row, at column 0 (the shell's prompt row)
@@ -594,8 +588,7 @@ con_bottom:
         CALL scr_clreol
         STI con_row, SCR_ROWS-1
         STI con_col, 0
-        CALL con_redraw
-        RET
+        J con_redraw
 
 con_capon:
         STI con_cap, 1

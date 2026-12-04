@@ -302,8 +302,7 @@ vw_out:
         LD vw_sink
         IFNZ
             MOVM K_A, vw_o
-            CALL k_putc
-            RET
+            J k_putc
         ENDIF
         LD vw_o
         OUT
@@ -825,8 +824,7 @@ vw_dig2:                        ; vw_ch as two hex digits
         SWN
         ST vw_o
         CALL vw_digo
-        CALL vw_dig1
-        RET
+        J vw_dig1
 vw_dig1:                        ; the low nibble of vw_ch
         MOVM vw_o, vw_ch
 vw_digo:                        ; the low nibble of vw_o
@@ -840,8 +838,7 @@ vw_digo:                        ; the low nibble of vw_o
             ADDI 7
             ST vw_o
         ENDIF
-        CALL vw_out
-        RET
+        J vw_out
 
 ; print vw_t (16 bit) in decimal; vw_col counts the characters
 vw_dec16:
@@ -964,8 +961,7 @@ vw_ckstore:
         CALL vw_tinc
         CALL vw_ixaddr
         MOVM vw_o, vw_spos+2
-        CALL vw_bput
-        RET
+        J vw_bput
 
 ; vw_pos <- checkpoint vw_i
 vw_ckload:

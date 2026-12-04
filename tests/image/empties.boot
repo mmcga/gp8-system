@@ -8,6 +8,6 @@
 |is a directory                  |
 |/>                              |
 +--------------------------------+
-state=EXECUTE/WAIT PC=3C04 A=03 B=84 SEL=A DEPTH=2 instructions=741095
+state=EXECUTE/WAIT PC=3BE4 A=03 B=84 SEL=A DEPTH=2 instructions=741029
 waiting for input (INP) and no more input queued
 exit 3

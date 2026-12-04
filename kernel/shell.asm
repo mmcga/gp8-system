@@ -272,8 +272,7 @@ sh_split:
             RET
         ENDIF
         MOVM sh_w2, sh_p
-        CALL .word
-        RET
+        J .word
 .word:                          ; advance to the end of a word, terminate it
         DO
             LDP sh_p
@@ -592,8 +591,7 @@ sh_psize:
         IFZ
             MOVM K_N, sh_info+FI_SIZE
             MOVM K_N+1, sh_info+FI_SIZE+1
-            CALL k_putdec16
-            RET
+            J k_putdec16
         ENDIF
         LD sh_info+FI_SIZE+1    ; size >> 10
         SHR
