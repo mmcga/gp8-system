@@ -869,6 +869,11 @@ sys_edline:
             CALL con_sync
             STI K_LAST, LF
         ENDIF
+        LD el_key               ; LF ends a line as CR does, and reports CR
+        EQI LF
+        IFNZ
+            STI el_key, CR
+        ENDIF
         MOVM K_B, el_key
         LD el_len
 el_leave:

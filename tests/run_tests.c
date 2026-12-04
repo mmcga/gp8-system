@@ -154,6 +154,9 @@ static const ImageCase image_cases[] = {
        text, no partial file is left */
     {"write_full", "--file /filler=" T "img_filler.bin",
      BOOT "\"write f\\rxxxxxx/filler\\rwrite g\\rhello world\\rls\\r\"", NULL},
+    /* #6: a line ended by LF reports K_B = CR */
+    {"lineend", "--file /bin/le=" IMAGE_DIR "/lineend.asm",
+     BOOT "\"le\\rab\\ncd\\nef\\r\"", NULL},
     {"write", "", BOOT "\"write w\\rGP-8 notes\\rfirst line\\rsecond line\\r.\\rls\\r\"",
      "/w=" T "img_notes.txt"},
 };

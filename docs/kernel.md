@@ -69,10 +69,16 @@ changes it, so a kernel change regenerates the goldens
 (`bin/run_tests --record`) after the new image and boot output have been
 reviewed. Each fix comes with a test that fails before it and passes after.
 
-A change can also shift the boot's instruction count by a few instructions
-without changing what the boot does: when a message string moves across a
-256-byte page, printing it takes one more or one fewer step of its 16-bit
-pointer increment.
+A change can also shift the instruction counts in the recorded outputs by a
+few instructions without changing what the kernel does:
+- when a message string moves across a 256-byte page, printing it takes one
+  more or one fewer step of its 16-bit pointer increment;
+- when code on a common path gains or loses an instruction, the 10ms tick
+  interrupts a different instruction, and loops that wait on the display
+  run a different number of times.
+
+So a kernel change is reviewed by its displays and file systems, which must
+be unchanged except where the change means them to be; the counts may move.
 
 ## The core is full
 
