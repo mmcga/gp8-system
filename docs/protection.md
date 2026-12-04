@@ -33,23 +33,54 @@ mode is the original machine, so the kernel changes little.
 
 ## What the kernel must do
 
-- Enter user mode to run a program: set `USP`, push the return address the
-  program's top-level `RET` uses (`SSR` register 8), set `EPC` and `SMODE`,
-  `RTE`.
-- At `0x0080`, read `CAUSE`: a system call (`0x80 + n`) dispatches to call
-  `n` and returns with `RTE`; a fault (1–9) prints the fault screen, closes
-  the program's files, removes its tick hook and returns to the shell.
-- Replace `k_putsi` (it reads the string after the call, in the program's
-  code) and give `k_version` a name the program can read.
-- Keep the private ABI cells (`0x76`–`0x7F`) for itself: programs can read
-  but not write them.
+The plan for the kernel on the protected CPU. Not implemented yet.
 
-A fault screen could read:
+- **Call numbers.** `SYS n`, where `n` is the call's slot address divided
+  by 8, plus `0x40` for the OS calls: `k_exit` is 2, `k_version` 15,
+  `f_open` `0x42`, `k_uptime` `0x55`. The entry computes the slot from `n`
+  with three shifts and a mask. `kernel.inc` gets a `KCALL entry` macro that
+  computes `n`, and its macros use it, so a program changes `CALL k_putc` to
+  `KCALL k_putc` and `JP k_exit` to `KCALL k_exit`. The kernel's own code
+  keeps calling the slots.
+- **The entry at `0x0080`**, in the core so that programs run without the
+  OS: save X, read `CAUSE`. A system call pushes the address of an `RTE`
+  and jumps to the slot, so every call handler works unchanged. A fault
+  goes to the fault path. The boot code moves up to make room.
+- **Starting a program** (the monitor's `r` and the OS's `k_exec` share
+  it): kernel stack empty, `USP` 0, the exit gate `0x0000` pushed on the
+  user stack, `EPC` = the start, `SMODE` = user, BANK 0, then `RTE`.
+- **Gates.** A program's top-level `RET` fetches from `0x0000` and faults
+  F08 with `EPC` = `0x0000`: the program ends with exit code X, as now. A
+  hook's `RET` fetches from `0x0008` likewise (below).
+- **Faults** end the program with exit code `0xF0 + n` for fault `Fn`,
+  through the same path as `k_exit` (files closed, hook removed). The OS
+  reports it with `EPC` and `FADDR`:
 
-```
-APPLICATION FAULT F06 write
-PC B13C  ADDR 1042
-```
+  ```
+  APPLICATION FAULT F06 write
+  PC B13C  ADDR 1042
+  ```
+
+- **`k_putsi`** under `SYS`: the string follows the `SYS` instruction, at
+  `EPC`; the call prints it and moves `EPC` past it.
+- **`k_version`**: the name it points at is in the kernel's code, so a
+  program prints it with `k_puts` rather than reading it.
+- **The tick hook.** `K_HOOK`, `K_TICKS` and `K_SECS` are in bank 255,
+  which a program can no longer read or write: a new call `k_sethook`
+  registers a hook, and programs read the time with `k_uptime`. The handler
+  runs the hook in user mode whatever it interrupted: it saves `EPC` and
+  `SMODE`, pushes the hook gate `0x0008` on the user stack and `RTE`s into
+  the hook with BANK 0, SEL 0 and PAGE 0. The hook's `RET` faults at the
+  gate, and the entry restores `EPC` and `SMODE` and finishes the handler.
+  A private flag says a hook is running, so a stray jump to `0x0008` is an
+  ordinary fault. A hook still must not make system calls, since it can
+  interrupt one.
+
+**Space.** The core (`0x0000`–`0x0FFF`) has 48 bytes free; this needs
+about 150. The core must keep working without the OS, so the room has to
+come from the core itself: moving the page-7 flash calls (`k_fread`,
+`k_fwrite`, `k_ferase`, about 180 bytes) or parts of the monitor to the OS
+area, or tightening the code.
 
 ## What the Lean model proves
 
