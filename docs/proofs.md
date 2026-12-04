@@ -13,16 +13,21 @@ make test      # includes the check that proved code is the kernel's
 
 Every theorem is checked by the Lean kernel. None uses `sorry`, and
 `#print axioms` on each shows only Lean's three standard axioms (`propext`,
-`Classical.choice`, `Quot.sound`). No proof uses `bv_decide` or `native_decide`,
-which would add the compiler to what is trusted.
+`Classical.choice`, `Quot.sound`): `lean/Gp8/Axioms.lean` pins that output
+for the headline theorems with `#guard_msgs`, so `lake build` fails if one
+comes to depend on anything else. No proof uses `native_decide`, which
+would add the compiler to what is trusted.
 
 ## Three kinds of statement
 
 **About the CPU model** (`Cpu.lean`, `Theorems.lean`, `Opcode.lean`,
 `Protection.lean`). The model is spec/isa.md, cycle by cycle, for any
 implementation of the devices (`Bus`). It is checked against the C
-simulator: the two produce identical instruction traces over kernel boot,
-34 misbehaving programs and programs running in user mode (`make test`).
+simulator: the two produce identical instruction traces over every
+simulator case (among them 34 misbehaving programs in user mode), the
+kernel's boot and the programs run on the kernel, typed input included.
+`make test` compares them when `bin/gp8lean` is built (`make lean`), and
+says SKIP otherwise.
 
 **About the kernel's machine code** (`Chkbuf.lean`, `Entry.lean`,
 `Ustart.lean`, `Tick.lean`, `TickUser.lean`, `Hook.lean`,
@@ -49,14 +54,14 @@ The project aims at three guarantees (README, "Roadmap").
 |---|---|---|
 | `user_code`, `user_kstack`, `user_entry`, `user_runs` | Protection | Every cycle in user mode leaves the code below `0x6000` and the kernel stack unchanged, enters the kernel only at `0x0080` or `0x0008`, and does not stop the machine |
 | `user_kernel_ram` | Protection | On the reference devices, no such cycle changes the kernel's RAM, the flash or the tick period |
-| `entry` | Entry | From `0x0080`, for every `CAUSE`, the kernel goes only to the fault path, `k_sethook`, the bad-call path or a call that exists, changing only `K_T0` and its stack |
+| `entry` | Entry | From `0x0080`, for every `CAUSE`, the kernel goes only to the fault path, `k_sethook`, the bad-call path or a call that exists, keeping BANK, SEL, EPC, SMODE, the code and the RAM cells below `0x80` other than `K_T0`; A, B, PAGE and other RAM are not stated |
 | `u_start`, `u_start_user` | Ustart | Starting a program enters user mode at its start with an empty kernel stack and the exit gate on its stack |
 | `isolation` | Isolation | Composed: from `u_start`, for every program and every cycle up to its first entry into the kernel, the kernel's code, stack and RAM are unchanged, and the entry reaches only `entryTarget` (the tick held off) |
-| `isolation_ticks` | Ticks | On the reference devices as they are, with the tick free to arrive between any two instructions: at every step of a program's run, the program or its hook is running with the kernel intact, or the kernel is handling a tick or the hook's return and will come back to one of those, or the program has entered the kernel for a reason of its own, with the kernel intact |
+| `isolation_ticks` | Ticks | On the reference devices as they are, with the tick free to arrive between any two instructions, from a program in user mode with an empty kernel stack and the proved routines in place (`KernelCode`): up to the program's first entry into the kernel for a reason of its own (call, fault, exit), each step is the program or its hook running with the kernel intact, or the kernel handling a tick or the hook's return and coming back to one of those; that entry finds the kernel intact. Nothing is stated after it, and it is not composed with `u_start` |
 | `u_chkbuf_safe`, `chkbuf_no_kernel_bank` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write; when a program calls, never in a kernel bank |
-| `tick_kernel` | Tick | The tick, interrupting the kernel, returns with every register and stack cell as they were, changing only the tick's cells |
-| `tick_from_user` | TickUser | The tick, interrupting a program with no hook, returns to it with every register and both stacks as they were |
-| `tick_hook`, `hook_return`, `hook_cycle` | TickUser, Hook | With a hook set, the handler enters the hook in user mode behind a gate; when the hook returns through it, the kernel returns to the interrupted instruction with A, B, BANK, SEL, PAGE and the kernel stack as they were, whatever the hook did |
+| `tick_kernel` | Tick | The tick, interrupting the kernel, returns with A, B, SEL, PAGE, BANK, SP and the stack below it, EPC, SMODE, CAUSE, FADDR, the code, the user stack and the fault state as they were, changing only the tick's cells. LAT, IR, IMODE, SSEL, SPAGE and the stack cells above SP are not stated |
+| `tick_from_user` | TickUser | The tick, interrupting a program with no hook, returns to it with the same registers, the program's stack and the kernel stack below its pointer as they were |
+| `tick_hook`, `hook_return`, `hook_cycle` | TickUser, Hook | With a hook set, the handler enters the hook in user mode behind a gate; if the hook stays in user mode until it returns through the gate, the kernel returns to the interrupted instruction with A, B, BANK, SEL, PAGE and the kernel stack as they were. A system call from the hook is an entry into the kernel, not covered |
 
 **2. A program that crashes does not crash the computer.** `user_runs`: a
 cycle in user mode never stops the machine; a fault enters the kernel at
@@ -102,7 +107,9 @@ it misses, with examples.
   one of two, a delete and a rename, `make test` logs the kernel's flash
   writes (`gp8 --flash-log`) and checks they are the lines recorded there,
   and `decide` proves the model makes the same writes for the same slots
-  and sectors. That checks the order on those runs, not on every run;
+  and sectors. A line names a write's kind, its slot or sector, a link's
+  target and a count, but not the id, parent, type or name written, nor
+  the data bytes. That checks the order on those runs, not on every run;
   compaction is not among them.
 - **The devices.** The reference devices (`Devices.lean`) are a model;
   `CommonRam`, `KfaultRam` and `TickRam` state exactly what the code proofs

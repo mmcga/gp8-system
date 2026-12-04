@@ -22,8 +22,10 @@ From each anchor the run either enters the kernel for some other reason
 (`Exit`: a system call, a fault, the exit gate), or reaches another anchor
 (`anchor_step`): one user cycle; a tick, handled and returned from or
 taken into the hook; or the hook's return. `run_anchors` turns that into
-`isolation_ticks`: at every step of the run, the last anchor is an exit or
-the run reaches another anchor after it.
+`isolation_ticks`: for every step of the run there is an anchor at or
+before it that is an exit, or after which the run reaches another anchor
+beyond the step. So up to the first exit every step lies between two
+anchors; after it nothing is stated.
 -/
 
 namespace Machine
@@ -488,8 +490,9 @@ theorem anchor_step {C0 : Mem 16} {D0 : Devices} (hk : KernelCode C0) (s : Machi
 
 /-- **Isolation, with ticks at any moment.** On the reference devices as
 they are, take a program in user mode with the kernel stack empty and the
-kernel's code in place (as `u_start` leaves it). At every step `k` of its
-run, the last anchor `j ≤ k` (the program, or its tick hook, running with
+kernel's code in place (as `u_start` leaves it; the two are not composed
+here). For every step `k` of its run there is an anchor `j ≤ k` (the
+program, or its tick hook, running with
 the kernel's code below `0x6000`, its RAM, flash and tick period as they
 were, apart from `K_T0` and the tick's own cells) is either an exit (its
 next cycle enters the kernel at `0x0080`, from user mode, with all of that

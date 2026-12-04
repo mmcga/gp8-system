@@ -117,10 +117,12 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     every system call and every fault of a program arrives: for every
     `CAUSE`, accumulator and SEL it goes only to the fault path,
     `k_sethook`, the bad-call path or the slot of a call that exists (with
-    its `RTE` pushed for the call's return), and on the way it changes only
-    `K_T0` and the kernel stack: BANK, SEL, EPC, SMODE and the program's
-    ABI cells are as they were. The `RTE` returns to `EPC` in the saved
-    mode. Its model of RAM holds for the reference devices;
+    its `RTE` pushed for the call's return), in kernel mode with the stack
+    pointer each target expects, and on the way it keeps BANK, SEL, EPC,
+    SMODE, the code and the RAM cells below `0x80` other than `K_T0` (the
+    program's ABI cells among them). A, B, PAGE and the rest of RAM are not
+    in the statement. The `RTE` returns to `EPC` in the saved mode. Its
+    model of RAM holds for the reference devices;
   - the buffer check `u_chkbuf` (`lean/Gp8/Chkbuf.lean`), which every
     system call runs before it writes into its caller's RAM: for every
     start, length, bank and SEL it returns to its caller with the stack,
@@ -132,23 +134,33 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     gate on the program's stack;
   - the tick handler (`lean/Gp8/Tick.lean`, `TickUser.lean`): when the
     tick interrupts the kernel, or a program with no hook, it counts the
-    hundredth and returns with every register and stack cell as it was;
+    hundredth and returns with A, B, SEL, PAGE, BANK, the stack pointers
+    and the cells below them, EPC, SMODE, CAUSE, FADDR and the code as they
+    were (not stated: LAT, IR, IMODE, SSEL, SPAGE, and stack cells above
+    the pointer, which the handler uses);
   - a program's tick hook (`lean/Gp8/Hook.lean`): the handler enters the
     hook in user mode with a gate on the program's stack, and when the
     hook returns through the gate, `u_entry`, `u_fault` and the handler
     return to the interrupted instruction with A, B, BANK, SEL, PAGE and
-    the kernel stack as they were, whatever the hook did meanwhile.
+    the kernel stack as they were, if the hook stays in user mode until
+    it returns through the gate (a system call from the hook is an entry
+    into the kernel, outside this theorem).
 
   `lean/Gp8/Isolation.lean` puts these together with the user-mode
   theorems: from `u_start`, for every program, every cycle up to its first
   entry into the kernel leaves the kernel's code, stack and RAM unchanged,
   and that entry reaches only the places `entry` allows.
   `lean/Gp8/Ticks.lean` proves the same with the tick free to arrive at
-  any moment, on the reference devices as they are: at every step of a
-  program's run, the program or its hook is running with the kernel
-  intact, or the kernel is handling a tick or the hook's return and comes
-  back, or the program has entered the kernel for a reason of its own. `make test` checks that the bytes the proofs
-  are about are the ones in the kernel that is built.
+  any moment, on the reference devices as they are, from a program in
+  user mode with an empty kernel stack and the proved routines' bytes in
+  place (`KernelCode`; `u_start` leaves the machine so, but the two are
+  not composed with ticks): up to the program's first entry into the
+  kernel for a reason of its own (a system call, a fault, the exit), every
+  step is the program or its hook running with the kernel intact, or the
+  kernel handling a tick or the hook's return, which it finishes; and
+  that entry finds the kernel intact. Nothing is stated after it. `make
+  test` checks that the bytes the proofs are about are the ones in the
+  kernel that is built.
 
 - **Proved in Lean about the file system** (`lean/Gp8/Fs`), on a model of
   the kernel's order of flash writes: from a well-formed file system, a
@@ -203,8 +215,12 @@ any moment does not corrupt files already written.
    specification on the Lean CPU model, and the file system's crash
    safety. Done: `u_chkbuf`, the kernel entry, `u_start`, the tick
    handler and the tick hook's round trip from their bytes, composed into
-   one isolation theorem, which holds with ticks arriving at any moment;
-   the checksum; RESET at any point of every file-system update. Next: the
+   an isolation theorem from `u_start` with the tick held off, and one
+   with ticks at any moment from the program's first instruction to its
+   first entry into the kernel;
+   the checksum; on a model of the kernel's order of flash writes, RESET
+   at any point of a replace, delete, rename, new file or table
+   compaction. Next: the
    system calls after their slots, and the file system's
    crash model checked against the kernel on more than the five runs it
    is now ([docs/proofs.md](docs/proofs.md)).

@@ -9,10 +9,11 @@ before the program goes on. `run_anchors` turns a statement about one
 step between such states into one about every step of a run.
 
 Given anchor states `A` and exit states `E`, if every anchor is an exit
-or reaches another anchor after some positive number of steps, then at
-every step `k` of a run from an anchor, the last anchor `j ≤ k` before it
-is an exit, or the run reaches a later anchor after `k`: `k` is inside a
-stretch between two anchors.
+or reaches another anchor after some positive number of steps, then for
+every step `k` of a run from an anchor there is an anchor `j ≤ k` that is
+an exit, or from which the run reaches a later anchor after `k`: `k` is
+inside a stretch between two anchors, or comes after an exit. After the
+first exit the statement says nothing more.
 -/
 
 namespace Machine

@@ -10,8 +10,10 @@ Interrupt entry switches to the kernel stack, so the program's state is
 saved where it cannot reach it; the handler counts the hundredth, and then:
 
 * `tick_user`, `tick_from_user`: with no hook set, the handler returns to
-  the program with every register and both stacks as they were: the tick
-  is invisible to the program, apart from the counters.
+  the program with its registers (A, B, SEL, PAGE, BANK, the stack
+  pointers, EPC, SMODE, CAUSE, FADDR), its stack and the kernel stack
+  below its pointer as they were: the tick is invisible to the program,
+  apart from the counters. LAT, IR, IMODE, SSEL and SPAGE are not stated.
 * `tick_hook`: with a hook set and room on the program's stack, the
   handler saves A, B and BANK in bank 255, leaves the program's PC on the
   kernel stack, pushes the gate `0x0008` on the program's stack and enters
@@ -245,8 +247,8 @@ set_option maxHeartbeats 1000000 in
 program in user mode, in state FETCH, with room on the kernel stack.
 Interrupt entry (`cycle_interrupt`) gives `finish bus (m.enterInterrupt
 bus)`; with no further interrupt requested (`hirq`) and no hook set, the
-handler returns to `m.pc` in user mode with every register as it was in
-`m`: A, B, SEL, PAGE, BANK, the program's stack and its pointer, the kernel
+handler returns to `m.pc` in user mode with these as they were in `m`
+(not LAT, IR, IMODE, SSEL or SPAGE): A, B, SEL, PAGE, BANK, the program's stack and its pointer, the kernel
 stack pointer and every cell below it, EPC, SMODE, CAUSE, FADDR, the code,
 the fault state, WAIT, SPW and WRITE. RAM is as it was in `m` apart from
 the tick's cells: the counters advance by one hundredth. -/

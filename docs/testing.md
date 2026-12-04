@@ -145,13 +145,21 @@ each copy, and the address it starts at, against `bin/kernel.bin` and
 `bin/kernel.lst` (`run_proof_code_check`). docs/proofs.md describes the
 proofs.
 
+**The Lean model against the simulator.** When `bin/gp8lean` is built
+(`make lean`), the runner runs every simulator case, the kernel's boot and
+every kernel program case on both `bin/gp8` and `bin/gp8lean`, with the
+same arguments and `--trace`, and checks they print the same trace and
+final state, apart from the display box and line endings
+(`run_lean_cases`). Without it the runner says SKIP.
+
 **The file system's order of writes.** `lean/Gp8/Fs/Trace.lean` records,
 for five operations (a file replaced, a new file of one sector and one of
 two, a delete, a rename), the flash writes the crash model makes, as lines,
 and proves the model makes them. The runner boots a system image, types
 the operation, logs the kernel's flash writes (`gp8 --flash-log`), names
 each the way Trace.lean describes, and checks they are those lines
-(`run_trace_case`). A change to the order in which the kernel writes, or
+(`run_trace_case`). The lines name each write's kind, slot or sector, link
+and count, not the id, name or data written. A change to the order in which the kernel writes, or
 to where it allocates, shows up here: update the lines, and the model if
 the order changed.
 

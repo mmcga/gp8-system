@@ -25,9 +25,9 @@ user stack as they were. It writes only the tick's cells and its own
 scratch cells in bank 255, and the counters advance by one hundredth.
 
 `tick_kernel` states the same from the interrupted machine itself: run
-from interrupt entry (`cycle_interrupt`), the handler leaves every register
-and stack cell the kernel can observe as it was, apart from those RAM
-cells. The hook path when a program was interrupted is not covered.
+from interrupt entry (`cycle_interrupt`), the handler leaves the registers
+and stack cells it lists as they were, apart from those RAM cells. LAT,
+IR, IMODE, SSEL, SPAGE and the stack cells above SP are not stated. The hook path when a program was interrupted is not covered.
 
 The RAM is any bus whose bank-255 window is plain memory (`TickRam`); the
 reference devices are one (`Devices.tickRam`). `make test` checks that
@@ -286,8 +286,8 @@ mode, in state FETCH, at an address below `0x6000`, with room for the five
 bytes entry and the handler push. Interrupt entry (`cycle_interrupt`)
 gives `finish bus (m.enterInterrupt bus)`; with no further interrupt
 requested (`hirq`, as in `Entry.lean` and `Chkbuf.lean`), the handler
-returns to `m.pc` in kernel mode with every register and stack cell the
-kernel can observe as it was in `m`: A, B, SEL, PAGE, BANK, SP and the
+returns to `m.pc` in kernel mode with these as they were in `m`
+(not LAT, IR, IMODE, SSEL, SPAGE or the cells above SP): A, B, SEL, PAGE, BANK, SP and the
 kernel stack below it, EPC, SMODE, CAUSE, FADDR, the code, the user stack,
 the fault state, WAIT, SPW and WRITE. RAM is as it was in `m` apart from
 the tick's cells (`tickCells` of bank 255): the counters advance by one
