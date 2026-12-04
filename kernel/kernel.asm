@@ -1275,9 +1275,6 @@ cmd_dump:
         BNZ cmd_run.bad
         STI k_i, 3
         DO
-            LD k_arg+2          ; past the end of the flash: stop
-            GTI 7
-            BNZ shell
             LD k_arg+2
             ADDI '0'
             OUT
@@ -1302,6 +1299,8 @@ cmd_dump:
                     INCM k_arg+1
                     IFZ
                         INCM k_arg+2
+                        EQI 8   ; past the end of the flash: stop
+                        BNZ .end
                     ENDIF
                 ENDIF
                 DECM k_cnt
@@ -1309,6 +1308,8 @@ cmd_dump:
             PUTI LF
             DECM k_i
         WHILENZ
+        JP shell
+.end:   PUTI LF
         JP shell
 
 ; ---- e addr: erase a 4 KiB sector --------------------------------------------
@@ -1348,7 +1349,8 @@ i_chkaddr:
 ; ---- l: Intel HEX loader ---------------------------------------------------------
 ; Records (":LLAAAATT<data>CC") are read from the input; everything between
 ; records is ignored, ESC aborts.  Types: 00 data, 01 end, 04 extended
-; linear address (selects page 0-7); others are ignored.  Every flash
+; linear address (selects page 0-7; it must have 2 data bytes); others
+; are ignored.  Every flash
 ; sector touched is erased the first time it is touched.  Page 0 below
 ; $1000 (the kernel) is refused.  One '.' is echoed per record.
 cmd_load:
@@ -1406,7 +1408,10 @@ cmd_load:
         LD k_rtype
         EQI 4
         BZ .next                ; other types: ignored
-        LD k_line               ; upper address word: the page (0-7)
+        LD k_rlen               ; two data bytes, the upper address
+        EQI 2                   ; word: the page (0-7)
+        BZ .badpage
+        LD k_line
         BNZ .badpage
         LD k_line+1
         GTI 7

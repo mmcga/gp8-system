@@ -361,6 +361,16 @@ static const ImageCase image_cases[] = {
     {"mon_args_a", "", BOOT "\"mon\\rd 123456\\rd 80000\\re 0\\r\"", NULL, NULL},
     {"mon_args_b", "", BOOT "\"mon\\re\\rr 5fff\\rr 1b000\\r\"", NULL, NULL},
     {"mon_args_c", "", BOOT "\"mon\\rx\\rd 7fffc\\r\"", NULL, NULL},
+    /* A dump stops at the end of page 7 within a row too (the kernel before
+       this went on with page 0's first bytes) */
+    {"mon_dump_end", "", BOOT "\"mon\\rd 7fffe\\r\"", NULL, NULL},
+    /* The loader takes a type 04 record only with its 2 data bytes: one
+       with none is "bad page" (the kernel before this took the page from
+       the record before it, here a type 05 record holding 00 07, and the
+       data then went to page 7) */
+    {"load_page_len", "",
+     BOOT "\"mon\\rl\\r:020000050007F2\\r:00000004FC\\r:02000000AABB99\\r:00000001FF\\r"
+     "d 70000\\r\"", NULL, NULL},
     /* The monitor's help text is the OS's; without the OS, h says so */
     {"mon_help", "", BOOT "\"mon\\rh\\r\"", NULL, NULL},
     {"mon_help_noos", "", BOOT "\"mon\\re 1000\\rh\\r\"", NULL, NULL},

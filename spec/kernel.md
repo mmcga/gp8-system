@@ -355,7 +355,7 @@ to the display, without the OS console. It starts when:
 | `i` | Print the version, reset count, application status and last exit code |
 | `r [addr]` | Run code RAM at `addr` in user mode (default `0x6000`; at least `0x6000`) |
 | `l` | Load Intel HEX from the input |
-| `d [addr]` | Dump 12 bytes of flash |
+| `d [addr]` | Dump 12 bytes of flash, in rows of 4; the dump stops at the end of page 7 |
 | `e addr` | Erase the 4KiB flash sector at `addr` |
 | `o` | Return to the OS |
 
@@ -364,7 +364,9 @@ or no OS in the system area, and so does `h` when there is no OS: the help
 text belongs to the OS, a NUL-terminated string at `OS_HELP` (`0x11C8`).
 
 The HEX loader accepts data records of up to 47 bytes and type 04 records
-that select flash pages 0–7. It erases each 4KiB sector the first time a
+that select flash pages 0–7, with their 2 data bytes (`00 0p`); a type 04
+record of another length is a bad page. Type 01 ends the load, and other
+types are skipped. It erases each 4KiB sector the first time a
 record touches it, then programs and verifies each byte. Page 0 below
 `0x1000` is refused, so the core cannot be overwritten; the system area can
 be rewritten to recover a damaged OS. A data record that runs past the end
