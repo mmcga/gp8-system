@@ -658,6 +658,7 @@ irq:    GBK                     ; (A and B are saved at the vector)
             PSH
             CLR
             SBK
+            SEL                 ; SEL 0 (the vector left B selected)
             POP                 ; X = high
             POPY                ; Y = low
             GTO

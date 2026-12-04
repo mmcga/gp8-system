@@ -117,10 +117,10 @@ before the fix: [#1](https://github.com/mmxdddd/gp8-system/issues/1),
 [#2](https://github.com/mmxdddd/gp8-system/issues/2) and
 [#3](https://github.com/mmxdddd/gp8-system/issues/3). A later review found
 six more. [#4](https://github.com/mmxdddd/gp8-system/issues/4),
+[#5](https://github.com/mmxdddd/gp8-system/issues/5),
 [#6](https://github.com/mmxdddd/gp8-system/issues/6) and
 [#7](https://github.com/mmxdddd/gp8-system/issues/7) are fixed too, each
-with a test on a built flash image that fails before the fix;
-[#5](https://github.com/mmxdddd/gp8-system/issues/5),
+with a test that fails before the fix;
 [#8](https://github.com/mmxdddd/gp8-system/issues/8) and
 [#9](https://github.com/mmxdddd/gp8-system/issues/9) are open, and so is
 [#10](https://github.com/mmxdddd/gp8-system/issues/10), found while fixing

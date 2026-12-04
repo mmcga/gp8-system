@@ -128,6 +128,7 @@ static const SimCase kernel_cases[] = {
     {"readln_kb",   "--type \"mon\\rr\\rab\\r\""},
     {"readln_bank", "--type \"mon\\rr\\rab\\r\""},
     {"load_err",    "--type \"mon\\rl\\r:30000000D1000\\ri\\r\" --show-output"},
+    {"hook_sel",    "--type \"mon\\rr\\r\" --max 5000000"},
 };
 
 /* Inputs named img_* are made in TMP_DIR by make_image_inputs(). */

@@ -83,7 +83,7 @@ be unchanged except where the change means them to be; the counts may move.
 ## The core is full
 
 The core must end by `0x1000` (`kernel.asm` asserts it), and it now ends
-there exactly. The only slack is the alignment gap before its tables, 2
+there exactly. The only slack is the alignment gap before its tables, 3
 bytes. A change that adds to the core must first make room, for example by
 moving code that the monitor does not need into the system area.
 
