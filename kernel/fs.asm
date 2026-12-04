@@ -1829,7 +1829,9 @@ fs_ignored:
 ; an update (rename, truncate) writes the new entry before it kills the
 ; old one: after a RESET in between, two live entries have the same id.
 ; The later one is the new one: the earlier goes on the ignore list (the
-; repair kills it).
+; repair kills it).  The list holds four: the kernel leaves at most one
+; (one entry per update, and the first write after a mount repairs before
+; it changes anything); more come only from a damaged table.
 fs_dedup:
         STI fs_slot, 1
         DO

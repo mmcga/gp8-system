@@ -167,12 +167,12 @@ Paths are NUL-terminated strings of at most 39 characters; names have at most
 | `0x1028` | `f_putc` | `K_A` = handle, `K_B` = byte. A write that finds the disk full returns `E_NOSPC`. For a file opened to replace an existing one, the new contents are then dropped and the handle closed (a later `f_close` returns `E_BADF`): the file keeps its old contents. A new file stays open with what was written. The same holds for `f_puts` and `f_write` |
 | `0x1030` | `f_gets` | `K_A` = handle, `K_P` = buffer, `K_B` = maximum → X = `K_A` = length, `K_B` = status (`E_EOF` only when nothing was read). A line ends at LF, CR is dropped, NUL is added; the rest of a long line is skipped, with `K_N` = 1 |
 | `0x1038` | `f_delete` | `K_P` = path of a file or an empty directory |
-| `0x1040` | `f_rename` | `K_P` = old path, `K_N` = new path (renames or moves) |
+| `0x1040` | `f_rename` | `K_P` = old path, `K_N` = new path (renames or moves). A directory cannot move into itself or below itself: `E_INVAL`. The check follows the new directory's parents for at most 254 steps, and a longer chain, which only a damaged table holds (it has 127 entries), gives `E_INVAL` too |
 | `0x1048` | `f_mkdir` | `K_P` = path |
 | `0x1050` | `f_readdir` | `K_P` = directory, `K_A` = cursor (0 = first), `K_N` = info buffer → `K_B` = next cursor; `E_EOF` at the end |
 | `0x1058` | `f_stat` | `K_P` = path, `K_N` = info buffer |
 | `0x1060` | `f_chdir` | `K_P` = path |
-| `0x1068` | `f_getcwd` | `K_P` = buffer, `K_B` = size |
+| `0x1068` | `f_getcwd` | `K_P` = buffer, `K_B` = size. A path that does not fit, with its NUL, gives `E_RANGE`. The call follows at most 255 directories up from the current one; a longer chain, which only a damaged table holds, has a path longer than any buffer, and gives `E_RANGE` |
 | `0x1070` | `f_free` | → `K_N` = free sectors, `K_B` = free file-table entries |
 | `0x1078` | `k_getargs` | `K_P` = buffer, `K_B` = size → X = `K_A` = length |
 | `0x1080` | `k_exec` | `K_P` = program path, `K_N` = argument string (0 = none). Does not return on success. A program whose sector chain does not end properly (a bad link, a free sector, a loop) is not run: `E_IO` |
@@ -468,6 +468,13 @@ new copy, a last sector without its count, an allocated sector that no file
 reaches, a table left by a compaction. Reading works around them, and the
 first operation that writes repairs them: it kills the superseded entry,
 writes the count, erases the unreachable sectors and the older table.
+
+Mounting sets aside at most four superseded entries. The kernel's updates
+leave at most one: an update writes one new entry before it kills the old
+one, and the first operation that writes after a mount repairs before it
+changes anything. More can only be in a damaged or host-built table; the
+ones past the fourth are not set aside, and where an entry is looked up by
+its id, the first live one in the table counts.
 
 Mounting also finds damage that no RESET leaves, and names it on the
 console after the OS's first line:

@@ -316,6 +316,19 @@ static const ImageCase image_cases[] = {
        the root, they do not stop the file system from working */
     {"dir_loop", "--file /a/b/x=" T "img_notes.txt",
      BOOT "\"ls\\rmkdir /c\\rls\\r\"", NULL, "10042=03"},
+    /* A parent chain that loops, from cwd: four pairs of entries with one
+       id each (f1-f8) fill the list of superseded entries, so /z, made a
+       directory with the id of /a and the parent /a/b, is not ignored, and /a's parent
+       is /a/b. The prompt's f_getcwd stops after 255 parents with E_RANGE
+       ("?"), as pwd does, and mv into /a/b stops with E_INVAL (the kernel
+       before this filled the kernel stack, and looped) */
+    {"parent_loop",
+     "--file /f1=" T "img_empty.txt --file /f2=" T "img_empty.txt --file /f3=" T "img_empty.txt"
+     " --file /f4=" T "img_empty.txt --file /f5=" T "img_empty.txt --file /f6=" T "img_empty.txt"
+     " --file /f7=" T "img_empty.txt --file /f8=" T "img_empty.txt --file /z=" T "img_empty.txt"
+     " --file /a/b/x=" T "img_empty.txt --file /d/y=" T "img_empty.txt " SYS,
+     BOOT "\"cd /a/b\\rpwd\\rmv /d /a/b\\r\"", NULL,
+     "10061=02 100A1=04 100E1=06 10121=08 10141=0B 10142=0C 10143=02"},
     /* k_exec reuses the code RAM for the program it loaded last; the
        monitor makes it load the file again */
     {"exec_cache", "--file /bin/cnt=" IMAGE_DIR "/count.asm",

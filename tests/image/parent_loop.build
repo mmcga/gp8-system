@@ -1,0 +1,4 @@
+tests/tmp/image_parent_loop.bin: 524288 bytes
+GPFS: /a/b/x, /bin/asm, /bin/cp, /bin/df, /bin/edit, /bin/help.txt, /bin/hexedit, /bin/mv, /bin/recv, /bin/touch, /bin/write, /d/y, /f1, /f2, /f3, /f4, /f5, /f6, /f7, /f8, /z
+GPFS free: 81 of 94 data sectors (283 KiB)
+exit 0

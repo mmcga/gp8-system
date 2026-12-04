@@ -881,12 +881,15 @@ sys_frename:
         LD o_type
         EQI T_DIR
         IFNZ                    ; a directory must not go into itself
-            MOVM fs_tid, fs_par
+            ST fs_u             ; (X = 1) at most 255 steps: a longer
+            MOVM fs_tid, fs_par ; chain of parents is a damaged table's
             DO
+                INCM fs_u
+                BZ .inval
                 LD2 fs_tid, o_id
                 EQU
                 IFNZ
-                    LDX E_INVAL
+.inval:             LDX E_INVAL
                     FSLEAVE
                 ENDIF
                 LD fs_tid
@@ -1052,14 +1055,16 @@ sys_fgetcwd:
             CALL fs_cput
         ELSE
             STI fs_u, 0         ; push the slots from cwd up to the root
-            MOVM fs_tid, fs_cwd
-            DO
-                LD fs_tid
+            MOVM fs_tid, fs_cwd ; (at most 255: a longer chain of parents
+            DO                  ;  is a damaged table's, and its path,
+                LD fs_tid       ;  255 bytes or more, gives E_RANGE)
                 BREAKZ
                 CALL fs_entof
                 LD fs_slot
                 PSH
                 INCM fs_u
+                EQI 255
+                BREAKNZ
                 RDE EN_PAR
                 ST fs_tid
             FOREVER
