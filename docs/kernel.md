@@ -87,13 +87,14 @@ few instructions without changing what the kernel does:
 So a kernel change is reviewed by its displays and file systems, which must
 be unchanged except where the change means them to be; the counts may move.
 
-## The core is full
+## Space
 
-The core must end by `0x1000` (`kernel.asm` asserts it), and it now ends
-there exactly. The only slack is the alignment gap before its tables, 1
-byte. A change that needs more must first make room. Moving code out to
-the system area is not enough on its own: the system area is nearly full
-too (5 bytes free before `0xB000`), so room has to be made there first.
+The core must end by `0x1000` (`kernel.asm` asserts it); it now ends at
+`0x0FD0`, leaving 48 bytes. The system area must end by `0xB000`, and it has
+3 bytes left. The space comes from moving code that the monitor does not
+need out of the core (`sys_script`) and from sharing code in the system
+area; the shell's help text was also shortened. A change that needs more
+in the system area must first make room there.
 
 Because the tables are aligned to 16 bytes, the code before them can grow by
 up to 15 bytes without moving `kernel_end`, and a single byte more can move

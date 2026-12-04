@@ -135,14 +135,13 @@ LINEMAX = 47                    ; longest line the editor accepts
         .org k_putc
         JP sys_putc
         .org k_getc
+        CLR                     ; PAGE 0, as every call returns with
+        SPG
         INP
         ST K_A
         RET
         .org k_kbhit
-        IEM
-        NOTB
-        ST K_A
-        RET
+        JP sys_kbhit
         .org k_puts
         JP sys_puts
         .org k_putsi
@@ -872,7 +871,17 @@ sys_ferase:
         STI K_A, 0
         LEAVE
 
+sys_kbhit:
+        CLR                     ; PAGE 0
+        SPG
+        IEM
+        NOTB
+        ST K_A
+        RET
+
 sys_version:
+        CLR                     ; PAGE 0
+        SPG
         STI K_P, lo(k_name)
         STI K_P+1, hi(k_name)
         STI K_A, K_VERSION

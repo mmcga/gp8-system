@@ -196,6 +196,9 @@ static const ImageCase image_cases[] = {
      " --type \"cp /src /dst\\rfg\\r\"", NULL},
     /* f_getc and f_gets report bad handles in K_B */
     {"handles", "--file /bin/hd=" IMAGE_DIR "/handles.asm", BOOT "\"hd\\r\"", NULL},
+    /* Every system call that returns keeps BANK and SEL and returns with
+       PAGE 0 */
+    {"calls", "--file /bin/ca=" IMAGE_DIR "/calls.asm", BOOT "\"ca\\rxab\\rcd\\r\"", NULL},
     /* k_uptime and k_edline return with PAGE 0 */
     {"page", "--file /bin/pg=" IMAGE_DIR "/page.asm", BOOT "\"pg\\rab\\r\"", NULL},
     /* k_edline restores the program's cursor setting */

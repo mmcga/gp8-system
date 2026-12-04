@@ -94,6 +94,8 @@ sys_uptime:
 ; characters).  The shell runs its lines, one before each prompt.  The
 ; core's i_script starts it, as booting does for /autoexec.
 sys_script:
+        CLR                     ; PAGE 0, as every call returns with
+        SPG
         GBK
         ST K_SAVBANK
         STI K_T0, sc_path
