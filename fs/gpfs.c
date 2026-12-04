@@ -80,13 +80,24 @@ static void decode(Gpfs *fs, int slot, GpfsEntry *e)
     e->name[GPFS_NAMELEN] = 0;          /* the name ends at its first NUL */
 }
 
-/* The live entries, in table order. */
+/* The live entries, in table order. An update (a rename, a truncation)
+ * writes the new entry before it kills the old one, so after a RESET in
+ * between two live entries have the same id: as the kernel does, the later
+ * one counts and the earlier is left out. */
 static int entries(Gpfs *fs, GpfsEntry *out)
 {
     int n = 0;
     for (int slot = 1; slot < GPFS_SLOTS; slot++)
-        if (fs->f[entry_addr(fs, slot)] == GPFS_LIVE)
-            decode(fs, slot, &out[n++]);
+        if (fs->f[entry_addr(fs, slot)] == GPFS_LIVE) {
+            GpfsEntry e;
+            decode(fs, slot, &e);
+            int k = 0;
+            while (k < n && out[k].id != e.id)
+                k++;
+            out[k] = e;             /* (a later duplicate replaces it) */
+            if (k == n)
+                n++;
+        }
     return n;
 }
 
@@ -172,14 +183,15 @@ static int chain(Gpfs *fs, int first, int *out)
     return n;
 }
 
-/* The data bytes in sector s. An unfinalized sector is measured as the
- * kernel measures it: up to its last byte that is not 0xFF, or its last
- * cleared 0xFF marker, whichever is later. */
+/* The data bytes in sector s. A sector whose count was not written, or
+ * only its low byte (a RESET in between), has 0xFF as the count's high
+ * byte; it is measured as the kernel measures it: up to its last byte that
+ * is not 0xFF, or its last cleared 0xFF marker, whichever is later. */
 static int count(Gpfs *fs, int s)
 {
     const uint8_t *b = fs->f + sector_addr(s);
     int n = b[2] | b[3] << 8;
-    if (n != 0xFFFF)
+    if (b[3] != 0xFF)
         return n < GPFS_DATA ? n : GPFS_DATA;
     n = 0;
     for (int i = GPFS_DATA - 1; i >= 0; i--)
