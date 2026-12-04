@@ -267,7 +267,10 @@ The HEX loader accepts data records of up to 47 bytes and type 04 records
 that select flash pages 0–7. It erases each 4KiB sector the first time a
 record touches it, then programs and verifies each byte. Page 0 below
 `0x1000` is refused, so the core cannot be overwritten; the system area can
-be rewritten to recover a damaged OS.
+be rewritten to recover a damaged OS. A data record that runs past the end
+of a 64KiB page continues at the start of the next page, as in Intel HEX,
+and the records after it stay on that page until the next type 04 record;
+past page 7 the bytes are refused.
 
 After an error (a bad hex digit, a record over 47 bytes, a bad checksum, a
 bad page, a protected address or a failed verify) the loader discards the

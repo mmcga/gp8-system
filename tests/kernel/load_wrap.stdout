@@ -1,0 +1,12 @@
++--------------------------------+
+|1:0004 FF FF FF FF              |
+|1:0008 FF FF FF FF              |
+|>d 20000                        |
+|2:0000 49 4A 4B 4C              |
+|2:0004 4D 4E 4F 50              |
+|2:0008 FF FF FF FF              |
+|>                               |
+|                                |
++--------------------------------+
+state=EXECUTE/WAIT PC=03F7 A=00 B=B9 SEL=A DEPTH=2 instructions=152938
+waiting for input (INP) and no more input queued

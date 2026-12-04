@@ -131,6 +131,9 @@ static const SimCase kernel_cases[] = {
     {"hook_sel",    "--type \"mon\\rr\\r\" --max 5000000"},
     {"putsi_x",     "--type \"mon\\rr\\r\""},
     {"noos",        "--type \"mon\\re 1000\\ro\\rr\\r\" --max 30000000"},
+    {"load_wrap",   "--type \"mon\\rl\\r:020000040001F9\\r"
+                    ":10FFF8004142434445464748494A4B4C4D4E4F5071\\r:00000001FF\\r"
+                    "d 10000\\rd 20000\\r\" --max 100000000"},
 };
 
 /* Inputs named img_* are made in TMP_DIR by make_image_inputs(). */

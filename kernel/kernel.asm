@@ -1249,8 +1249,10 @@ cmd_load:
             BZ .verify
             CLR
             SPG
-            INC16 k_radr
-            INC16 k_cnt
+            INC16 k_radr        ; X = 0 only when it passed $FFFF: the
+            BNZS .inc           ; record goes on at the start of the next
+            INCM k_lpage        ; page (above 7: refused by i_chkaddr)
+.inc:       INC16 k_cnt
             INCM k_ptr
             DECM k_rlen
         FOREVER
