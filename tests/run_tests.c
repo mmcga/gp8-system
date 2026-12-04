@@ -173,6 +173,9 @@ static const ImageCase image_cases[] = {
        finalized and a second one linked, before its first byte: the 3603rd
        flash byte programmed. /dst then ends in an empty sector, and f_gets
        must still return its last line (no LF) with K_B = E_OK */
+    /* k_script: a program starts a script, which the shell then runs */
+    {"script", "--file /s=" T "img_script.txt --file /bin/sc=" IMAGE_DIR "/script.asm",
+     BOOT "\"sc\\r\"", NULL},
     {"fgets_reset",
      "--file /src=" T "img_crossing.txt --file /bin/fg=" IMAGE_DIR "/fgets.asm",
      " --max 100000000 --type-delay 1000000000 --reset-after-writes 3603"
@@ -683,6 +686,7 @@ static void make_image_inputs(void)
         /* #9: 87 lines of 40 digits, then a last line with no LF that
            crosses the end of the first sector (3580 bytes) */
         {"img_crossing.txt", 87 * 41 + 20, 5, "the last line, no LF"},
+        {"img_script.txt", 0, 0, "ls /bin\nls\n"},
     };
     for (size_t i = 0; i < sizeof inputs / sizeof inputs[0]; i++) {
         const char *text = inputs[i].text;

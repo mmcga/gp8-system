@@ -1,0 +1,4 @@
+tests/tmp/image_script.bin: 524288 bytes
+GPFS: /bin/sc, /s
+GPFS free: 92 of 94 data sectors (321 KiB)
+exit 0
