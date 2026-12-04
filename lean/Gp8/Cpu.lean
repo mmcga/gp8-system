@@ -165,6 +165,11 @@ def execute (m : Machine σ) : Machine σ :=
     | .jz => if x = 0 then m.jumpBy y else m
     | .jnz => if x ≠ 0 then m.jumpBy y else m
     | .gto => { m with pc := x ++ y }
+    | .cal => if m.sp > 8189 then m.raise .pshFull
+              else
+                let stack := (m.stack.write m.sp ((m.pc >>> 8).setWidth 8)).write (m.sp + 1)
+                  (m.pc.setWidth 8)
+                { m with stack, sp := m.sp + 2, pc := x ++ y }
     | .skz => if x = 0 then { m with pc := m.pc + 1 } else m
     | .skn => if x ≠ 0 then { m with pc := m.pc + 1 } else m
     | .pcl => m.setX (m.pc.setWidth 8)

@@ -115,8 +115,8 @@ its window aliases the common area.
 ## 4. Encoding
 
 An instruction is one opcode byte. `LDX`, `LDY`, `LDR` and `SYS` take one
-operand byte, which follows the opcode in `CODE`. Opcodes `0x00`–`0x40` are
-defined. Every other byte (`0x41`–`0xFF`) faults F04 when executed.
+operand byte, which follows the opcode in `CODE`. Opcodes `0x00`–`0x41` are
+defined. Every other byte (`0x42`–`0xFF`) faults F04 when executed.
 
 | | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 |
 |---|---|---|---|---|---|---|---|---|
@@ -128,7 +128,7 @@ defined. Every other byte (`0x41`–`0xFF`) faults F04 when executed.
 | **0x28** | ROL | ROR | LDX n | LDY n | JZ | JNZ | SPL | PLL |
 | **0x30** | PPC | CLI | CLO | SBK | GBK | SPH | LDR n | RDX |
 | **0x38** | SPM | SPG | SER | SCM | RTI | SYS n | RTE | GSR |
-| **0x40** | SSR | | | | | | | |
+| **0x40** | SSR | CAL | | | | | | |
 
 ## 5. Execution
 
@@ -207,6 +207,7 @@ panel's RUN or STEP sets `S ← FETCH`; execution then continues after the
 | 0x2C | `JZ` | if `X = 0`: `PC ← PC + sext(Y)` |
 | 0x2D | `JNZ` | if `X ≠ 0`: `PC ← PC + sext(Y)` |
 | 0x20 | `GTO` | `PC ← X ‖ Y` |
+| 0x41 | `CAL` | if `SP > 8189`: F02; else `STACK[SP++] ← PC[15:8]`, `STACK[SP++] ← PC[7:0]`, `PC ← X ‖ Y` |
 | 0x0B | `SKZ` | if `X = 0`: `PC ← PC + 1` |
 | 0x0C | `SKN` | if `X ≠ 0`: `PC ← PC + 1` |
 | 0x26 | `PCL` | `X ← PC[7:0]` |
@@ -224,8 +225,11 @@ jumps to the `JMP` itself. `SKZ` and `SKN` skip exactly one byte, so skipping
 a two-byte instruction runs its operand as an opcode.
 
 A subroutine call pushes the return address high byte first, then the low
-byte, and jumps. `PLL` then `PPC` returns. Neither changes `A`, `B` or `SEL`,
-so a subroutine can return results in the accumulators.
+byte, and jumps: `CAL` does both, pushing the address after itself, the
+way interrupt entry pushes `PC` (§8). `PLL` then `PPC` returns. None of
+them changes `A`, `B` or `SEL`, so a subroutine can return results in the
+accumulators. `CAL` checks for room for both bytes first: on a fault it
+pushes nothing.
 
 ### 6.4 Stack
 
@@ -340,9 +344,9 @@ other effect, and `EPC` holds the address of the faulting instruction.
 | Code | Cause |
 |---|---|
 | F01 | `POP`, `PLL`, `PPC`, `SPM` or `SCM` with `SP = 0`; `RTI` with `SP < 2` |
-| F02 | `PSH` with `SP = 8191`; interrupt entry with `SP > 8189` |
+| F02 | `PSH` with `SP = 8191`; `CAL` or interrupt entry with `SP > 8189` |
 | F03 | `SPM` or `SER` with `WRITE` off, or with `PAGE = 0` and `X < 0x10`; `SCM` with `X < 0x10` |
-| F04 | Invalid opcode, `0x41`–`0xFF` |
+| F04 | Invalid opcode, `0x42`–`0xFF` |
 | F05 | Illegal controller state. Reserved for hardware; cannot occur in the architecture |
 | F06 | User mode: a write outside the user-mode map (§12.2) |
 | F07 | User mode: a read outside the user-mode map |

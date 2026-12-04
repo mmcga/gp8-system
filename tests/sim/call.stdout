@@ -1,0 +1,12 @@
++--------------------------------+
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
+|                                |
++--------------------------------+
+state=FAULTED PC=0103 A=01 B=0C SEL=A DEPTH=8191 instructions=32773
+FAULT F02: PSH on full stack (PC points at the faulting instruction)

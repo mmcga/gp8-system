@@ -1,5 +1,5 @@
 bin/
-  asm  7891
+  asm  7897
   cp  1318
   df  973
   edit  7755
@@ -19,4 +19,4 @@ m2  9000
 notes  34
 r  34
 exit 0
-file system checksum C5C2BC6D
+file system checksum 8E709D82

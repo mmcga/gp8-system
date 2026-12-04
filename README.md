@@ -73,9 +73,9 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   match the original toolchain's byte for byte.
 - **The Lean model and the C simulator** produce identical instruction
   traces, including tens of thousands of instructions of kernel boot and of
-  31 misbehaving programs in user mode.
+  34 misbehaving programs in user mode.
 - **Proved in Lean** (`lean/Gp8`), for any implementation of the devices:
-  - the opcode table is a bijection onto `0x00`–`0x40`; every other byte is
+  - the opcode table is a bijection onto `0x00`–`0x41`; every other byte is
     invalid;
   - the shifts and rotates match the specification's bit-field definitions;
   - a halted or faulted machine takes no cycle;
@@ -83,6 +83,9 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     instruction;
   - `PLL` and `PPC` always run together and return to the address on the
     stack, leaving A, B and SEL unchanged;
+  - `CAL` pushes the address after it and jumps to `X ‖ Y`, and a `RET` at
+    the target returns to that address with the stack depth, A, B and SEL
+    as they were;
   - `PSH` then `POP` restores X and the stack depth, when no interrupt comes
     between them.
 

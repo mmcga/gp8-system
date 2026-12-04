@@ -132,6 +132,8 @@ as_mnems:
         .db AK_IMP, $3F
         .asciz "SSR"
         .db AK_IMP, $40
+        .asciz "CAL"
+        .db AK_IMP, $41
         .asciz "LD"
         .db AK_IMM, $36
         .asciz "CALL"

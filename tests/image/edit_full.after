@@ -1,5 +1,5 @@
 bin/
-  asm  7891
+  asm  7897
   cp  1318
   df  973
   edit  7755
@@ -12,4 +12,4 @@ bin/
 filler  275660
 n  34
 exit 0
-file system checksum 076B586D
+file system checksum 60732EEE

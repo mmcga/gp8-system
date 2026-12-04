@@ -119,7 +119,7 @@ user mode changes the kernel's RAM banks (56–63 and 255), the private ABI
 cells, the flash or the tick period. The tick's enable is not among them:
 interrupt entry clears it, as the hardware's own act, not the program's.
 
-The simulator implements the same rules, and on the 31 misbehaving programs
+The simulator implements the same rules, and on the 34 misbehaving programs
 of `tests/sim/user.asm` the two give identical traces.
 
 Together with proofs about the kernel's own code at `0x0080`, like the one

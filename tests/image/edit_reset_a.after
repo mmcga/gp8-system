@@ -1,6 +1,6 @@
 .edit.tmp  11
 bin/
-  asm  7891
+  asm  7897
   cp  1318
   df  973
   edit  7755
@@ -12,4 +12,4 @@ bin/
   write  939
 n  34
 exit 0
-file system checksum 3DFAD9D0
+file system checksum A9861753

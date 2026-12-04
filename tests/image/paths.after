@@ -2,7 +2,7 @@ abcdefghijkl/
   abcdefghijkl/
     abcdefghijkl/
 bin/
-  asm  7891
+  asm  7897
   cp  1318
   df  973
   edit  7755
@@ -13,4 +13,4 @@ bin/
   touch  871
   write  939
 exit 0
-file system checksum 57D83EDE
+file system checksum 9E6E4BD5

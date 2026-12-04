@@ -180,7 +180,7 @@ digits: .db "0123456789ABCDEF"
         .dw p_hlt, p_spm, p_ser, p_rti, p_eret, p_gsr, p_ssr, p_bad
         .dw p_scm, p_scm2, p_lpm0, p_lpm1, p_lpm7
         .dw p_abi, p_com, p_bank1, p_b56, p_b63, p_b255, p_b55, p_tickp, p_ticke
-        .dw p_pop, p_psh, p_ret, p_sys, p_tick, p_last
+        .dw p_pop, p_psh, p_ret, p_call, p_calk, p_calf, p_sys, p_tick, p_last
         .dw 0
 
         .org 0xB000
@@ -197,7 +197,7 @@ p_eret: RTE
 p_gsr:  GSR
 p_ssr:  SSR
 p_bad:  LDX 0x12                ; an invalid opcode: F04, X kept
-        .db 0x41
+        .db 0x42
 p_scm:  LDX 0x42                ; write the kernel's code: F06, nothing popped
         PSH
         LDX 0xAF
@@ -272,6 +272,20 @@ p_pop:  POP                     ; the third POP finds the stack empty: F01
 p_psh:  PSH                     ; fill the user stack: F02
         J p_psh
 p_ret:  RET                     ; return to uret: SYS 0x7F
+p_call: LDX hi(p_sub)           ; CAL and RET within the program
+        LDY lo(p_sub)
+        CAL
+        SYS 7                   ; X from p_sub, USP back to 0002
+p_sub:  LDX 0x77
+        RET
+p_calk: LDX 0x10                ; CAL into the kernel's code: F08 at the
+        LDY 0x00                ; target, the return address pushed
+        CAL
+p_calf: PSH                     ; CAL with two bytes left: F02, nothing
+        FUL                     ; pushed
+        BZ p_calf
+        POP
+        CAL
 p_sys:  SYS 0x85                ; CAUSE = 0x80 OR 5
 p_last: LDX 0x42
         PSH

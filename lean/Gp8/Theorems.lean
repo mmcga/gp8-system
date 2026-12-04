@@ -135,6 +135,59 @@ theorem ret (m : Machine σ) (hk : m.mode = false) (hs : m.state = .fetch)
   rw [cycle_fetch bus m1 k1 s1 (no_interrupt_after_pll bus m1 ir1)]
   simp [execute, code1, pc1, h2', hppc, sp1, hz1, h11, lat1, a1, b1, sel1, s1, stack1]
 
+/-! ## Subroutine call: CAL (spec §6.3) -/
+
+/-- The return address `CAL` pushes, high byte then low byte, is the
+address read back whole. -/
+theorem word_halves (w : Word) : (w >>> 8).setWidth 8 ++ w.setWidth 8 = w := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_append, BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight]
+  split
+  · simp_all
+  · simp_all
+    congr 1
+    omega
+
+/-- `CAL` pushes the address after it, high byte first, jumps to `X ‖ Y`,
+and leaves A, B, SEL and the code alone. -/
+theorem cal (m : Machine σ) (hk : m.mode = false) (hs : m.state = .fetch)
+    (hi : m.interruptDue bus = false) (h1 : m.code.read m.pc = Op.cal.byte)
+    (hsp : m.sp.toNat ≤ 8189) :
+    let m' := m.cycle bus
+    m'.pc = m.x ++ m.y ∧ m'.sp = m.sp + 2 ∧
+    m'.stack.read m.sp = ((m.pc + 1) >>> 8).setWidth 8 ∧
+    m'.stack.read (m.sp + 1) = (m.pc + 1).setWidth 8 ∧
+    m'.a = m.a ∧ m'.b = m.b ∧ m'.sel = m.sel ∧ m'.state = .fetch ∧
+    m'.mode = false ∧ m'.code = m.code := by
+  have hcal : decode Op.cal.byte = some .cal := decode_byte _
+  have hle : ¬ (8189#13 < m.sp) := by bv_omega
+  rw [cycle_fetch bus m hk hs hi]
+  simp [execute, h1, hcal, hle, hs, hk, x, y]
+
+/-- `CAL` and then `RET` (`PLL`, `PPC`) at its target return to the
+instruction after the `CAL`, with SP, A, B and SEL as they were. -/
+theorem cal_ret (m : Machine σ) (hk : m.mode = false) (hs : m.state = .fetch)
+    (hi : m.interruptDue bus = false) (hi' : (m.cycle bus).interruptDue bus = false)
+    (h1 : m.code.read m.pc = Op.cal.byte) (h2 : m.code.read (m.x ++ m.y) = Op.pll.byte)
+    (h3 : m.code.read (m.x ++ m.y + 1) = Op.ppc.byte) (hsp : m.sp.toNat ≤ 8189) :
+    let m' := ((m.cycle bus).cycle bus).cycle bus
+    m'.pc = m.pc + 1 ∧ m'.sp = m.sp ∧ m'.a = m.a ∧ m'.b = m.b ∧ m'.sel = m.sel ∧
+    m'.state = .fetch := by
+  obtain ⟨pc1, sp1, r0, r1, a1, b1, sel1, s1, k1, code1⟩ := cal bus m hk hs hi h1 hsp
+  have hsp2 : 2 ≤ (m.cycle bus).sp.toNat := by rw [sp1]; bv_omega
+  obtain ⟨pc2, sp2, a2, b2, sel2, s2⟩ :=
+    ret bus (m.cycle bus) k1 s1 hi' (by rw [code1, pc1]; exact h2)
+      (by rw [code1, pc1]; exact h3) hsp2
+  have e2 : m.sp + 2 - 2 = m.sp := by bv_omega
+  have e1 : m.sp + 2 - 1 = m.sp + 1 := by bv_omega
+  refine ⟨?_, ?_, ?_, ?_, ?_, s2⟩
+  · rw [pc2, sp1, e2, e1, r0, r1, word_halves]
+  · rw [sp2, sp1, e2]
+  · rw [a2, a1]
+  · rw [b2, b1]
+  · rw [sel2, sel1]
+
 /-! ## The stack: PSH, POP (spec §6.4) -/
 
 /-- On a bus that requests no interrupts, `PSH` then `POP` restores X and SP. -/

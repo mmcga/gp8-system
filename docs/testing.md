@@ -46,14 +46,17 @@ gaps, `.fill`, invalid opcodes and the `.skipcheck off` header.
 the display, final state and exit status must match the recorded output.
 Cases cover arithmetic, display and console output, queued input, `--trace`,
 a fault and the waiting-for-input exit status. `user` is a small kernel that
-starts 31 misbehaving programs in user mode, one after another, and prints
+starts 34 misbehaving programs in user mode, one after another, and prints
 `CAUSE`, `EPC`, `FADDR`, the program's X and `USP` at each entry to
 `0x0080`: jumps and operand fetches below `0xB000`, every kernel-only
 instruction, `SCM` and `LPM` outside the map, the private ABI cells, the
-kernel's banks and the tick registers, both stack faults, a `RET` to the
-address the kernel pushed, `SYS`, and a tick that returns to user mode.
+kernel's banks and the tick registers, both stack faults, `CAL` within
+the program, into the kernel's code and with the stack full, a `RET` to
+the address the kernel pushed, `SYS`, and a tick that returns to user mode.
 `kstack` shows that an interrupt with the kernel stack full stops the
-machine even in user mode.
+machine even in user mode. `call` shows `CAL` in kernel mode at the edge
+of a full stack: it pushes the return address, low byte on top, with 8189
+bytes on the stack, and faults F02 with 8191.
 
 **Kernel.** `bin/kernel.bin` must equal `tests/golden/kernel.bin` byte for
 byte. The runner then boots it in the simulator, types `mon` and `i` to enter

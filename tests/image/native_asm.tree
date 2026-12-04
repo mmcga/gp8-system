@@ -1,5 +1,5 @@
 bin/
-  asm  7891
+  asm  7897
   cp  1318
   df  973
   edit  7755
@@ -13,4 +13,4 @@ h  66
 src/
   t.s  909
 exit 0
-file system checksum 8C5A460F
+file system checksum 3587D00C

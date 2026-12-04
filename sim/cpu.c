@@ -281,6 +281,15 @@ static void execute(gp8 *m)
     case JZ:  if (x == 0) m->pc += (int8_t)y; break;
     case JNZ: if (x != 0) m->pc += (int8_t)y; break;
     case GTO: m->pc = (uint16_t)(x << 8 | y); break;
+    case CAL:
+        if (m->sp > GP8_STACK_SIZE - 2) {
+            fault(m, GP8_F_PSH_FULL);
+        } else {
+            m->stack[m->sp++] = m->pc >> 8;
+            m->stack[m->sp++] = m->pc & 0xFF;
+            m->pc = (uint16_t)(x << 8 | y);
+        }
+        break;
     case SKZ: if (x == 0) m->pc++; break;
     case SKN: if (x != 0) m->pc++; break;
     case PCL: *X = m->pc & 0xFF; break;
@@ -397,7 +406,7 @@ static void execute(gp8 *m)
         else ssr(m, x, y);
         break;
 
-    default: fault(m, GP8_F_BAD_OPCODE); break;  /* 0x41-0xFF */
+    default: fault(m, GP8_F_BAD_OPCODE); break;  /* 0x42-0xFF */
     }
 }
 
