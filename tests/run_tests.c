@@ -149,6 +149,13 @@ static const ImageCase image_cases[] = {
     {"over", "--file /over=" T "img_over.bin", NULL, NULL},
     {"badname", "--file /abcdefghijklm=" T "img_notes.txt", NULL, NULL},
     {"outside", "--file /bin/low=" IMAGE_DIR "/low.asm", NULL, NULL},
+    /* #4: when `write f` fails on a full disk, the shell deletes f, not the
+       file named by what the typed line left where the name was; with any
+       text, no partial file is left */
+    {"write_full", "--file /filler=" T "img_filler.bin",
+     BOOT "\"write f\\rxxxxxx/filler\\rwrite g\\rhello world\\rls\\r\"", NULL},
+    {"write", "", BOOT "\"write w\\rGP-8 notes\\rfirst line\\rsecond line\\r.\\rls\\r\"",
+     "/w=" T "img_notes.txt"},
 };
 #undef T
 #undef BOOT

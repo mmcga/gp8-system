@@ -572,6 +572,16 @@ sh_view:
 c_write:
         CALL sh_need1
         CALL sh_open1w
+        MOVM sh_p, sh_w1        ; the lines are read into sh_line, where
+        STI sh_i, 0             ; the name is: keep it in sh_cmd, for
+        DO                      ; sh_fail1 (f_open took it: it fits)
+            LDP sh_p
+            SHPUT sh_cmd
+            BREAKZ
+            INCM sh_i
+            INCM sh_p
+        FOREVER
+        STI sh_w1, sh_cmd
         DO
             STI K_P, sh_line
             STI K_B, 47

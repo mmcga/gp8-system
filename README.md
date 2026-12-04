@@ -116,7 +116,9 @@ kernel was imported are fixed, each with a test that fails on the kernel
 before the fix: [#1](https://github.com/mmxdddd/gp8-system/issues/1),
 [#2](https://github.com/mmxdddd/gp8-system/issues/2) and
 [#3](https://github.com/mmxdddd/gp8-system/issues/3). A later review found
-six more ([#4](https://github.com/mmxdddd/gp8-system/issues/4) to
-[#9](https://github.com/mmxdddd/gp8-system/issues/9)), open. Each can now
-be tested on a built flash image; #9 also needs the simulator to press RESET
-partway through a file write.
+six more. [#4](https://github.com/mmxdddd/gp8-system/issues/4) is fixed
+too, with a test on a built flash image that fails before the fix;
+[#5](https://github.com/mmxdddd/gp8-system/issues/5) to
+[#9](https://github.com/mmxdddd/gp8-system/issues/9) are open.
+[#9](https://github.com/mmxdddd/gp8-system/issues/9) also needs the
+simulator to press RESET partway through a file write.
