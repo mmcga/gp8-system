@@ -219,3 +219,12 @@ here.
 
 /-- info: 'Devices.conbyte_esc_k' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.conbyte_esc_k
+
+/-- info: 'Devices.clear_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.clear_step
+
+/-- info: 'Devices.clear_last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.clear_last
+
+/-- info: 'Devices.ClearRows.loop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.ClearRows.loop

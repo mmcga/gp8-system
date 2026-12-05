@@ -5,8 +5,13 @@ import Gp8.ConsoleCtl
 
 `scr_clreol` clears a row of the screen copy from column `con_j` to its end,
 one column per pass of its loop. `clreol_step` is one pass, from any state
-at the loop's head; `clreol_loop` puts the passes together by induction on
-the columns left.
+at the loop's head; `ClrInv.loop` puts the passes together by induction on
+the columns left, and `conbyte_esc_k` uses it for ESC K. `scr_clear` clears
+the whole copy, row by row: `clear_step` is one row (calling `scr_clreol`
+and its loop), `clear_last` the last, and `ClearRows.loop` rows 0 to 6 by
+induction. (FF, which calls `scr_clear`, is not put together yet.) The
+output queue's room is carried separately (`clreol_room`, the invariants'
+`room`), so the big runs do not have to prove it.
 -/
 
 namespace Devices
@@ -113,6 +118,70 @@ theorem clreol_step (u : Machine Devices) (r j : Byte)
          intro e; subst e
          first | exact h1 rfl | exact h2 rfl | exact h3 rfl | exact h4 rfl | exact h5 rfl)]))
 
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 64000000 in
+/-- A pass of `scr_clreol`'s loop leaves room in the output queue as it was. -/
+theorem clreol_room (u : Machine Devices) (r j : Byte)
+    (hk : u.mode = false) (hs : u.state = .fetch) (hpc : u.pc = 0x3C8F) (hb : u.bank = 57)
+    (hc1 : CodeAt u.code scrAddr scrCode) (hc2 : CodeAt u.code scrloopAddr scrloopCode)
+    (hsp : 2 ≤ u.sp.toNat) (hdeep : u.sp.toNat ≤ 8180)
+    (hi : u.dev.sram.read 7185 = r) (hj : u.dev.sram.read 7186 = j) (hr : r < 8) (hj32 : j < 32)
+    (k : Nat) (hk0 : Room k u.dev) : Room k (run quiet 59 u).dev := by
+  simp only [CodeAt, scrCode, scrAddr, scrloopCode, scrloopAddr] at hc1 hc2
+  simp at hc1 hc2
+  have hq : ∀ d, quiet.irqRequested d = false := quiet_irq
+  have q0a : (u.sp + 0#13 = 8191#13) = False := by simp; bv_omega
+  have q0b : (8189#13 < u.sp + 0#13) = False := by simp; bv_omega
+  have q0c : (u.sp + 0#13 = 0#13) = False := by simp; bv_omega
+  have q0d : (u.sp + 0#13 < 2#13) = False := by simp; bv_omega
+  have q1a : (u.sp + 1#13 = 8191#13) = False := by simp; bv_omega
+  have q1b : (8189#13 < u.sp + 1#13) = False := by simp; bv_omega
+  have q1c : (u.sp + 1#13 = 0#13) = False := by simp; bv_omega
+  have q1d : (u.sp + 1#13 < 2#13) = False := by simp; bv_omega
+  have q2a : (u.sp + 2#13 = 8191#13) = False := by simp; bv_omega
+  have q2b : (8189#13 < u.sp + 2#13) = False := by simp; bv_omega
+  have q2c : (u.sp + 2#13 = 0#13) = False := by simp; bv_omega
+  have q2d : (u.sp + 2#13 < 2#13) = False := by simp; bv_omega
+  have q3a : (u.sp + 3#13 = 8191#13) = False := by simp; bv_omega
+  have q3b : (8189#13 < u.sp + 3#13) = False := by simp; bv_omega
+  have q3c : (u.sp + 3#13 = 0#13) = False := by simp; bv_omega
+  have q3d : (u.sp + 3#13 < 2#13) = False := by simp; bv_omega
+  have q4a : (u.sp + 4#13 = 8191#13) = False := by simp; bv_omega
+  have q4b : (8189#13 < u.sp + 4#13) = False := by simp; bv_omega
+  have q4c : (u.sp + 4#13 = 0#13) = False := by simp; bv_omega
+  have q4d : (u.sp + 4#13 < 2#13) = False := by simp; bv_omega
+  have q5a : (u.sp + 5#13 = 8191#13) = False := by simp; bv_omega
+  have q5b : (8189#13 < u.sp + 5#13) = False := by simp; bv_omega
+  have q5c : (u.sp + 5#13 = 0#13) = False := by simp; bv_omega
+  have q5d : (u.sp + 5#13 < 2#13) = False := by simp; bv_omega
+  have q6a : (u.sp + 6#13 = 8191#13) = False := by simp; bv_omega
+  have q6b : (8189#13 < u.sp + 6#13) = False := by simp; bv_omega
+  have q6c : (u.sp + 6#13 = 0#13) = False := by simp; bv_omega
+  have q6d : (u.sp + 6#13 < 2#13) = False := by simp; bv_omega
+  have q7a : (u.sp + 7#13 = 8191#13) = False := by simp; bv_omega
+  have q7b : (8189#13 < u.sp + 7#13) = False := by simp; bv_omega
+  have q7c : (u.sp + 7#13 = 0#13) = False := by simp; bv_omega
+  have q7d : (u.sp + 7#13 < 2#13) = False := by simp; bv_omega
+  have q8a : (u.sp + 8#13 = 8191#13) = False := by simp; bv_omega
+  have q8b : (8189#13 < u.sp + 8#13) = False := by simp; bv_omega
+  have q8c : (u.sp + 8#13 = 0#13) = False := by simp; bv_omega
+  have q8d : (u.sp + 8#13 < 2#13) = False := by simp; bv_omega
+  have q8190a : (u.sp + 8190#13 = 8191#13) = False := by simp; bv_omega
+  have q8190b : (8189#13 < u.sp + 8190#13) = False := by simp; bv_omega
+  have q8191a : (u.sp + 8191#13 = 8191#13) = False := by simp; bv_omega
+  have q8191b : (8189#13 < u.sp + 8191#13) = False := by simp; bv_omega
+  have q8191c : (u.sp + 8191#13 = 0#13) = False := by simp; bv_omega
+  have z0 : (u.sp = 8191#13) = False := by simp; bv_omega
+  have z1 : (8189#13 < u.sp) = False := by simp; bv_omega
+  have z2 : (u.sp = 0#13) = False := by simp; bv_omega
+  have z3 : (u.sp < 2#13) = False := by simp; bv_omega
+  simp at hi hj
+  have hr8' : r < 8#8 := hr
+  have hb1 : (r >>> 1 >>> 1) + 58#8 < 64#8 := by bv_omega
+  have hb2 : (r >>> 2) + 58#8 < 64#8 := by bv_omega
+  have hj' : ¬ j = 32#8 := by bv_omega
+  cases hsel : u.sel <;> ctl_run
+
 /-- Distinct columns of a row are distinct cells of the screen copy. -/
 theorem scr_inj (r k j : Byte) (hr : r < 8) (hk : k < 32) (hj : j < 32) (h : scrIdx r k = scrIdx r j) : k = j := by
   unfold scrIdx at h
@@ -149,12 +218,14 @@ structure ClrInv (u0 u : Machine Devices) (r j0 j : Byte) : Prop where
   cells : ∀ k, j0 ≤ k → k < j → u.dev.sram.read (scrIdx r k) = 32
   frame : ∀ i, (∀ k, j0 ≤ k → k < j → i ≠ scrIdx r k) → i ≠ 7186 → i ≠ 7188 → i ≠ 7189 →
     i ≠ 7190 → u.dev.sram.read i = u0.dev.sram.read i
+  room : ∀ k, Room k u0.dev → Room k u.dev
 
 theorem ClrInv.start (u0 : Machine Devices) (r j0 : Byte) (hk : u0.mode = false)
     (hs : u0.state = .fetch) (hpc : u0.pc = 0x3C8F) (hb : u0.bank = 57)
     (hi : u0.dev.sram.read 7185 = r) (hj : u0.dev.sram.read 7186 = j0) : ClrInv u0 u0 r j0 j0 :=
   ⟨hk, hs, hpc, hb, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl, hi, hj,
-    fun k h1 h2 => absurd (Nat.lt_of_lt_of_le h2 h1) (Nat.lt_irrefl _), fun _ _ _ _ _ _ => rfl⟩
+    fun k h1 h2 => absurd (Nat.lt_of_lt_of_le h2 h1) (Nat.lt_irrefl _), fun _ _ _ _ _ _ => rfl,
+    fun _ h => h⟩
 
 /-- One pass keeps the invariant, one column further. -/
 theorem ClrInv.step {u0 u : Machine Devices} {r j0 j : Byte} (h : ClrInv u0 u r j0 j)
@@ -173,7 +244,8 @@ theorem ClrInv.step {u0 u : Machine Devices} {r j0 j : Byte} (h : ClrInv u0 u r 
   refine ⟨t1, t2, t3, t4, t5.trans h.code, t6.trans h.sp, t7.trans h.sel, t8.trans h.page,
     t9.trans h.epc, t10.trans h.smode, t11.trans h.osp, t12.trans h.ostack, t13.trans h.flash,
     t14.trans h.xram, t15.trans h.fb, fun i hi => ?_, t18, t19, fun k hk1 hk2 => ?_,
-    fun i hi a1 a2 a3 a4 => ?_⟩
+    fun i hi a1 a2 a3 a4 => ?_, fun k hk => clreol_room u r j h.kernel h.fetch h.pc h.bank
+      (h.code ▸ hc1) (h.code ▸ hc2) (h.sp ▸ hsp) (h.sp ▸ hdeep) h.row h.col hr hj k (h.room k hk)⟩
   · rw [t16 i (h.sp ▸ hi)]; exact h.stack i hi
   · by_cases e : k = j
     · subst e; exact t17
@@ -240,7 +312,7 @@ theorem esck_finish (s U0 : Machine Devices) (r col : Byte) (hr : r < 8) (hc : c
         omega)
   generalize run quiet (59 * (32 - col.toNat)) U0 = V at hV ⊢
   obtain ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19,
-    v20⟩ := hV
+    v20, v21⟩ := hV
   rw [f5] at v5
   rw [f6] at v6
   have l0 : s.sp + 1 < s.sp + 2 := by bv_omega
@@ -660,4 +732,376 @@ theorem conbyte_esc_k (s : Machine Devices) (r col lrow lcol : Byte) (h : ConEnt
           | (ctl_frame; done)
       obtain ⟨f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24, f25, f26⟩ := F
       exact esck_assemble s 79 r col hr8 hc32 hE hctl' hl' f0 f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 f13 f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 64000000 in
+/-- **One row of `scr_clear`.** At the top of `scr_clear`'s loop (`0x3CB5`) with
+`con_i` = `i` < 7, the loop clears row `i` (calling `scr_clreol` from column 0)
+and comes back to its top with `con_i` = `i + 1`; nothing else changes but
+`con_j`, `con_a`, `con_b` and `con_v`. -/
+theorem clear_step (w : Machine Devices) (i : Byte) (hi7 : i < 7)
+    (hk : w.mode = false) (hs : w.state = .fetch) (hpc : w.pc = 0x3CB5) (hb : w.bank = 57)
+    (hc1 : CodeAt w.code scrAddr scrCode) (hc2 : CodeAt w.code scrloopAddr scrloopCode)
+    (hsp : 2 ≤ w.sp.toNat) (hdeep : w.sp.toNat ≤ 8176) (hi : w.dev.sram.read 7185 = i) :
+    ((run quiet (6 + 59 * 32 + 15) w).mode = false ∧ (run quiet (6 + 59 * 32 + 15) w).state = .fetch ∧
+      (run quiet (6 + 59 * 32 + 15) w).pc = 0x3CB5 ∧ (run quiet (6 + 59 * 32 + 15) w).bank = 57 ∧
+      (run quiet (6 + 59 * 32 + 15) w).code = w.code ∧ (run quiet (6 + 59 * 32 + 15) w).sp = w.sp ∧
+      (run quiet (6 + 59 * 32 + 15) w).sel = w.sel ∧ (run quiet (6 + 59 * 32 + 15) w).page = w.page ∧
+      (run quiet (6 + 59 * 32 + 15) w).epc = w.epc ∧ (run quiet (6 + 59 * 32 + 15) w).smode = w.smode ∧
+      (run quiet (6 + 59 * 32 + 15) w).osp = w.osp ∧ (run quiet (6 + 59 * 32 + 15) w).ostack = w.ostack ∧
+      (run quiet (6 + 59 * 32 + 15) w).dev.flash = w.dev.flash ∧
+      (run quiet (6 + 59 * 32 + 15) w).dev.xram = w.dev.xram ∧
+      (run quiet (6 + 59 * 32 + 15) w).dev.fb = w.dev.fb ∧
+      (∀ j, j < w.sp → (run quiet (6 + 59 * 32 + 15) w).stack.read j = w.stack.read j) ∧
+      (run quiet (6 + 59 * 32 + 15) w).dev.sram.read 7185 = i + 1 ∧
+      (∀ k, k < 32 → (run quiet (6 + 59 * 32 + 15) w).dev.sram.read (scrIdx i k) = 32) ∧
+      (∀ j : BitVec 13, (∀ k, k < 32 → j ≠ scrIdx i k) → j ≠ 7185 → j ≠ 7186 → j ≠ 7188 →
+        j ≠ 7189 → j ≠ 7190 → (run quiet (6 + 59 * 32 + 15) w).dev.sram.read j = w.dev.sram.read j)) ∧
+      (∀ k, Room k w.dev → Room k (run quiet (6 + 59 * 32 + 15) w).dev) := by
+  have hc1' := hc1
+  have hc2' := hc2
+  simp only [CodeAt, scrCode, scrAddr, scrloopCode, scrloopAddr] at hc1 hc2
+  simp at hc1 hc2
+  have hq : ∀ d, quiet.irqRequested d = false := quiet_irq
+  have q0a : (w.sp + 0#13 = 8191#13) = False := by simp; bv_omega
+  have q0b : (8189#13 < w.sp + 0#13) = False := by simp; bv_omega
+  have q0c : (w.sp + 0#13 = 0#13) = False := by simp; bv_omega
+  have q0d : (w.sp + 0#13 < 2#13) = False := by simp; bv_omega
+  have q1a : (w.sp + 1#13 = 8191#13) = False := by simp; bv_omega
+  have q1b : (8189#13 < w.sp + 1#13) = False := by simp; bv_omega
+  have q1c : (w.sp + 1#13 = 0#13) = False := by simp; bv_omega
+  have q1d : (w.sp + 1#13 < 2#13) = False := by simp; bv_omega
+  have q2a : (w.sp + 2#13 = 8191#13) = False := by simp; bv_omega
+  have q2b : (8189#13 < w.sp + 2#13) = False := by simp; bv_omega
+  have q2c : (w.sp + 2#13 = 0#13) = False := by simp; bv_omega
+  have q2d : (w.sp + 2#13 < 2#13) = False := by simp; bv_omega
+  have q3a : (w.sp + 3#13 = 8191#13) = False := by simp; bv_omega
+  have q3b : (8189#13 < w.sp + 3#13) = False := by simp; bv_omega
+  have q3c : (w.sp + 3#13 = 0#13) = False := by simp; bv_omega
+  have q3d : (w.sp + 3#13 < 2#13) = False := by simp; bv_omega
+  have q4a : (w.sp + 4#13 = 8191#13) = False := by simp; bv_omega
+  have q4b : (8189#13 < w.sp + 4#13) = False := by simp; bv_omega
+  have q4c : (w.sp + 4#13 = 0#13) = False := by simp; bv_omega
+  have q4d : (w.sp + 4#13 < 2#13) = False := by simp; bv_omega
+  have q5a : (w.sp + 5#13 = 8191#13) = False := by simp; bv_omega
+  have q5b : (8189#13 < w.sp + 5#13) = False := by simp; bv_omega
+  have q5c : (w.sp + 5#13 = 0#13) = False := by simp; bv_omega
+  have q5d : (w.sp + 5#13 < 2#13) = False := by simp; bv_omega
+  have q6a : (w.sp + 6#13 = 8191#13) = False := by simp; bv_omega
+  have q6b : (8189#13 < w.sp + 6#13) = False := by simp; bv_omega
+  have q6c : (w.sp + 6#13 = 0#13) = False := by simp; bv_omega
+  have q6d : (w.sp + 6#13 < 2#13) = False := by simp; bv_omega
+  have q7a : (w.sp + 7#13 = 8191#13) = False := by simp; bv_omega
+  have q7b : (8189#13 < w.sp + 7#13) = False := by simp; bv_omega
+  have q7c : (w.sp + 7#13 = 0#13) = False := by simp; bv_omega
+  have q7d : (w.sp + 7#13 < 2#13) = False := by simp; bv_omega
+  have q8a : (w.sp + 8#13 = 8191#13) = False := by simp; bv_omega
+  have q8b : (8189#13 < w.sp + 8#13) = False := by simp; bv_omega
+  have q8c : (w.sp + 8#13 = 0#13) = False := by simp; bv_omega
+  have q8d : (w.sp + 8#13 < 2#13) = False := by simp; bv_omega
+  have q8190a : (w.sp + 8190#13 = 8191#13) = False := by simp; bv_omega
+  have q8190b : (8189#13 < w.sp + 8190#13) = False := by simp; bv_omega
+  have q8191a : (w.sp + 8191#13 = 8191#13) = False := by simp; bv_omega
+  have q8191b : (8189#13 < w.sp + 8191#13) = False := by simp; bv_omega
+  have q8191c : (w.sp + 8191#13 = 0#13) = False := by simp; bv_omega
+  have z0 : (w.sp = 8191#13) = False := by simp; bv_omega
+  have z1 : (8189#13 < w.sp) = False := by simp; bv_omega
+  have z2 : (w.sp = 0#13) = False := by simp; bv_omega
+  have z3 : (w.sp < 2#13) = False := by simp; bv_omega
+  simp at hi
+  have hr : i < 8 := by bv_omega
+  have hi8 : ¬ i + 1#8 = 8#8 := by bv_omega
+  -- to the head of scr_clreol's loop
+  have pr : ∀ k, Room k w.dev → Room k (run quiet 6 w).dev := by
+    intro _ hk; cases hsel : w.sel <;> ctl_run
+  have P : (run quiet 6 w).mode = false ∧ (run quiet 6 w).state = .fetch ∧
+      (run quiet 6 w).pc = 0x3C8F ∧ (run quiet 6 w).bank = 57 ∧ (run quiet 6 w).code = w.code ∧
+      (run quiet 6 w).sp = w.sp + 2 ∧ (run quiet 6 w).stack.read w.sp = 0x3C ∧
+      (run quiet 6 w).stack.read (w.sp + 1) = 0xBF ∧
+      (∀ j, j < w.sp → (run quiet 6 w).stack.read j = w.stack.read j) ∧
+      (run quiet 6 w).sel = w.sel ∧ (run quiet 6 w).page = w.page ∧ (run quiet 6 w).epc = w.epc ∧
+      (run quiet 6 w).smode = w.smode ∧ (run quiet 6 w).osp = w.osp ∧
+      (run quiet 6 w).ostack = w.ostack ∧ (run quiet 6 w).dev.flash = w.dev.flash ∧
+      (run quiet 6 w).dev.xram = w.dev.xram ∧ (run quiet 6 w).dev.fb = w.dev.fb ∧
+      (run quiet 6 w).dev.sram.read 7185 = i ∧ (run quiet 6 w).dev.sram.read 7186 = 0 ∧
+      (∀ j : BitVec 13, j ≠ 7186 → (run quiet 6 w).dev.sram.read j = w.dev.sram.read j) := by
+    cases hsel : w.sel <;> ctl_run
+    all_goals first
+      | (refine ⟨?_, ?_⟩ <;> first | (below_close; done) |
+          (intro j h1; repeat (rw [Mem.read_write_ne _ _ (by intro e; subst e; exact h1 rfl)]); done))
+      | (below_close; done)
+      | (intro j h1; repeat (rw [Mem.read_write_ne _ _ (by intro e; subst e; exact h1 rfl)]); done)
+  obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19, p20,
+    p21⟩ := P
+  have hV := ClrInv.loop (u0 := run quiet 6 w) (r := i) (j0 := 0) (p5 ▸ hc1') (p5 ▸ hc2')
+    (by rw [p6]; bv_omega) (by rw [p6]; bv_omega) hr 32 (run quiet 6 w) 0
+    (ClrInv.start _ i 0 p1 p2 p3 p4 p19 p20) (BitVec.le_refl _) (by simp)
+  rw [run_add' quiet (6 + 59 * 32) 15, run_add' quiet 6 (59 * 32)]
+  generalize run quiet 6 w = U0 at *
+  generalize run quiet (59 * 32) U0 = V at hV
+  obtain ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19,
+    v20, v21⟩ := hV
+  rw [p5] at v5
+  rw [p6] at v6
+  rw [p10] at v7
+  rw [p11] at v8
+  rw [p12] at v9
+  rw [p13] at v10
+  rw [p14] at v11
+  rw [p15] at v12
+  rw [p16] at v13
+  rw [p17] at v14
+  rw [p18] at v15
+  have s0 : V.stack.read (w.sp + 1) = 0xBF := by rw [v16 _ (by rw [p6]; bv_omega)]; exact p8
+  have s1 : V.stack.read w.sp = 0x3C := by rw [v16 _ (by rw [p6]; bv_omega)]; exact p7
+  have vs : ∀ j, j < w.sp → V.stack.read j = w.stack.read j := fun j hj =>
+    (v16 j (by rw [p6]; bv_omega)).trans (p9 j hj)
+  have vc : ∀ k, k < 32 → V.dev.sram.read (scrIdx i k) = 32 := fun k hk =>
+    v19 k (by bv_omega) hk
+  have vf : ∀ j : BitVec 13, (∀ k, k < 32 → j ≠ scrIdx i k) → j ≠ 7186 → j ≠ 7188 → j ≠ 7189 →
+      j ≠ 7190 → V.dev.sram.read j = w.dev.sram.read j := fun j hj a1 a2 a3 a4 =>
+    (v20 j (fun k _ hk => hj k hk) a1 a2 a3 a4).trans (p21 j a1)
+  simp at s0 s1 v17 v18
+  clear v16 v19 v20 p7 p8 p9 p21
+  refine ⟨?_, fun k hk => ?_⟩
+  · cases hsel : w.sel <;> ctl_run <;>
+    exact ⟨vs, fun k hk =>
+        (Mem.read_write_ne _ _ (fun e => scr_ne i k 7185 hr (Or.inl (by decide)) e.symm)).trans
+          (vc k hk),
+      fun j hj a0 a1 a2 a3 a4 =>
+        (Mem.read_write_ne _ _ (fun e => a0 e.symm)).trans (vf j hj a1 a2 a3 a4)⟩
+  · have := v21 k (pr k hk)
+    cases hsel : w.sel <;> ctl_run
+
+
+/-- Cells of different rows of the screen copy are different. -/
+theorem scr_inj2 (r i k j : Byte) (hr : r < 8) (hi : i < 8) (hk : k < 32) (hj : j < 32)
+    (h : scrIdx r k = scrIdx i j) : r = i := by
+  unfold scrIdx at h
+  have hr' : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4 ∨ r = 5 ∨ r = 6 ∨ r = 7 := by bv_omega
+  have hi' : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 := by bv_omega
+  have e : ∀ (p : BitVec 6) (x : BitVec 7), ((p ++ x : BitVec 13)).setWidth 7 = x := by
+    intro p x; apply BitVec.eq_of_getLsbD_eq; intro n hn
+    rw [BitVec.getLsbD_setWidth, BitVec.getLsbD_append]; simp [hn]
+  have h2 := congrArg (fun x : BitVec 13 => x.setWidth 7) h
+  have h3 := congrArg (fun x : BitVec 13 => x >>> 7) h
+  simp only [e] at h2
+  rw [blk_append, blk_append] at h3
+  rcases hr' with a | a | a | a | a | a | a | a <;> rcases hi' with b | b | b | b | b | b | b | b <;>
+    subst a <;> subst b <;> first | rfl | (simp at h2 h3 <;> bv_omega)
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 64000000 in
+/-- **The last row of `scr_clear`.** As `clear_step`, for row 7: the loop clears
+it and `scr_clear` returns (to `con_ff`, at `0x3AE8`). -/
+theorem clear_last (w : Machine Devices)
+    (hk : w.mode = false) (hs : w.state = .fetch) (hpc : w.pc = 0x3CB5) (hb : w.bank = 57)
+    (hc1 : CodeAt w.code scrAddr scrCode) (hc2 : CodeAt w.code scrloopAddr scrloopCode)
+    (hsp : 2 ≤ w.sp.toNat) (hdeep : w.sp.toNat ≤ 8176) (hi : w.dev.sram.read 7185 = (7 : Byte))
+    (hret0 : w.stack.read (w.sp - 2) = 0x3A) (hret1 : w.stack.read (w.sp - 1) = 0xE8) :
+    ((run quiet (6 + 59 * 32 + 17) w).mode = false ∧ (run quiet (6 + 59 * 32 + 17) w).state = .fetch ∧
+      (run quiet (6 + 59 * 32 + 17) w).pc = 0x3AE8 ∧ (run quiet (6 + 59 * 32 + 17) w).bank = 57 ∧
+      (run quiet (6 + 59 * 32 + 17) w).code = w.code ∧ (run quiet (6 + 59 * 32 + 17) w).sp = w.sp - 2 ∧
+      (run quiet (6 + 59 * 32 + 17) w).sel = w.sel ∧ (run quiet (6 + 59 * 32 + 17) w).page = w.page ∧
+      (run quiet (6 + 59 * 32 + 17) w).epc = w.epc ∧ (run quiet (6 + 59 * 32 + 17) w).smode = w.smode ∧
+      (run quiet (6 + 59 * 32 + 17) w).osp = w.osp ∧ (run quiet (6 + 59 * 32 + 17) w).ostack = w.ostack ∧
+      (run quiet (6 + 59 * 32 + 17) w).dev.flash = w.dev.flash ∧
+      (run quiet (6 + 59 * 32 + 17) w).dev.xram = w.dev.xram ∧
+      (run quiet (6 + 59 * 32 + 17) w).dev.fb = w.dev.fb ∧
+      (∀ j, j < w.sp - 2 → (run quiet (6 + 59 * 32 + 17) w).stack.read j = w.stack.read j) ∧
+      (run quiet (6 + 59 * 32 + 17) w).dev.sram.read 7185 = 8 ∧
+      (∀ k, k < 32 → (run quiet (6 + 59 * 32 + 17) w).dev.sram.read (scrIdx (7 : Byte) k) = 32) ∧
+      (∀ j : BitVec 13, (∀ k, k < 32 → j ≠ scrIdx (7 : Byte) k) → j ≠ 7185 → j ≠ 7186 → j ≠ 7188 →
+        j ≠ 7189 → j ≠ 7190 → (run quiet (6 + 59 * 32 + 17) w).dev.sram.read j = w.dev.sram.read j)) ∧
+      (∀ k, Room k w.dev → Room k (run quiet (6 + 59 * 32 + 17) w).dev) := by
+  have hc1' := hc1
+  have hc2' := hc2
+  simp only [CodeAt, scrCode, scrAddr, scrloopCode, scrloopAddr] at hc1 hc2
+  simp at hc1 hc2
+  have hq : ∀ d, quiet.irqRequested d = false := quiet_irq
+  have q0a : (w.sp + 0#13 = 8191#13) = False := by simp; bv_omega
+  have q0b : (8189#13 < w.sp + 0#13) = False := by simp; bv_omega
+  have q0c : (w.sp + 0#13 = 0#13) = False := by simp; bv_omega
+  have q0d : (w.sp + 0#13 < 2#13) = False := by simp; bv_omega
+  have q1a : (w.sp + 1#13 = 8191#13) = False := by simp; bv_omega
+  have q1b : (8189#13 < w.sp + 1#13) = False := by simp; bv_omega
+  have q1c : (w.sp + 1#13 = 0#13) = False := by simp; bv_omega
+  have q1d : (w.sp + 1#13 < 2#13) = False := by simp; bv_omega
+  have q2a : (w.sp + 2#13 = 8191#13) = False := by simp; bv_omega
+  have q2b : (8189#13 < w.sp + 2#13) = False := by simp; bv_omega
+  have q2c : (w.sp + 2#13 = 0#13) = False := by simp; bv_omega
+  have q2d : (w.sp + 2#13 < 2#13) = False := by simp; bv_omega
+  have q3a : (w.sp + 3#13 = 8191#13) = False := by simp; bv_omega
+  have q3b : (8189#13 < w.sp + 3#13) = False := by simp; bv_omega
+  have q3c : (w.sp + 3#13 = 0#13) = False := by simp; bv_omega
+  have q3d : (w.sp + 3#13 < 2#13) = False := by simp; bv_omega
+  have q4a : (w.sp + 4#13 = 8191#13) = False := by simp; bv_omega
+  have q4b : (8189#13 < w.sp + 4#13) = False := by simp; bv_omega
+  have q4c : (w.sp + 4#13 = 0#13) = False := by simp; bv_omega
+  have q4d : (w.sp + 4#13 < 2#13) = False := by simp; bv_omega
+  have q5a : (w.sp + 5#13 = 8191#13) = False := by simp; bv_omega
+  have q5b : (8189#13 < w.sp + 5#13) = False := by simp; bv_omega
+  have q5c : (w.sp + 5#13 = 0#13) = False := by simp; bv_omega
+  have q5d : (w.sp + 5#13 < 2#13) = False := by simp; bv_omega
+  have q6a : (w.sp + 6#13 = 8191#13) = False := by simp; bv_omega
+  have q6b : (8189#13 < w.sp + 6#13) = False := by simp; bv_omega
+  have q6c : (w.sp + 6#13 = 0#13) = False := by simp; bv_omega
+  have q6d : (w.sp + 6#13 < 2#13) = False := by simp; bv_omega
+  have q7a : (w.sp + 7#13 = 8191#13) = False := by simp; bv_omega
+  have q7b : (8189#13 < w.sp + 7#13) = False := by simp; bv_omega
+  have q7c : (w.sp + 7#13 = 0#13) = False := by simp; bv_omega
+  have q7d : (w.sp + 7#13 < 2#13) = False := by simp; bv_omega
+  have q8a : (w.sp + 8#13 = 8191#13) = False := by simp; bv_omega
+  have q8b : (8189#13 < w.sp + 8#13) = False := by simp; bv_omega
+  have q8c : (w.sp + 8#13 = 0#13) = False := by simp; bv_omega
+  have q8d : (w.sp + 8#13 < 2#13) = False := by simp; bv_omega
+  have q8190a : (w.sp + 8190#13 = 8191#13) = False := by simp; bv_omega
+  have q8190b : (8189#13 < w.sp + 8190#13) = False := by simp; bv_omega
+  have q8191a : (w.sp + 8191#13 = 8191#13) = False := by simp; bv_omega
+  have q8191b : (8189#13 < w.sp + 8191#13) = False := by simp; bv_omega
+  have q8191c : (w.sp + 8191#13 = 0#13) = False := by simp; bv_omega
+  have z0 : (w.sp = 8191#13) = False := by simp; bv_omega
+  have z1 : (8189#13 < w.sp) = False := by simp; bv_omega
+  have z2 : (w.sp = 0#13) = False := by simp; bv_omega
+  have z3 : (w.sp < 2#13) = False := by simp; bv_omega
+  simp at hi
+  have hr : (7 : Byte) < 8 := by decide
+  simp only [BitVec.sub_eq_add_neg] at hret0 hret1
+  simp at hret0 hret1
+  -- to the head of scr_clreol's loop
+  have pr : ∀ k, Room k w.dev → Room k (run quiet 6 w).dev := by
+    intro _ hk; cases hsel : w.sel <;> ctl_run
+  have P : (run quiet 6 w).mode = false ∧ (run quiet 6 w).state = .fetch ∧
+      (run quiet 6 w).pc = 0x3C8F ∧ (run quiet 6 w).bank = 57 ∧ (run quiet 6 w).code = w.code ∧
+      (run quiet 6 w).sp = w.sp + 2 ∧ (run quiet 6 w).stack.read w.sp = 0x3C ∧
+      (run quiet 6 w).stack.read (w.sp + 1) = 0xBF ∧
+      (∀ j, j < w.sp → (run quiet 6 w).stack.read j = w.stack.read j) ∧
+      (run quiet 6 w).sel = w.sel ∧ (run quiet 6 w).page = w.page ∧ (run quiet 6 w).epc = w.epc ∧
+      (run quiet 6 w).smode = w.smode ∧ (run quiet 6 w).osp = w.osp ∧
+      (run quiet 6 w).ostack = w.ostack ∧ (run quiet 6 w).dev.flash = w.dev.flash ∧
+      (run quiet 6 w).dev.xram = w.dev.xram ∧ (run quiet 6 w).dev.fb = w.dev.fb ∧
+      (run quiet 6 w).dev.sram.read 7185 = (7 : Byte) ∧ (run quiet 6 w).dev.sram.read 7186 = 0 ∧
+      (∀ j : BitVec 13, j ≠ 7186 → (run quiet 6 w).dev.sram.read j = w.dev.sram.read j) := by
+    cases hsel : w.sel <;> ctl_run
+    all_goals first
+      | (refine ⟨?_, ?_⟩ <;> first | (below_close; done) |
+          (intro j h1; repeat (rw [Mem.read_write_ne _ _ (by intro e; subst e; exact h1 rfl)]); done))
+      | (below_close; done)
+      | (intro j h1; repeat (rw [Mem.read_write_ne _ _ (by intro e; subst e; exact h1 rfl)]); done)
+  obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p19, p20,
+    p21⟩ := P
+  have hV := ClrInv.loop (u0 := run quiet 6 w) (r := (7 : Byte)) (j0 := 0) (p5 ▸ hc1') (p5 ▸ hc2')
+    (by rw [p6]; bv_omega) (by rw [p6]; bv_omega) hr 32 (run quiet 6 w) 0
+    (ClrInv.start _ (7 : Byte) 0 p1 p2 p3 p4 p19 p20) (BitVec.le_refl _) (by simp)
+  rw [run_add' quiet (6 + 59 * 32) 17, run_add' quiet 6 (59 * 32)]
+  generalize run quiet 6 w = U0 at *
+  generalize run quiet (59 * 32) U0 = V at hV
+  obtain ⟨v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19,
+    v20, v21⟩ := hV
+  rw [p5] at v5
+  rw [p6] at v6
+  rw [p10] at v7
+  rw [p11] at v8
+  rw [p12] at v9
+  rw [p13] at v10
+  rw [p14] at v11
+  rw [p15] at v12
+  rw [p16] at v13
+  rw [p17] at v14
+  rw [p18] at v15
+  have s0 : V.stack.read (w.sp + 1) = 0xBF := by rw [v16 _ (by rw [p6]; bv_omega)]; exact p8
+  have s1 : V.stack.read w.sp = 0x3C := by rw [v16 _ (by rw [p6]; bv_omega)]; exact p7
+  have vs : ∀ j, j < w.sp → V.stack.read j = w.stack.read j := fun j hj =>
+    (v16 j (by rw [p6]; bv_omega)).trans (p9 j hj)
+  have vc : ∀ k, k < 32 → V.dev.sram.read (scrIdx (7 : Byte) k) = 32 := fun k hk =>
+    v19 k (by bv_omega) hk
+  have vf : ∀ j : BitVec 13, (∀ k, k < 32 → j ≠ scrIdx (7 : Byte) k) → j ≠ 7186 → j ≠ 7188 → j ≠ 7189 →
+      j ≠ 7190 → V.dev.sram.read j = w.dev.sram.read j := fun j hj a1 a2 a3 a4 =>
+    (v20 j (fun k _ hk => hj k hk) a1 a2 a3 a4).trans (p21 j a1)
+  simp at s0 s1 v17 v18
+  have r0' : V.stack.read (w.sp + 8190#13) = 58#8 := (vs _ (by bv_omega)).trans hret0
+  have r1' : V.stack.read (w.sp + 8191#13) = 232#8 := (vs _ (by bv_omega)).trans hret1
+  clear v16 v19 v20 p7 p8 p9 p21
+  refine ⟨?_, fun k hk => ?_⟩
+  · cases hsel : w.sel <;> ctl_run <;>
+    exact ⟨fun j hj => vs j (by bv_omega), fun k hk =>
+        (Mem.read_write_ne _ _ (fun e => scr_ne (7 : Byte) k 7185 hr (Or.inl (by decide)) e.symm)).trans
+          (vc k hk),
+      fun j hj a0 a1 a2 a3 a4 =>
+        (Mem.read_write_ne _ _ (fun e => a0 e.symm)).trans (vf j hj a1 a2 a3 a4)⟩
+  · have := v21 k (pr k hk)
+    cases hsel : w.sel <;> ctl_run
+
+
+/-- `scr_clear`'s loop at its top, from `w0` (row 0) to `w` (row `i`): rows `0`
+to `i - 1` cleared, nothing else changed but `con_i`, `con_j`, `con_a`,
+`con_b` and `con_v`. -/
+structure ClearRows (w0 w : Machine Devices) (i : Byte) : Prop where
+  kernel : w.mode = false
+  fetch : w.state = .fetch
+  pc : w.pc = 0x3CB5
+  bank : w.bank = 57
+  code : w.code = w0.code
+  sp : w.sp = w0.sp
+  sel : w.sel = w0.sel
+  page : w.page = w0.page
+  epc : w.epc = w0.epc
+  smode : w.smode = w0.smode
+  osp : w.osp = w0.osp
+  ostack : w.ostack = w0.ostack
+  flash : w.dev.flash = w0.dev.flash
+  xram : w.dev.xram = w0.dev.xram
+  fb : w.dev.fb = w0.dev.fb
+  stack : ∀ j, j < w0.sp → w.stack.read j = w0.stack.read j
+  row : w.dev.sram.read 7185 = i
+  cells : ∀ r k, r < i → k < 32 → w.dev.sram.read (scrIdx r k) = 32
+  frame : ∀ j, (∀ r k, r < i → k < 32 → j ≠ scrIdx r k) → j ≠ 7185 → j ≠ 7186 → j ≠ 7188 →
+    j ≠ 7189 → j ≠ 7190 → w.dev.sram.read j = w0.dev.sram.read j
+  room : ∀ k, Room k w0.dev → Room k w.dev
+
+theorem ClearRows.next {w0 w : Machine Devices} {i : Byte} (h : ClearRows w0 w i) (hi7 : i < 7)
+    (hc1 : CodeAt w0.code scrAddr scrCode) (hc2 : CodeAt w0.code scrloopAddr scrloopCode)
+    (hsp : 2 ≤ w0.sp.toNat) (hdeep : w0.sp.toNat ≤ 8176) :
+    ClearRows w0 (run quiet (6 + 59 * 32 + 15) w) (i + 1) := by
+  obtain ⟨⟨t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19⟩,
+    t20⟩ :=
+    clear_step w i hi7 h.kernel h.fetch h.pc h.bank (h.code ▸ hc1) (h.code ▸ hc2) (h.sp ▸ hsp)
+      (h.sp ▸ hdeep) h.row
+  have hi8 : i < 8 := by bv_omega
+  refine ⟨t1, t2, t3, t4, t5.trans h.code, t6.trans h.sp, t7.trans h.sel, t8.trans h.page,
+    t9.trans h.epc, t10.trans h.smode, t11.trans h.osp, t12.trans h.ostack, t13.trans h.flash,
+    t14.trans h.xram, t15.trans h.fb, fun j hj => ?_, t17, fun r k hr hk => ?_,
+    fun j hj a0 a1 a2 a3 a4 => ?_, fun k hk => t20 k (h.room k hk)⟩
+  · rw [t16 j (h.sp ▸ hj)]; exact h.stack j hj
+  · by_cases e : r = i
+    · subst e; exact t18 k hk
+    · have hr' : r < i := by bv_omega
+      rw [t19 _ (fun k' hk' e' => e (scr_inj2 r i k k' (by bv_omega) hi8 hk hk' e'))
+        (scr_ne r k _ (by bv_omega) (Or.inl (by decide)))
+        (scr_ne r k _ (by bv_omega) (Or.inl (by decide)))
+        (scr_ne r k _ (by bv_omega) (Or.inl (by decide)))
+        (scr_ne r k _ (by bv_omega) (Or.inl (by decide)))
+        (scr_ne r k _ (by bv_omega) (Or.inl (by decide)))]
+      exact h.cells r k hr' hk
+  · rw [t19 j (fun k hk => hj i k (by bv_omega) hk) a0 a1 a2 a3 a4]
+    exact h.frame j (fun r k hr hk => hj r k (by bv_omega) hk) a0 a1 a2 a3 a4
+
+/-- **`scr_clear`'s loop, rows `i` to 6**, by induction on the rows left. -/
+theorem ClearRows.loop {w0 : Machine Devices}
+    (hc1 : CodeAt w0.code scrAddr scrCode) (hc2 : CodeAt w0.code scrloopAddr scrloopCode)
+    (hsp : 2 ≤ w0.sp.toNat) (hdeep : w0.sp.toNat ≤ 8176) :
+    ∀ (m : Nat) (w : Machine Devices) (i : Byte), ClearRows w0 w i → i.toNat + m = 7 →
+      ClearRows w0 (run quiet ((6 + 59 * 32 + 15) * m) w) 7
+  | 0, w, i, h, hm => by
+    have : i = 7 := by apply BitVec.eq_of_toNat_eq; simp; omega
+    subst this; simpa [run] using h
+  | m + 1, w, i, h, hm => by
+    have hi : i < 7 := by
+      have : i.toNat < 7 := by omega
+      exact (BitVec.lt_def).2 (by simpa using this)
+    have h' := h.next hi hc1 hc2 hsp hdeep
+    rw [show (6 + 59 * 32 + 15) * (m + 1) = (6 + 59 * 32 + 15) + (6 + 59 * 32 + 15) * m by omega,
+      run_add' quiet (6 + 59 * 32 + 15)]
+    exact ClearRows.loop hc1 hc2 hsp hdeep m _ (i + 1) h'
+      (by have := i.isLt; simp [BitVec.toNat_add]; omega)
+
 end Devices

@@ -126,7 +126,9 @@ it misses, with examples.
   or TAB with a wrap pending, `ConsoleNewline.lean`). Not proved: the
   newline on the last row, which scrolls, and FF (loops over the screen
   copy; ESC K, whose loop clears the rest of a row, is proved with that
-  loop by induction, `conbyte_esc_k` in `ConsoleLoop.lean`),
+  loop by induction, `conbyte_esc_k` in `ConsoleLoop.lean`, and so is
+  `scr_clear`'s loop over the rows that FF calls, but FF itself is not
+  put together yet),
   capture, the other printing calls, line input and the file system
   calls; they are tested. The fault path after `uFault` is
   tested.
@@ -158,7 +160,7 @@ it misses, with examples.
 | `Transparent`, `KernelTicks`, `KernelRuns`, `UstartTicks`, `EntryTicks` | Kernel code with ticks at any moment: `sim_execute`, `tick_kernel_dev`, `kernel_ticks`; `u_start` (`ustart_ticks`, `ustart_program`); the entry (`entry_ticks`, `entry_end`) |
 | `FlashCalls` | `k_fwrite` and `k_ferase`, from their bytes |
 | `ShortCalls` | `k_fread`, `k_version`, `k_kbhit`, `k_getc`, from their bytes |
-| `ConsoleLoop` | `scr_clreol`'s loop over a row of the screen copy: one pass (`clreol_step`) and, by induction with an invariant (`ClrInv`), the whole loop (`ClrInv.loop`); ESC K with it (`conbyte_esc_k`) |
+| `ConsoleLoop` | `scr_clreol`'s loop over a row of the screen copy: one pass (`clreol_step`) and, by induction with an invariant (`ClrInv`), the whole loop (`ClrInv.loop`); ESC K with it (`conbyte_esc_k`); `scr_clear`'s loop over the rows, each row a call of `scr_clreol` (`clear_step`, `clear_last`, `ClearRows.loop`) |
 | `ConsoleNewline` | The newline on rows 0-6: LF, and a print or TAB with a wrap pending |
 | `ConsoleCtl` | The console's control codes and escape sequences, path by path (`conbyte_cr`, `conbyte_bs`, `conbyte_tab`, `conbyte_esc_col`, ...) |
 | `ConsolePutc`, `ConsoleByte` | `k_putc` of a printable character through the OS console, from its bytes: the call's wrapper once (`putc_wrap`), and the console's handling of the byte (`conbyte_plain`) on any state at `con_byte` |
