@@ -10,7 +10,7 @@ import Gp8.Isolation
 import Gp8.Ticks
 import Gp8.Checksum
 import Gp8.Fs
-import Gp8.UstartTicks
+import Gp8.EntryTicks
 
 /-!
 # The axioms the headline theorems rest on
@@ -121,3 +121,12 @@ here.
 
 /-- info: 'Devices.ustart_program' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.ustart_program
+
+/-- info: 'Devices.entry_ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.entry_ready
+
+/-- info: 'Devices.entry_ticks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.entry_ticks
+
+/-- info: 'Devices.entry_end' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.entry_end

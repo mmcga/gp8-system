@@ -163,7 +163,10 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   instruction as before (`sim_execute`, `tick_kernel_dev`), so u_start's
   run with ticks follows its run without them, handling ticks on the way,
   and if it ends, it ends at the program's start from which `isolation_ticks`
-  holds (`ustart_ticks`, `ustart_program`). `make test` checks that the
+  holds (`ustart_ticks`, `ustart_program`). `lean/Gp8/EntryTicks.lean`
+  does the same for the entry at `0x0080`: with ticks, every path of its
+  dispatch reaches where `entry` says, with the same frame
+  (`entry_ticks`, `entry_end`). `make test` checks that the
   bytes the proofs are about are the ones in the kernel that is built.
 
 - **Proved in Lean about the file system** (`lean/Gp8/Fs`), on a model of
@@ -221,7 +224,7 @@ any moment does not corrupt files already written.
    handler and the tick hook's round trip from their bytes, composed into
    an isolation theorem from `u_start` with the tick held off, and one
    with ticks at any moment from `u_start` to the program's first entry
-   into the kernel;
+   into the kernel and through the entry's dispatch;
    the checksum; on a model of the kernel's order of flash writes, RESET
    at any point of a replace, delete, rename, new file or table
    compaction. Next: the
