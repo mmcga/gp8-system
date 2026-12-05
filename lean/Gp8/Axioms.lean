@@ -213,3 +213,9 @@ here.
 
 /-- info: 'Devices.ClrInv.loop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.ClrInv.loop
+
+/-- info: 'Devices.esck_finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.esck_finish
+
+/-- info: 'Devices.conbyte_esc_k' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc_k
