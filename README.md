@@ -13,8 +13,93 @@ builds its software up from the instruction set:
   utilities as programs on its disk. Programs run in user mode: one that
   faults is ended and reported, and the system carries on.
 - **A Lean 4 model of the CPU** with machine-checked proofs about it, about
-  the kernel's own machine code, and about the file system's crash safety
-  ([docs/proofs.md](docs/proofs.md)).
+  the kernel's own machine code, and about the file system's crash safety:
+  about 14,000 lines and 500 theorems, without Mathlib, with no `sorry`,
+  and on Lean's three standard axioms only ([docs/proofs.md](docs/proofs.md)).
+
+## What is proved
+
+The machine is designed for three guarantees: a program cannot corrupt the
+kernel, a program that crashes does not crash the computer, and a RESET at
+any moment does not corrupt files already written. The proofs establish
+them at three levels. [docs/proofs.md](docs/proofs.md) states each theorem,
+what it rests on, and what is not proved.
+
+**The CPU.** `lean/Gp8/Cpu.lean` is the instruction set of
+[spec/isa.md](spec/isa.md), cycle by cycle, and it runs the same
+instruction traces as the C simulator on every simulator case, the
+kernel's boot and programs running on the kernel. For any implementation
+of the devices, every cycle a program runs in user mode leaves the
+kernel's code and stack unchanged, enters the kernel only at its two entry
+points, and never stops the machine: a fault enters the kernel instead
+(`user_code`, `user_kstack`, `user_entry`, `user_runs`). On the reference
+devices it also leaves the kernel's RAM, the flash and the tick period
+alone (`user_kernel_ram`).
+
+**The kernel's machine code**, run symbolically on the model from its
+bytes in the built kernel image. `make test` checks that each copy of the
+bytes in the proofs is the kernel's, so these are statements about the
+kernel as built.
+
+- The entry at `0x0080`, where every system call and fault arrives, goes
+  only where it should (`entry`), and the buffer check every call makes
+  accepts only buffers a call may write (`u_chkbuf_safe`,
+  `chkbuf_no_kernel_bank`). Starting a program, the timer tick and a
+  program's tick hook return as they should (`u_start`, `tick_kernel`,
+  `tick_from_user`, `hook_cycle`).
+- Put together: from a program's start to its first kernel entry, the
+  kernel's code, stack and RAM are unchanged (`isolation`). The same holds
+  with the tick free to arrive between any two instructions
+  (`isolation_ticks`), and the kernel's own runs before and after it,
+  `u_start` and the entry's dispatch, are proved with ticks too
+  (`ustart_ticks`, `entry_ticks`).
+- System calls, from their slots back to the program: the raw flash calls
+  write only flash page 7 (`fwrite_call`, `ferase_call`), and `k_fread`,
+  `k_version`, `k_kbhit`, `k_getc` and `k_putc` do what
+  [spec/kernel.md](spec/kernel.md) says and change only what they name.
+  `k_putc` goes through the OS console, proved path by path
+  (`putc_plain`, `conbyte_*`), with its loops over the screen copy proved
+  by induction (`conbyte_esc_k`, `conbyte_ff`). Each proved path through
+  the console's byte handler writes no RAM outside the console's bank but
+  its screen copy, and ESC Y clamps the cursor to the screen
+  (`conbyte_esc_col`).
+
+**The file system**, on a model of the kernel's order of flash writes: from
+a well-formed file system, a RESET after any number of the writes of a
+replace, delete, rename, new file or table compaction, followed by the
+repair the kernel makes when it mounts, leaves a well-formed file system in
+which every file reads as before the update or as after it
+(`replace_crash`, `delete_crash`, `rename_crash`, `create_crash`,
+`compact_atomic`, `repair_ok`). The data-sector checksum detects any one
+changed byte, and exactly which two-byte changes it misses
+(`csum_one`, `csum_two_iff`).
+
+**Not proved** (each is tested instead): the file-system calls, line
+input, the console's scroll and the other printing calls; the file
+system's machine code, whose crash model is checked against the kernel's
+flash writes on five runs rather than proved; and a single theorem over a
+whole run with ticks, which today is separate statements that meet at the
+program's start and at `0x0080`, with the system calls proved with the tick
+held off.
+
+**Trust.** Every theorem is checked by Lean's kernel.
+`lean/Gp8/Axioms.lean` pins `#print axioms` for the headline theorems, so
+the build fails if one comes to depend on `sorry`, `native_decide` or
+anything but `propext`, `Classical.choice` and `Quot.sound`. Beyond Lean,
+the proofs trust the model: that it is the CPU of the specification (it is
+checked against the C simulator by traces, not proved) and, where a
+theorem says so, the reference devices.
+
+### Where to start reading
+
+| File | What it shows |
+|---|---|
+| [lean/Gp8/Cpu.lean](lean/Gp8/Cpu.lean) | The model: one cycle of the CPU |
+| [lean/Gp8/Protection.lean](lean/Gp8/Protection.lean) | User mode, for any devices: `user_code`, `user_runs` |
+| [lean/Gp8/Entry.lean](lean/Gp8/Entry.lean) | A kernel routine proved from its bytes: the entry at `0x0080` |
+| [lean/Gp8/Isolation.lean](lean/Gp8/Isolation.lean), [Ticks.lean](lean/Gp8/Ticks.lean) | The composed theorems, without and with ticks |
+| [lean/Gp8/ConsoleLoop.lean](lean/Gp8/ConsoleLoop.lean) | Loops in machine code, by induction with an invariant |
+| [lean/Gp8/Fs/Replace.lean](lean/Gp8/Fs/Replace.lean) | Crash safety of replacing a file |
 
 ## Build and test
 
@@ -23,11 +108,15 @@ make            # bin/gp8, bin/gp8asm, bin/gp8dis, bin/gp8fs
 make kernel     # bin/kernel.bin, bin/kernel.lst
 make image      # bin/gp8.img: the kernel and the programs in /bin, to boot
 make test       # the whole test suite
-make lean       # the Lean model and proofs (needs Lean 4.36), bin/gp8lean
+make lean       # the Lean model and proofs (Lean 4.36, via elan), bin/gp8lean
 ```
 
 On Windows, use `mingw32-make` (with `CC=gcc` if `cc` is not available).
-Everything builds into `bin/`.
+Everything builds into `bin/`. The C tools and `make test` take a few
+minutes; checking every proof from a clean checkout (`make lean`) takes
+over an hour, most of it the console's proofs, which run long
+symbolic executions. `make test` compares the Lean model's traces with
+the simulator's only when `bin/gp8lean` is built, and says SKIP otherwise.
 
 ```sh
 bin/gp8asm program.asm -o program.bin -l program.lst
@@ -39,6 +128,9 @@ bin/gp8 bin/kernel.bin --type 'mon\ri\r'     # boot the kernel, open the monitor
 bin/gp8fs image -o disk.bin --file /bin/hello=tests/image/hello.asm --file /notes=README.md
 bin/gp8 disk.bin --type 'hello\rls\r'
 ```
+
+(In Git Bash on Windows, set `MSYS_NO_PATHCONV=1` so that `/bin/hello`
+reaches `gp8fs` as written.)
 
 ## Layout
 
@@ -79,131 +171,16 @@ bin/gp8 disk.bin --type 'hello\rls\r'
   traces, including tens of thousands of instructions of kernel boot, 34
   misbehaving programs on a test kernel, and the kernel running programs
   in user mode: their system calls, faults and tick hooks.
-- **Proved in Lean** (`lean/Gp8`), for any implementation of the devices:
-  - the opcode table is a bijection onto `0x00`–`0x41`; every other byte is
-    invalid;
-  - the shifts and rotates match the specification's bit-field definitions;
-  - a halted or faulted machine takes no cycle;
-  - in kernel mode, after a fault, PC holds the address of the faulting
-    instruction;
-  - `PLL` and `PPC` always run together and return to the address on the
-    stack, leaving A, B and SEL unchanged;
-  - `CAL` pushes the address after it and jumps to `X ‖ Y`, and a `RET` at
-    the target returns to that address with the stack depth, A, B and SEL
-    as they were;
-  - `PSH` then `POP` restores X and the stack depth, when no interrupt comes
-    between them.
-
-  And for the reference devices: scratch RAM behaves as plain memory in
-  every bank below 64 or from 128 except bank 1, where the window aliases
-  the common area.
-
-- **Proved in Lean about user mode** (`lean/Gp8/Protection.lean`): every
-  cycle a program runs, for any implementation of the devices,
-  - leaves the code RAM below `0x6000`, the kernel's code, unchanged;
-  - leaves everything on the kernel stack unchanged;
-  - enters kernel mode only at `0x0080` (a system call or a fault) or at
-    `0x0008` (the tick);
-  - never stops the machine, as long as the kernel stack has room for an
-    interrupt: a program that faults enters the kernel instead.
-
-  And for the reference devices, it changes none of the kernel's RAM banks
-  (56–63 and 255), the private ABI cells, the flash or the tick period.
-
-- **Proved in Lean about the kernel's own machine code**, executed on the
-  CPU model from its bytes in the kernel image, with no interrupt taken
-  while it runs:
-  - the kernel entry `u_entry` at `0x0080` (`lean/Gp8/Entry.lean`), where
-    every system call and every fault of a program arrives: for every
-    `CAUSE`, accumulator and SEL it goes only to the fault path,
-    `k_sethook`, the bad-call path or the slot of a call that exists (with
-    its `RTE` pushed for the call's return), in kernel mode with the stack
-    pointer each target expects, and on the way it keeps BANK, SEL, EPC,
-    SMODE, the code and the RAM cells below `0x80` other than `K_T0` (the
-    program's ABI cells among them). A, B, PAGE and the rest of RAM are not
-    in the statement. The `RTE` returns to `EPC` in the saved mode. Its
-    model of RAM holds for the reference devices;
-  - the buffer check `u_chkbuf` (`lean/Gp8/Chkbuf.lean`), which every
-    system call runs before it writes into its caller's RAM: for every
-    start, length, bank and SEL it returns to its caller with the stack,
-    SEL and BANK as they were, and it accepts a buffer only if every byte
-    of it is a cell a call may write: never an ABI cell, and, when a
-    program calls, never a kernel bank (`chkbuf_no_kernel_bank`);
-  - the raw flash calls `k_fwrite` and `k_ferase` (`lean/Gp8/FlashCalls.lean`),
-    from their slots to the program: they write or erase only on flash
-    page 7 (any other page is refused with `E_RANGE`), so no flash byte
-    of pages 0-6, the kernel's and the file system's, changes, and they
-    change no RAM but `K_SAVBANK` and `K_A`. The erase's 25000-cycle wait
-    is proved, not assumed. `lean/Gp8/ShortCalls.lean` does the same for
-    `k_fread`, `k_version`, `k_kbhit` and `k_getc`, and
-    `lean/Gp8/ConsoleByte.lean` follows `k_putc` of a printable character
-    through the OS console: it lands in the screen copy at the cursor and
-    changes nothing outside the console's bank but two common cells.
-    `lean/Gp8/ConsoleCtl.lean` adds the control codes NUL, BEL, CR, BS and
-    TAB and the escape sequences (ESC Y clamps the cursor to the screen),
-    `ConsoleNewline.lean` the newline above the last row, and
-    `ConsoleLoop.lean` ESC K and `ConsoleFF.lean` FF, whose loops over the
-    screen copy are proved by induction;
-  - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
-    mode at the program's start with the kernel stack empty and the exit
-    gate on the program's stack;
-  - the tick handler (`lean/Gp8/Tick.lean`, `TickUser.lean`): when the
-    tick interrupts the kernel, or a program with no hook, it counts the
-    hundredth and returns with A, B, SEL, PAGE, BANK, the stack pointers
-    and the cells below them, EPC, SMODE, CAUSE, FADDR and the code as they
-    were (not stated: LAT, IR, IMODE, SSEL, SPAGE, and stack cells above
-    the pointer, which the handler uses);
-  - a program's tick hook (`lean/Gp8/Hook.lean`): the handler enters the
-    hook in user mode with a gate on the program's stack, and when the
-    hook returns through the gate, `u_entry`, `u_fault` and the handler
-    return to the interrupted instruction with A, B, BANK, SEL, PAGE and
-    the kernel stack as they were, if the hook stays in user mode until
-    it returns through the gate (a system call from the hook is an entry
-    into the kernel, outside this theorem).
-
-  `lean/Gp8/Isolation.lean` puts these together with the user-mode
-  theorems: from `u_start`, for every program, every cycle up to its first
-  entry into the kernel leaves the kernel's code, stack and RAM unchanged,
-  and that entry reaches only the places `entry` allows.
-  `lean/Gp8/Ticks.lean` proves the same with the tick free to arrive at
-  any moment, on the reference devices as they are, from a program in
-  user mode with an empty kernel stack and the proved routines' bytes in
-  place (`KernelCode`): up to the program's first entry into the
-  kernel for a reason of its own (a system call, a fault, the exit), every
-  step is the program or its hook running with the kernel intact, or the
-  kernel handling a tick or the hook's return, which it finishes; and
-  that entry finds the kernel intact. Nothing is stated after it.
-  `lean/Gp8/UstartTicks.lean` adds `u_start` with ticks at any moment: a
-  tick that interrupts the kernel leaves it in a state that runs its next
-  instruction as before (`sim_execute`, `tick_kernel_dev`), so u_start's
-  run with ticks follows its run without them, handling ticks on the way,
-  and if it ends, it ends at the program's start from which `isolation_ticks`
-  holds (`ustart_ticks`, `ustart_program`). `lean/Gp8/EntryTicks.lean`
-  does the same for the entry at `0x0080`: with ticks, every path of its
-  dispatch reaches where `entry` says, with the same frame
-  (`entry_ticks`, `entry_end`). `make test` checks that the
-  bytes the proofs are about are the ones in the kernel that is built.
-
-- **Proved in Lean about the file system** (`lean/Gp8/Fs`), on a model of
-  the kernel's order of flash writes: from a well-formed file system, a
-  RESET after any number of the writes of a replace, delete, rename or
-  table compaction, followed by the kernel's repair, leaves a well-formed
-  file system in which every file reads as before the update or as after
-  it; a new file reads as a prefix of what was written. And
-  (`lean/Gp8/Checksum.lean`) the data-sector checksum detects any one
-  changed byte, any swap of two different bytes an odd distance apart, and
-  exactly which two-byte changes it misses.
-
-  Every proof is checked by the Lean kernel and uses only the standard
-  axioms. [docs/proofs.md](docs/proofs.md) says what each kind of proof
-  rests on and what is not proved.
+- **The proofs' code:** `make test` checks every copy of kernel bytes in
+  the proofs, and the address it starts at, against the built kernel and
+  its listing.
 
 ## How this was built
 
 I designed the GP-8: its instruction set, its memory and bank layout and its
-devices, and a circuit board to build it on. The board has not been built
-yet, and its design is not yet in this repository. The machine began as an earlier project with a Python simulator
-and assembler and the GP8K kernel.
+devices, and a circuit board to build it on. The board has not been built yet, and its
+design is not yet in this repository. The machine began as an earlier
+project with a Python simulator and assembler and the GP8K kernel.
 
 This repository was written with AI assistance, under my direction.
 
@@ -239,13 +216,14 @@ any moment does not corrupt files already written.
    handler and the tick hook's round trip from their bytes, composed into
    an isolation theorem from `u_start` with the tick held off, and one
    with ticks at any moment from `u_start` to the program's first entry
-   into the kernel and through the entry's dispatch;
-   the checksum; on a model of the kernel's order of flash writes, RESET
-   at any point of a replace, delete, rename, new file or table
-   compaction. Next: the
-   system calls after their slots, and the file system's
-   crash model checked against the kernel on more than the five runs it
-   is now ([docs/proofs.md](docs/proofs.md)).
+   into the kernel and through the entry's dispatch; the flash calls,
+   the short calls and `k_putc` through the console, from their slots back
+   to the program; the checksum; on a model of the kernel's order of
+   flash writes, RESET at any point of a replace, delete, rename, new file
+   or table compaction. Next: the console's scroll, line input and the
+   file-system calls, and the file system's crash model checked against
+   the kernel on more than the five runs it is now
+   ([docs/proofs.md](docs/proofs.md)).
 6. **The FPGA design and the circuit board.**
 7. **Toolchain, libraries and applications:** the standard libraries,
    BASIC, Forth, the shell utilities and games.
@@ -267,3 +245,7 @@ middle of a file write.
 [#6](https://github.com/mmxdddd/gp8-system/issues/6), was a gap in the
 specification rather than a deviation: lines ended by CR LF now read as one
 line each, and spec/kernel.md §3.3 says so.
+
+## License
+
+MIT: see [LICENSE](LICENSE).

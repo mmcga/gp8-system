@@ -1,13 +1,14 @@
 # The proofs
 
-`lean/` holds about 7,000 lines of Lean 4: a model of the GP-8, and proofs
-about it, about the kernel's machine code and about the file system. This page says
-what they establish, what they rest on, and what they leave out.
+`lean/` holds about 14,000 lines of Lean 4 and 500 theorems: a model of
+the GP-8, and proofs about it, about the kernel's machine code and about
+the file system. This page says what they establish, what they rest on,
+and what they leave out.
 
 ## Checking them
 
 ```sh
-make lean      # or: cd lean && lake build   (Lean 4.36, no Mathlib)
+make lean      # or: cd lean && lake build   (Lean 4.36, no Mathlib; over an hour from clean)
 make test      # includes the check that proved code is the kernel's
 ```
 
@@ -32,7 +33,8 @@ says SKIP otherwise.
 **About the kernel's machine code** (`Chkbuf.lean`, `Entry.lean`,
 `Ustart.lean`, `Tick.lean`, `TickUser.lean`, `Hook.lean`,
 `Isolation.lean`, `Ticks.lean`, `KernelTicks.lean`, `UstartTicks.lean`,
-`EntryTicks.lean`). The proofs execute the
+`EntryTicks.lean`, `FlashCalls.lean`, `ShortCalls.lean` and the
+`Console*.lean` files). The proofs execute the
 routine's bytes on the model symbolically, for every value of the state
 they read. Each file holds a copy of the bytes and their address, and
 `make test` fails if the built kernel differs, or if a copy does not end
@@ -45,6 +47,21 @@ about its source or a description of it.
 model is the order of flash writes in `kernel/fs.asm`, transcribed by hand.
 These prove the design right; they do not prove that the assembly follows
 it.
+
+## The CPU model
+
+| Theorem | File | Statement |
+|---|---|---|
+| `decode_eq_none_iff`, `byte_of_decode`, `Op.code_lt` | Opcode | The opcode table is a bijection onto `0x00`–`0x41`; every other byte is invalid |
+| `dbl_spec`, `shr_spec`, `rol_spec`, `ror_spec`, `swn_spec` | Theorems | The shifts and rotates match the specification's bit-field definitions |
+| `cycle_stopped` | Theorems | A halted or faulted machine takes no cycle |
+| `fault_pc` | Theorems | In kernel mode, after a fault, PC holds the address of the faulting instruction |
+| `no_interrupt_after_pll`, `ret` | Theorems | `PLL` and `PPC` always run together and return to the address on the stack, leaving A, B and SEL unchanged |
+| `cal`, `cal_ret` | Theorems | `CAL` pushes the address after it and jumps to `X ‖ Y`, and a `RET` at the target returns to that address with the stack depth, A, B and SEL as they were |
+| `psh_pop` | Theorems | `PSH` then `POP` restores X and the stack depth, when no interrupt comes between them |
+| `ramRead_ramWrite_self`, `ramRead_ramWrite_ne`, `bank1_aliases` | Theorems | On the reference devices, scratch RAM behaves as plain memory in every bank below 64 or from 128 except bank 1, where the window aliases the common area |
+
+All but the last hold for any implementation of the devices.
 
 ## The three guarantees
 
@@ -161,11 +178,11 @@ it misses, with examples.
 | `Transparent`, `KernelTicks`, `KernelRuns`, `UstartTicks`, `EntryTicks` | Kernel code with ticks at any moment: `sim_execute`, `tick_kernel_dev`, `kernel_ticks`; `u_start` (`ustart_ticks`, `ustart_program`); the entry (`entry_ticks`, `entry_end`) |
 | `FlashCalls` | `k_fwrite` and `k_ferase`, from their bytes |
 | `ShortCalls` | `k_fread`, `k_version`, `k_kbhit`, `k_getc`, from their bytes |
+| `ConsolePutc`, `ConsoleByte` | `k_putc` of a printable character through the OS console, from its bytes: the call's wrapper once (`putc_wrap`), and the console's handling of the byte (`conbyte_plain`) on any state at `con_byte` |
+| `ConsoleCtl` | The console's control codes and escape sequences, path by path (`conbyte_cr`, `conbyte_bs`, `conbyte_tab`, `conbyte_esc_col`, ...) |
+| `ConsoleNewline` | The newline on rows 0-6: LF, and a print or TAB with a wrap pending |
 | `ConsoleLoop` | `scr_clreol`'s loop over a row of the screen copy: one pass (`clreol_step`) and, by induction with an invariant (`ClrInv`), the whole loop (`ClrInv.loop`); ESC K with it (`conbyte_esc_k`); `scr_clear`'s loop over the rows, each row a call of `scr_clreol` (`clear_step`, `clear_last`, `ClearRows.loop`) |
 | `ConsoleFF` | FF (`conbyte_ff`): its prefix (`ff_head`, with the output queue's room apart, `ff_head_room`), `scr_clear`'s loop, and its tail (`ff_tail`) |
-| `ConsoleNewline` | The newline on rows 0-6: LF, and a print or TAB with a wrap pending |
-| `ConsoleCtl` | The console's control codes and escape sequences, path by path (`conbyte_cr`, `conbyte_bs`, `conbyte_tab`, `conbyte_esc_col`, ...) |
-| `ConsolePutc`, `ConsoleByte` | `k_putc` of a printable character through the OS console, from its bytes: the call's wrapper once (`putc_wrap`), and the console's handling of the byte (`conbyte_plain`) on any state at `con_byte` |
 | `Axioms` | `#guard_msgs` on the headline theorems' axioms |
 | `Checksum` | The data-sector checksum |
 | `Fs` and `Fs/` | The file system's crash safety: `Flash`, `Mount`, `Inv`, `Ops`, `Repair`, `Replace`, `Delete`, `Rename`, `Create`, `Compact`; `Trace` checks the model's writes against the kernel's |
