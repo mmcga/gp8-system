@@ -4,7 +4,7 @@ import Gp8.ShortCalls
 # `k_putc` of a printable character, through the OS console
 
 The OS console (`kernel/console.asm`) keeps a copy of the 32x8 screen in
-banks 58-59 and its state in bank 57 (`CON_BANK`). `putc_plain` follows
+banks 58-59 and its state in bank 57 (`CON_BANK`). `putc_plain` (in `ConsoleByte.lean`) follows
 `k_putc` from its slot through `i_cout`, `OS_CONPUT`, `con_put`, `con_byte`,
 `con_print`, `scr_addr`, `scr_put` and `con_sync` back to the program, for
 a character that is not a control code, with the console in its ordinary
@@ -261,123 +261,5 @@ macro "con_run" : tactic => `(tactic|
     q_winWrite_other, po_sram, po_flash, po_xram, po_fb, or80_w7, or80_ge, or80_ge', q_exec_out',
     Room.cycle, Room.push, Room.lo, Room.win, BitVec.add_assoc, BitVec.sub_eq_add_neg,
     add_lit_cancel, rw_blk, rw_scr, rw_scr2, scrIdx, *])
-
-/-- No other SRAM cell: the writes are to the screen cell, the console's
-block (56) and the common cells `K_SAVBANK` (118) and `K_LAST` (127). -/
-macro "putc_frame" : tactic => `(tactic|
-  (intro i h1 h2 h3 h4
-   repeat (rw [Mem.read_write_ne _ _ (by
-     intro e; subst e
-     first | exact h1 rfl | exact h3 rfl | exact h4 rfl | exact h2 (by decide))])))
-
-macro "putc_case" n:num : tactic => `(tactic|
-  (refine ⟨$n, ?_⟩; simp only [Returned]; con_run; putc_frame))
-
--- 24 cases (whether the LCD's cursor is the console's, column 31 or not, SEL, the
--- mode to return to), each 198 or 212 instructions through `simp`.
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 64000000 in
-/-- **`k_putc` of a printable character, through the OS console**, from the
-slot to the program, on the reference devices with the tick held off. The
-OS console is on (`K_CON` ≠ 0); the console is in its ordinary state: not
-capturing, no escape sequence under way, no wrap pending, the cursor
-(`row`, `col`) on the screen; `K_A` = `c` is not one of the control codes
-the console acts on (NUL, BEL, BS, TAB, LF, FF, CR, ESC); there is room in
-the output queue for the five bytes it may send (`Room 5`) and on the
-kernel stack. Then `c` goes into the screen copy at the cursor
-(`scrIdx row col`, in bank 58 or 59), and into `K_LAST`; the cursor moves
-right, or at column 31 a wrap is left pending; and no other SRAM cell
-changes but the console's own state (block 56, bank 57's window) and
-`K_SAVBANK`. The flash, extended RAM, frame buffer and code do not change. -/
-theorem putc_plain (m : Machine Devices) (c row col lrow lcol : Byte) (h : AtSlot m pcslotAddr)
-    (h1 : CodeAt m.code pcslotAddr pcslotCode) (h2 : CodeAt m.code putcAddr putcCode)
-    (h3 : CodeAt m.code icoutAddr icoutCode) (h4 : CodeAt m.code conslotAddr conslotCode)
-    (h5 : CodeAt m.code conputAddr conputCode) (h6 : CodeAt m.code scrAddr scrCode)
-    (hkcon : m.dev.sram.read 119 ≠ 0) (hA : m.dev.sram.read 112 = c)
-    (hrow : m.dev.sram.read 7168 = row) (hcol : m.dev.sram.read 7169 = col)
-    (hpend : m.dev.sram.read 7170 = 0) (hlrow : m.dev.sram.read 7171 = lrow)
-    (hlcol : m.dev.sram.read 7172 = lcol) (hesc : m.dev.sram.read 7173 = 0)
-    (hcap : m.dev.sram.read 7181 = 0) (hr8 : row < 8) (hc32 : col < 32)
-    (hc : c ≠ 0 ∧ c ≠ 10 ∧ c ≠ 13 ∧ c ≠ 8 ∧ c ≠ 9 ∧ c ≠ 12 ∧ c ≠ 27 ∧ c ≠ 7)
-    (hroom : Room 5 m.dev) (hdeep : m.sp.toNat ≤ 8176) :
-    ∃ n, let m' := run quiet n m
-      Returned m m' ∧ m'.bank = m.bank ∧ m'.page = 0 ∧
-      m'.dev.sram.read (scrIdx row col) = c ∧ m'.dev.sram.read 127 = c ∧
-      m'.dev.sram.read 7168 = row ∧ m'.dev.sram.read 7173 = 0 ∧ m'.dev.sram.read 7181 = 0 ∧
-      (col ≠ 31 → m'.dev.sram.read 7169 = col + 1 ∧ m'.dev.sram.read 7170 = 0) ∧
-      (col = 31 → m'.dev.sram.read 7169 = 31 ∧ m'.dev.sram.read 7170 = 1) ∧
-      (∀ i : BitVec 13, i ≠ scrIdx row col → i >>> 7 ≠ 56 → i ≠ 118 → i ≠ 127 →
-        m'.dev.sram.read i = m.dev.sram.read i) := by
-  simp only [CodeAt, pcslotCode, pcslotAddr, putcCode, putcAddr, icoutCode, icoutAddr,
-    conslotCode, conslotAddr, conputCode, conputAddr, scrCode, scrAddr] at h1 h2 h3 h4 h5 h6
-  simp at h1 h2 h3 h4 h5 h6
-  obtain ⟨hk, hs, hpc, hrte, hret0, hret1, hsp, -⟩ := h
-  have hq : ∀ d, quiet.irqRequested d = false := quiet_irq
-  have q0a : (m.sp + 0#13 = 8191#13) = False := by simp; bv_omega
-  have q0b : (8189#13 < m.sp + 0#13) = False := by simp; bv_omega
-  have q0c : (m.sp + 0#13 = 0#13) = False := by simp; bv_omega
-  have q0d : (m.sp + 0#13 < 2#13) = False := by simp; bv_omega
-  have q1a : (m.sp + 1#13 = 8191#13) = False := by simp; bv_omega
-  have q1b : (8189#13 < m.sp + 1#13) = False := by simp; bv_omega
-  have q1c : (m.sp + 1#13 = 0#13) = False := by simp; bv_omega
-  have q1d : (m.sp + 1#13 < 2#13) = False := by simp; bv_omega
-  have q2a : (m.sp + 2#13 = 8191#13) = False := by simp; bv_omega
-  have q2b : (8189#13 < m.sp + 2#13) = False := by simp; bv_omega
-  have q2c : (m.sp + 2#13 = 0#13) = False := by simp; bv_omega
-  have q2d : (m.sp + 2#13 < 2#13) = False := by simp; bv_omega
-  have q3a : (m.sp + 3#13 = 8191#13) = False := by simp; bv_omega
-  have q3b : (8189#13 < m.sp + 3#13) = False := by simp; bv_omega
-  have q3c : (m.sp + 3#13 = 0#13) = False := by simp; bv_omega
-  have q3d : (m.sp + 3#13 < 2#13) = False := by simp; bv_omega
-  have q4a : (m.sp + 4#13 = 8191#13) = False := by simp; bv_omega
-  have q4b : (8189#13 < m.sp + 4#13) = False := by simp; bv_omega
-  have q4c : (m.sp + 4#13 = 0#13) = False := by simp; bv_omega
-  have q4d : (m.sp + 4#13 < 2#13) = False := by simp; bv_omega
-  have q5a : (m.sp + 5#13 = 8191#13) = False := by simp; bv_omega
-  have q5b : (8189#13 < m.sp + 5#13) = False := by simp; bv_omega
-  have q5c : (m.sp + 5#13 = 0#13) = False := by simp; bv_omega
-  have q5d : (m.sp + 5#13 < 2#13) = False := by simp; bv_omega
-  have q6a : (m.sp + 6#13 = 8191#13) = False := by simp; bv_omega
-  have q6b : (8189#13 < m.sp + 6#13) = False := by simp; bv_omega
-  have q6c : (m.sp + 6#13 = 0#13) = False := by simp; bv_omega
-  have q6d : (m.sp + 6#13 < 2#13) = False := by simp; bv_omega
-  have q7a : (m.sp + 7#13 = 8191#13) = False := by simp; bv_omega
-  have q7b : (8189#13 < m.sp + 7#13) = False := by simp; bv_omega
-  have q7c : (m.sp + 7#13 = 0#13) = False := by simp; bv_omega
-  have q7d : (m.sp + 7#13 < 2#13) = False := by simp; bv_omega
-  have q8a : (m.sp + 8#13 = 8191#13) = False := by simp; bv_omega
-  have q8b : (8189#13 < m.sp + 8#13) = False := by simp; bv_omega
-  have q8c : (m.sp + 8#13 = 0#13) = False := by simp; bv_omega
-  have q8d : (m.sp + 8#13 < 2#13) = False := by simp; bv_omega
-  have q8190a : (m.sp + 8190#13 = 8191#13) = False := by simp; bv_omega
-  have q8190b : (8189#13 < m.sp + 8190#13) = False := by simp; bv_omega
-  have q8191a : (m.sp + 8191#13 = 8191#13) = False := by simp; bv_omega
-  have q8191b : (8189#13 < m.sp + 8191#13) = False := by simp; bv_omega
-  have q8191c : (m.sp + 8191#13 = 0#13) = False := by simp; bv_omega
-  have z0 : (m.sp = 8191#13) = False := by simp; bv_omega
-  have z1 : (8189#13 < m.sp) = False := by simp; bv_omega
-  have z2 : (m.sp = 0#13) = False := by simp; bv_omega
-  have z3 : (m.sp < 2#13) = False := by simp; bv_omega
-  simp only [BitVec.sub_eq_add_neg] at hret0 hret1
-  simp at hret0 hret1 hrte hkcon hA hrow hcol hpend hlrow hlcol hesc hcap hc
-  simp only [pcslotAddr] at hpc
-  simp at hpc
-  obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7⟩ := hc
-  have r4 : Room 4 m.dev := Room.down hroom
-  have r3 : Room 3 m.dev := Room.down r4
-  have r2 : Room 2 m.dev := Room.down r3
-  have r1 : Room 1 m.dev := Room.down r2
-  have r0 : Room 0 m.dev := Room.down r1
-  have hr8' : row < 8#8 := hr8
-  have hb1 : (row >>> 1 >>> 1) + 58#8 < 64#8 := by bv_omega
-  have hb2 : (row >>> 2) + 58#8 < 64#8 := by bv_omega
-  by_cases y1 : lrow = row
-  · by_cases y2 : lcol = col
-    · by_cases w : col = 31#8 <;> cases hsel : m.sel <;> cases hsm : m.smode <;>
-        (try subst w) <;> putc_case 198
-    · by_cases w : col = 31#8 <;> cases hsel : m.sel <;> cases hsm : m.smode <;>
-        (try subst w) <;> putc_case 212
-  · by_cases w : col = 31#8 <;> cases hsel : m.sel <;> cases hsm : m.smode <;>
-      (try subst w) <;> putc_case 212
 
 end Devices

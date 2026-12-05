@@ -25,4 +25,5 @@ import Gp8.EntryTicks
 import Gp8.FlashCalls
 import Gp8.ShortCalls
 import Gp8.ConsolePutc
+import Gp8.ConsoleByte
 import Gp8.Axioms

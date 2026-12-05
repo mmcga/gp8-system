@@ -11,7 +11,7 @@ import Gp8.Ticks
 import Gp8.Checksum
 import Gp8.Fs
 import Gp8.EntryTicks
-import Gp8.ConsolePutc
+import Gp8.ConsoleByte
 
 /-!
 # The axioms the headline theorems rest on

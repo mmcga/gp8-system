@@ -136,7 +136,7 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     change no RAM but `K_SAVBANK` and `K_A`. The erase's 25000-cycle wait
     is proved, not assumed. `lean/Gp8/ShortCalls.lean` does the same for
     `k_fread`, `k_version`, `k_kbhit` and `k_getc`, and
-    `lean/Gp8/ConsolePutc.lean` follows `k_putc` of a printable character
+    `lean/Gp8/ConsoleByte.lean` follows `k_putc` of a printable character
     through the OS console: it lands in the screen copy at the cursor and
     changes nothing outside the console's bank but two common cells;
   - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
