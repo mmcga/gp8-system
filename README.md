@@ -138,7 +138,9 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     `k_fread`, `k_version`, `k_kbhit` and `k_getc`, and
     `lean/Gp8/ConsoleByte.lean` follows `k_putc` of a printable character
     through the OS console: it lands in the screen copy at the cursor and
-    changes nothing outside the console's bank but two common cells;
+    changes nothing outside the console's bank but two common cells.
+    `lean/Gp8/ConsoleCtl.lean` adds the control codes NUL, BEL, CR, BS and
+    TAB and the escape sequences (ESC Y clamps the cursor to the screen);
   - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
     mode at the program's start with the kernel stack empty and the exit
     gate on the program's stack;

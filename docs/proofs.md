@@ -66,6 +66,7 @@ The project aims at three guarantees (README, "Roadmap").
 | `fwrite_call`, `ferase_call` | FlashCalls | From its slot to the program (the tick held off, on the reference devices), `k_fwrite` programs only the byte at page 7 : `K_P` and `k_ferase` erases only a sector of page 7; another page is refused with `E_RANGE` and the flash unchanged. Either way no flash byte outside page 7 changes, no SRAM cell but `K_SAVBANK` and `K_A`, and not the code |
 | `fread_call`, `version_call`, `kbhit_call`, `getc_call` | ShortCalls | From the slot to the program, each returns what spec/kernel.md says and changes no SRAM cell but the common cells it names, no flash and not the code (`k_getc` with an input byte waiting) |
 | `putc_plain` (from `putc_wrap` and `conbyte_plain`) | ConsoleByte | `k_putc` of a printable character, through `i_cout`, `OS_CONPUT` and the console (`con_put`, `con_print`, `scr_put`, `con_sync`), with the console in its ordinary state and room in the output queue: the character goes into the screen copy at the cursor, which stays on the screen, and no SRAM changes outside the console's bank but `K_SAVBANK` and `K_LAST` |
+| `conbyte_*` | ConsoleCtl, ConsoleByte | Each path through `con_byte` from any state there: returns to `con_put` with what the call's wrapper needs (`ConExit`), sets the console's state as the code says (for ESC Y's column, the cursor clamped to row 7, column 31) and changes no SRAM outside the console's bank but, for a printable character, its screen cell |
 | `u_chkbuf_safe`, `chkbuf_no_kernel_bank` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write; when a program calls, never in a kernel bank |
 | `tick_kernel` | Tick | The tick, interrupting the kernel, returns with A, B, SEL, PAGE, BANK, SP and the stack below it, EPC, SMODE, CAUSE, FADDR, the code, the user stack and the fault state as they were, changing only the tick's cells. LAT, IR, IMODE, SSEL, SPAGE and the stack cells above SP are not stated |
 | `tick_from_user` | TickUser | The tick, interrupting a program with no hook, returns to it with the same registers, the program's stack and the kernel stack below its pointer as they were |
@@ -115,10 +116,16 @@ it misses, with examples.
   (`fwrite_call`, `ferase_call`, with the tick held off), and so are
   `k_fread`, `k_version`, `k_kbhit` and `k_getc` (`ShortCalls.lean`), and
   `k_putc` of a printable character through the OS console in its
-  ordinary state (`putc_plain`). The console's other paths (control
-  codes, escape sequences, the newline and its scroll, capture), the other
-  printing calls, line input and the file system calls are tested, not
-  proved. The fault path after `uFault` is
+  ordinary state (`putc_plain`). Of the console's handling of a byte
+  (`con_byte`), the printable character, NUL, BEL, CR, BS, TAB with no
+  wrap pending, ESC and every state of the escape sequences but ESC K and
+  an unknown code after ESC are proved (`ConsoleCtl.lean`), each on any
+  state at `con_byte`, so with `putc_wrap` each is a `k_putc`; ESC Y's
+  column (`conbyte_esc_col`) is where the console keeps its cursor on the
+  screen. Not proved: the newline (LF, a print or TAB with a wrap
+  pending) and its scroll, FF, ESC K (loops over the screen copy),
+  capture, the other printing calls, line input and the file system
+  calls; they are tested. The fault path after `uFault` is
   tested.
 - **The file system's machine code.** The crash theorems are about the
   transcribed order of writes, not about `fs.asm`. `Fs/Trace.lean` ties
@@ -148,6 +155,7 @@ it misses, with examples.
 | `Transparent`, `KernelTicks`, `KernelRuns`, `UstartTicks`, `EntryTicks` | Kernel code with ticks at any moment: `sim_execute`, `tick_kernel_dev`, `kernel_ticks`; `u_start` (`ustart_ticks`, `ustart_program`); the entry (`entry_ticks`, `entry_end`) |
 | `FlashCalls` | `k_fwrite` and `k_ferase`, from their bytes |
 | `ShortCalls` | `k_fread`, `k_version`, `k_kbhit`, `k_getc`, from their bytes |
+| `ConsoleCtl` | The console's control codes and escape sequences, path by path (`conbyte_cr`, `conbyte_bs`, `conbyte_tab`, `conbyte_esc_col`, ...) |
 | `ConsolePutc`, `ConsoleByte` | `k_putc` of a printable character through the OS console, from its bytes: the call's wrapper once (`putc_wrap`), and the console's handling of the byte (`conbyte_plain`) on any state at `con_byte` |
 | `Axioms` | `#guard_msgs` on the headline theorems' axioms |
 | `Checksum` | The data-sector checksum |

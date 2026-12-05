@@ -11,7 +11,7 @@ import Gp8.Ticks
 import Gp8.Checksum
 import Gp8.Fs
 import Gp8.EntryTicks
-import Gp8.ConsoleByte
+import Gp8.ConsoleCtl
 
 /-!
 # The axioms the headline theorems rest on
@@ -152,3 +152,48 @@ here.
 
 /-- info: 'Devices.putc_plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.putc_plain
+
+/-- info: 'Devices.conbyte_plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_plain
+
+/-- info: 'Devices.putc_wrap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.putc_wrap
+
+/-- info: 'Devices.conbyte_nul' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_nul
+
+/-- info: 'Devices.conbyte_esc' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc
+
+/-- info: 'Devices.conbyte_bel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_bel
+
+/-- info: 'Devices.conbyte_esc_y' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc_y
+
+/-- info: 'Devices.conbyte_esc_c' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc_c
+
+/-- info: 'Devices.conbyte_esc_d' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc_d
+
+/-- info: 'Devices.conbyte_esc_row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc_row
+
+/-- info: 'Devices.conbyte_esc_glyph' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc_glyph
+
+/-- info: 'Devices.conbyte_esc_flags' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc_flags
+
+/-- info: 'Devices.conbyte_cr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_cr
+
+/-- info: 'Devices.conbyte_bs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_bs
+
+/-- info: 'Devices.conbyte_tab' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_tab
+
+/-- info: 'Devices.conbyte_esc_col' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_esc_col

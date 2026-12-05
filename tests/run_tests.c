@@ -1551,6 +1551,7 @@ int main(int argc, char **argv)
     run_proof_code_check("ConsolePutc.lean", "conslot", "OS_CONPUT", 0x10F4, "gto");
     run_proof_code_check("ConsolePutc.lean", "conput", "con_put", 0x3A6F, "ppc");
     run_proof_code_check("ConsolePutc.lean", "scr", "scr_addr", 0x3C7F, "ppc");
+    run_proof_code_check("ConsoleCtl.lean", "conctl", "con_newline", 0x3BF9, "ppc");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);
