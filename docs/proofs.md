@@ -123,12 +123,13 @@ it misses, with examples.
   state at `con_byte`, so with `putc_wrap` each is a `k_putc`; ESC Y's
   column (`conbyte_esc_col`) is where the console keeps its cursor on the
   screen. The newline above the last row is proved too (LF, and a print
-  or TAB with a wrap pending, `ConsoleNewline.lean`). Not proved: the
-  newline on the last row, which scrolls, and FF (loops over the screen
-  copy; ESC K, whose loop clears the rest of a row, is proved with that
-  loop by induction, `conbyte_esc_k` in `ConsoleLoop.lean`, and so is
-  `scr_clear`'s loop over the rows that FF calls, but FF itself is not
-  put together yet),
+  or TAB with a wrap pending, `ConsoleNewline.lean`), and so are the two
+  paths with loops over the screen copy, proved by induction: ESC K, whose
+  loop clears the rest of a row (`conbyte_esc_k`, `ConsoleLoop.lean`),
+  and FF, which clears every row (`conbyte_ff`, `ConsoleFF.lean`; it asks
+  for four more bytes of stack than the other paths, as it calls two
+  levels deeper). Not proved: the newline on the last row, which scrolls
+  and redraws the display (more bytes than the output queue holds),
   capture, the other printing calls, line input and the file system
   calls; they are tested. The fault path after `uFault` is
   tested.
@@ -161,6 +162,7 @@ it misses, with examples.
 | `FlashCalls` | `k_fwrite` and `k_ferase`, from their bytes |
 | `ShortCalls` | `k_fread`, `k_version`, `k_kbhit`, `k_getc`, from their bytes |
 | `ConsoleLoop` | `scr_clreol`'s loop over a row of the screen copy: one pass (`clreol_step`) and, by induction with an invariant (`ClrInv`), the whole loop (`ClrInv.loop`); ESC K with it (`conbyte_esc_k`); `scr_clear`'s loop over the rows, each row a call of `scr_clreol` (`clear_step`, `clear_last`, `ClearRows.loop`) |
+| `ConsoleFF` | FF (`conbyte_ff`): its prefix (`ff_head`, with the output queue's room apart, `ff_head_room`), `scr_clear`'s loop, and its tail (`ff_tail`) |
 | `ConsoleNewline` | The newline on rows 0-6: LF, and a print or TAB with a wrap pending |
 | `ConsoleCtl` | The console's control codes and escape sequences, path by path (`conbyte_cr`, `conbyte_bs`, `conbyte_tab`, `conbyte_esc_col`, ...) |
 | `ConsolePutc`, `ConsoleByte` | `k_putc` of a printable character through the OS console, from its bytes: the call's wrapper once (`putc_wrap`), and the console's handling of the byte (`conbyte_plain`) on any state at `con_byte` |

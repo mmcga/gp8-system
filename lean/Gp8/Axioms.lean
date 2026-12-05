@@ -13,6 +13,7 @@ import Gp8.Fs
 import Gp8.EntryTicks
 import Gp8.ConsoleNewline
 import Gp8.ConsoleLoop
+import Gp8.ConsoleFF
 
 /-!
 # The axioms the headline theorems rest on
@@ -228,3 +229,15 @@ here.
 
 /-- info: 'Devices.ClearRows.loop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.ClearRows.loop
+
+/-- info: 'Devices.ff_head' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.ff_head
+
+/-- info: 'Devices.ff_head_room' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.ff_head_room
+
+/-- info: 'Devices.ff_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.ff_tail
+
+/-- info: 'Devices.conbyte_ff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_ff

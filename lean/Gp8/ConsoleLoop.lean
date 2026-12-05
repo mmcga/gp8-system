@@ -9,7 +9,7 @@ at the loop's head; `ClrInv.loop` puts the passes together by induction on
 the columns left, and `conbyte_esc_k` uses it for ESC K. `scr_clear` clears
 the whole copy, row by row: `clear_step` is one row (calling `scr_clreol`
 and its loop), `clear_last` the last, and `ClearRows.loop` rows 0 to 6 by
-induction. (FF, which calls `scr_clear`, is not put together yet.) The
+induction; `ConsoleFF.lean` puts FF together with them. The
 output queue's room is carried separately (`clreol_room`, the invariants'
 `room`), so the big runs do not have to prove it.
 -/
