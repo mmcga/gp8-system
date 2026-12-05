@@ -1534,6 +1534,10 @@ int main(int argc, char **argv)
     run_proof_code_check("Tick.lean", "vector", "IRQ_VECTOR", 0x000F, "gto");
     run_proof_code_check("Tick.lean", "irq", "irq", 0x0687, "rti");
     run_proof_code_check("Hook.lean", "ufault", "u_fault", 0x012F, "gto");
+    run_proof_code_check("FlashCalls.lean", "fwslot", "k_fwrite", 0x006C, "gto");
+    run_proof_code_check("FlashCalls.lean", "fwrite", "sys_fwrite", 0x0958, "ppc");
+    run_proof_code_check("FlashCalls.lean", "feslot", "k_ferase", 0x0074, "gto");
+    run_proof_code_check("FlashCalls.lean", "ferase", "sys_ferase", 0x098D, "ppc");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);

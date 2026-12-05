@@ -140,15 +140,17 @@ Some cases go further:
   boot.
 
 **Proved code.** `lean/Gp8/Chkbuf.lean`, `Entry.lean`, `Ustart.lean`,
-`Tick.lean` and `Hook.lean` prove properties of `u_chkbuf`, `u_entry`,
-`u_start`, the interrupt vector, `irq` and `u_fault` from copies of their
+`Tick.lean`, `Hook.lean` and `FlashCalls.lean` prove properties of
+`u_chkbuf`, `u_entry`, `u_start`, the interrupt vector, `irq`, `u_fault`,
+and `k_fwrite` and `k_ferase` (their slots and bodies) from copies of their
 bytes. The runner checks
 each copy, and the address it starts at, against `bin/kernel.bin` and
 `bin/kernel.lst` (`run_proof_code_check`), and that it ends where its
 docstring says: in whole instructions, the last of them at an address the
 runner records (`u_chkbuf`'s last `RET`, the `RTE`s of `u_rte` and
 `u_start`, the vector's jump to `irq`, `irq`'s last `RTI`, `u_fault`'s
-jump to `irq_hookret`). docs/proofs.md describes the
+jump to `irq_hookret`, each slot's jump and each flash call's last
+`RET`). docs/proofs.md describes the
 proofs.
 
 **The Lean model against the simulator.** When `bin/gp8lean` is built

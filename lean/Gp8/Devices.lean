@@ -182,6 +182,10 @@ partial def drain (d : Devices) : Devices :=
 
 def sectorBase (addr : BitVec 19) : BitVec 19 := addr &&& ~~~0xFFF
 
+/-- `f` with the 4 KiB sector holding `a` erased to `0xFF`. -/
+def eraseSector (f : Mem 19) (a : BitVec 19) : Mem 19 :=
+  (List.range 4096).foldl (fun f i => f.write (sectorBase a + BitVec.ofNat 19 i) 0xFF) f
+
 /-! ## The bus -/
 
 def bus : Bus Devices where
@@ -197,11 +201,7 @@ def bus : Bus Devices where
   flashProgram d a v :=
     let nv := d.flash.read a &&& v
     (nv, { d with flash := d.flash.write a nv, flashBusy := 10 })
-  flashErase d a :=
-    let base := sectorBase a
-    let flash := (List.range 4096).foldl
-      (fun f i => f.write (base + BitVec.ofNat 19 i) 0xFF) d.flash
-    { d with flash, flashBusy := 25000 }
+  flashErase d a := { d with flash := eraseSector d.flash a, flashBusy := 25000 }
   flashBusy d := d.flashBusy > 0
   irqRequested d := d.irqEnable && d.irqPending
   irqAcknowledge d := { d with irqEnable := false, irqPending := false }

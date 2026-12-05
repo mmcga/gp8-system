@@ -129,6 +129,12 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     SEL and BANK as they were, and it accepts a buffer only if every byte
     of it is a cell a call may write: never an ABI cell, and, when a
     program calls, never a kernel bank (`chkbuf_no_kernel_bank`);
+  - the raw flash calls `k_fwrite` and `k_ferase` (`lean/Gp8/FlashCalls.lean`),
+    from their slots to the program: they write or erase only on flash
+    page 7 (any other page is refused with `E_RANGE`), so no flash byte
+    of pages 0-6, the kernel's and the file system's, changes, and they
+    change no RAM but `K_SAVBANK` and `K_A`. The erase's 25000-cycle wait
+    is proved, not assumed;
   - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
     mode at the program's start with the kernel stack empty and the exit
     gate on the program's stack;

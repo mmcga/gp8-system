@@ -63,6 +63,7 @@ The project aims at three guarantees (README, "Roadmap").
 | `ustart_ticks`, `ustart_program` | UstartTicks | The same for `u_start`, from `ustartAddr` with room on the kernel stack: with ticks at any moment, each step is u_start running as it does without ticks (`Sim` to a state of that run) or the kernel handling a tick; a state related to that run's end is the program's start (user mode at `hi ‖ lo`, kernel stack empty, `k_fault` 0, RAM as before apart from `k_fault` and the tick's cells), from which `isolation_ticks` holds. A run that ticks so often that u_start never ends is allowed: the statement then says only that it is still in u_start |
 | `entry_ticks`, `entry_end` | EntryTicks | The same for the entry at `0x0080`, with room for three bytes and a tick on the kernel stack: with ticks at any moment each step is the entry running as without ticks, or a tick; a state related to that run's end is at `entryTarget`, with the frame `entry` states |
 | `sim_execute`, `tick_kernel_dev`, `kernel_ticks` | Transparent, KernelRuns | A tick that interrupts the kernel leaves it in a state related (`Sim`) to the one it interrupted, and from related states a pure instruction (no console I/O, flash, `IEM`, `RTI`, `PPC`, device register or tick cell) gives related states; so any run of kernel code whose states are `Ready` runs alike with ticks |
+| `fwrite_call`, `ferase_call` | FlashCalls | From its slot to the program (the tick held off, on the reference devices), `k_fwrite` programs only the byte at page 7 : `K_P` and `k_ferase` erases only a sector of page 7; another page is refused with `E_RANGE` and the flash unchanged. Either way no flash byte outside page 7 changes, no SRAM cell but `K_SAVBANK` and `K_A`, and not the code |
 | `u_chkbuf_safe`, `chkbuf_no_kernel_bank` | Chkbuf | The buffer check every call makes accepts a buffer only if every byte is one a call may write; when a program calls, never in a kernel bank |
 | `tick_kernel` | Tick | The tick, interrupting the kernel, returns with A, B, SEL, PAGE, BANK, SP and the stack below it, EPC, SMODE, CAUSE, FADDR, the code, the user stack and the fault state as they were, changing only the tick's cells. LAT, IR, IMODE, SSEL, SPAGE and the stack cells above SP are not stated |
 | `tick_from_user` | TickUser | The tick, interrupting a program with no hook, returns to it with the same registers, the program's stack and the kernel stack below its pointer as they were |
@@ -107,8 +108,10 @@ it misses, with examples.
   These are separate statements that meet at the program's start and at
   `0x0080`, not one theorem over the whole run, and what a call does
   after its slot is not covered.
-- **System calls after their slot.** Only `u_chkbuf` is proved; what each
-  call then does is tested, not proved. The fault path after `uFault` is
+- **System calls after their slot.** `u_chkbuf` is proved, and so are
+  `k_fwrite` and `k_ferase` from their slots to the program
+  (`fwrite_call`, `ferase_call`, with the tick held off); what the other
+  calls do is tested, not proved. The fault path after `uFault` is
   tested.
 - **The file system's machine code.** The crash theorems are about the
   transcribed order of writes, not about `fs.asm`. `Fs/Trace.lean` ties
@@ -136,6 +139,7 @@ it misses, with examples.
 | `Isolation` | The whole machine, from a program's start to its first kernel entry, the tick held off |
 | `Anchors`, `Ticks` | The same with ticks at any moment: `run_anchors`, `anchor_step`, `isolation_ticks` |
 | `Transparent`, `KernelTicks`, `KernelRuns`, `UstartTicks`, `EntryTicks` | Kernel code with ticks at any moment: `sim_execute`, `tick_kernel_dev`, `kernel_ticks`; `u_start` (`ustart_ticks`, `ustart_program`); the entry (`entry_ticks`, `entry_end`) |
+| `FlashCalls` | `k_fwrite` and `k_ferase`, from their bytes |
 | `Axioms` | `#guard_msgs` on the headline theorems' axioms |
 | `Checksum` | The data-sector checksum |
 | `Fs` and `Fs/` | The file system's crash safety: `Flash`, `Mount`, `Inv`, `Ops`, `Repair`, `Replace`, `Delete`, `Rename`, `Create`, `Compact`; `Trace` checks the model's writes against the kernel's |
