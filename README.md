@@ -230,19 +230,19 @@ any moment does not corrupt files already written.
 
 The three deviations from [spec/kernel.md](spec/kernel.md) found when the
 kernel was imported are fixed, each with a test that fails on the kernel
-before the fix: [#1](https://github.com/mmxdddd/gp8-system/issues/1),
-[#2](https://github.com/mmxdddd/gp8-system/issues/2) and
-[#3](https://github.com/mmxdddd/gp8-system/issues/3). A later review found
-six more. [#4](https://github.com/mmxdddd/gp8-system/issues/4),
-[#5](https://github.com/mmxdddd/gp8-system/issues/5),
-[#6](https://github.com/mmxdddd/gp8-system/issues/6),
-[#7](https://github.com/mmxdddd/gp8-system/issues/7),
-[#8](https://github.com/mmxdddd/gp8-system/issues/8) and
-[#9](https://github.com/mmxdddd/gp8-system/issues/9) are fixed too, each
+before the fix: [#1](https://github.com/mmcga/gp8-system/issues/1),
+[#2](https://github.com/mmcga/gp8-system/issues/2) and
+[#3](https://github.com/mmcga/gp8-system/issues/3). A later review found
+six more. [#4](https://github.com/mmcga/gp8-system/issues/4),
+[#5](https://github.com/mmcga/gp8-system/issues/5),
+[#6](https://github.com/mmcga/gp8-system/issues/6),
+[#7](https://github.com/mmcga/gp8-system/issues/7),
+[#8](https://github.com/mmcga/gp8-system/issues/8) and
+[#9](https://github.com/mmcga/gp8-system/issues/9) are fixed too, each
 with a test that fails before the fix; the test for #9 presses RESET in the
 middle of a file write.
-[#10](https://github.com/mmxdddd/gp8-system/issues/10), found while fixing
-[#6](https://github.com/mmxdddd/gp8-system/issues/6), was a gap in the
+[#10](https://github.com/mmcga/gp8-system/issues/10), found while fixing
+[#6](https://github.com/mmcga/gp8-system/issues/6), was a gap in the
 specification rather than a deviation: lines ended by CR LF now read as one
 line each, and spec/kernel.md §3.3 says so.
 
