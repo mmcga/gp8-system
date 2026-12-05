@@ -145,8 +145,9 @@ Some cases go further:
 the short calls `k_fwrite`, `k_ferase`, `k_fread`, `k_version`,
 `k_kbhit` and `k_getc` (their slots and bodies), and `k_putc`'s path
 through the console (`sys_putc`, `i_cout`, `OS_CONPUT`, `con_put` to
-`con_sync`, `scr_addr` and `scr_put`, and `con_newline` to the end of
-`con_escape`) from copies of their bytes. The runner checks
+`con_sync`, `scr_addr` and `scr_put`, `con_newline` to the end of
+`con_escape`, and `scr_get` to the end of `scr_clear`) from copies of their
+bytes. The runner checks
 each copy, and the address it starts at, against `bin/kernel.bin` and
 `bin/kernel.lst` (`run_proof_code_check`), and that it ends where its
 docstring says: in whole instructions, the last of them at an address the

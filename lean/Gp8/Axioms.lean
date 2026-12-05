@@ -12,6 +12,7 @@ import Gp8.Checksum
 import Gp8.Fs
 import Gp8.EntryTicks
 import Gp8.ConsoleNewline
+import Gp8.ConsoleLoop
 
 /-!
 # The axioms the headline theorems rest on
@@ -206,3 +207,9 @@ here.
 
 /-- info: 'Devices.conbyte_plain_wrap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.conbyte_plain_wrap
+
+/-- info: 'Devices.clreol_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.clreol_step
+
+/-- info: 'Devices.ClrInv.loop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.ClrInv.loop
