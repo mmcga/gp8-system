@@ -11,7 +11,7 @@ import Gp8.Ticks
 import Gp8.Checksum
 import Gp8.Fs
 import Gp8.EntryTicks
-import Gp8.ShortCalls
+import Gp8.ConsolePutc
 
 /-!
 # The axioms the headline theorems rest on
@@ -149,3 +149,6 @@ here.
 
 /-- info: 'Devices.getc_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.getc_call
+
+/-- info: 'Devices.putc_plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.putc_plain

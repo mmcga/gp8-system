@@ -1545,6 +1545,12 @@ int main(int argc, char **argv)
     run_proof_code_check("ShortCalls.lean", "kbslot", "k_kbhit", 0x002C, "gto");
     run_proof_code_check("ShortCalls.lean", "kbhit", "sys_kbhit", 0x0997, "ppc");
     run_proof_code_check("ShortCalls.lean", "getc", "k_getc", 0x0027, "ppc");
+    run_proof_code_check("ConsolePutc.lean", "pcslot", "k_putc", 0x001C, "gto");
+    run_proof_code_check("ConsolePutc.lean", "putc", "sys_putc", 0x06D2, "ppc");
+    run_proof_code_check("ConsolePutc.lean", "icout", "i_cout", 0x030D, "gto");
+    run_proof_code_check("ConsolePutc.lean", "conslot", "OS_CONPUT", 0x10F4, "gto");
+    run_proof_code_check("ConsolePutc.lean", "conput", "con_put", 0x3A6F, "ppc");
+    run_proof_code_check("ConsolePutc.lean", "scr", "scr_addr", 0x3C7F, "ppc");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);
