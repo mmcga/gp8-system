@@ -1538,6 +1538,13 @@ int main(int argc, char **argv)
     run_proof_code_check("FlashCalls.lean", "fwrite", "sys_fwrite", 0x0958, "ppc");
     run_proof_code_check("FlashCalls.lean", "feslot", "k_ferase", 0x0074, "gto");
     run_proof_code_check("FlashCalls.lean", "ferase", "sys_ferase", 0x098D, "ppc");
+    run_proof_code_check("ShortCalls.lean", "frslot", "k_fread", 0x0064, "gto");
+    run_proof_code_check("ShortCalls.lean", "fread", "sys_fread", 0x0911, "ppc");
+    run_proof_code_check("ShortCalls.lean", "verslot", "k_version", 0x007C, "gto");
+    run_proof_code_check("ShortCalls.lean", "version", "sys_version", 0x09AA, "ppc");
+    run_proof_code_check("ShortCalls.lean", "kbslot", "k_kbhit", 0x002C, "gto");
+    run_proof_code_check("ShortCalls.lean", "kbhit", "sys_kbhit", 0x0997, "ppc");
+    run_proof_code_check("ShortCalls.lean", "getc", "k_getc", 0x0027, "ppc");
     make_image_inputs();
     for (size_t i = 0; i < sizeof image_cases / sizeof image_cases[0]; i++)
         run_image_case(&image_cases[i]);

@@ -134,7 +134,8 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     page 7 (any other page is refused with `E_RANGE`), so no flash byte
     of pages 0-6, the kernel's and the file system's, changes, and they
     change no RAM but `K_SAVBANK` and `K_A`. The erase's 25000-cycle wait
-    is proved, not assumed;
+    is proved, not assumed. `lean/Gp8/ShortCalls.lean` does the same for
+    `k_fread`, `k_version`, `k_kbhit` and `k_getc`;
   - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
     mode at the program's start with the kernel stack empty and the exit
     gate on the program's stack;

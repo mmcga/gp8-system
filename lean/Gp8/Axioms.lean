@@ -11,7 +11,7 @@ import Gp8.Ticks
 import Gp8.Checksum
 import Gp8.Fs
 import Gp8.EntryTicks
-import Gp8.FlashCalls
+import Gp8.ShortCalls
 
 /-!
 # The axioms the headline theorems rest on
@@ -137,3 +137,15 @@ here.
 
 /-- info: 'Devices.ferase_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.ferase_call
+
+/-- info: 'Devices.fread_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.fread_call
+
+/-- info: 'Devices.version_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.version_call
+
+/-- info: 'Devices.kbhit_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.kbhit_call
+
+/-- info: 'Devices.getc_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.getc_call

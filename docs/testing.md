@@ -142,8 +142,8 @@ Some cases go further:
 **Proved code.** `lean/Gp8/Chkbuf.lean`, `Entry.lean`, `Ustart.lean`,
 `Tick.lean`, `Hook.lean` and `FlashCalls.lean` prove properties of
 `u_chkbuf`, `u_entry`, `u_start`, the interrupt vector, `irq`, `u_fault`,
-and `k_fwrite` and `k_ferase` (their slots and bodies) from copies of their
-bytes. The runner checks
+and the short calls `k_fwrite`, `k_ferase`, `k_fread`, `k_version`,
+`k_kbhit` and `k_getc` (their slots and bodies) from copies of their bytes. The runner checks
 each copy, and the address it starts at, against `bin/kernel.bin` and
 `bin/kernel.lst` (`run_proof_code_check`), and that it ends where its
 docstring says: in whole instructions, the last of them at an address the
