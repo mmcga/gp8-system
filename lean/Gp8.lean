@@ -27,4 +27,5 @@ import Gp8.ShortCalls
 import Gp8.ConsolePutc
 import Gp8.ConsoleByte
 import Gp8.ConsoleCtl
+import Gp8.ConsoleNewline
 import Gp8.Axioms

@@ -122,8 +122,10 @@ it misses, with examples.
   an unknown code after ESC are proved (`ConsoleCtl.lean`), each on any
   state at `con_byte`, so with `putc_wrap` each is a `k_putc`; ESC Y's
   column (`conbyte_esc_col`) is where the console keeps its cursor on the
-  screen. Not proved: the newline (LF, a print or TAB with a wrap
-  pending) and its scroll, FF, ESC K (loops over the screen copy),
+  screen. The newline above the last row is proved too (LF, and a print
+  or TAB with a wrap pending, `ConsoleNewline.lean`). Not proved: the
+  newline on the last row, which scrolls, FF, ESC K (loops over the
+  screen copy),
   capture, the other printing calls, line input and the file system
   calls; they are tested. The fault path after `uFault` is
   tested.
@@ -155,6 +157,7 @@ it misses, with examples.
 | `Transparent`, `KernelTicks`, `KernelRuns`, `UstartTicks`, `EntryTicks` | Kernel code with ticks at any moment: `sim_execute`, `tick_kernel_dev`, `kernel_ticks`; `u_start` (`ustart_ticks`, `ustart_program`); the entry (`entry_ticks`, `entry_end`) |
 | `FlashCalls` | `k_fwrite` and `k_ferase`, from their bytes |
 | `ShortCalls` | `k_fread`, `k_version`, `k_kbhit`, `k_getc`, from their bytes |
+| `ConsoleNewline` | The newline on rows 0-6: LF, and a print or TAB with a wrap pending |
 | `ConsoleCtl` | The console's control codes and escape sequences, path by path (`conbyte_cr`, `conbyte_bs`, `conbyte_tab`, `conbyte_esc_col`, ...) |
 | `ConsolePutc`, `ConsoleByte` | `k_putc` of a printable character through the OS console, from its bytes: the call's wrapper once (`putc_wrap`), and the console's handling of the byte (`conbyte_plain`) on any state at `con_byte` |
 | `Axioms` | `#guard_msgs` on the headline theorems' axioms |

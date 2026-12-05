@@ -140,7 +140,8 @@ bin/gp8 disk.bin --type 'hello\rls\r'
     through the OS console: it lands in the screen copy at the cursor and
     changes nothing outside the console's bank but two common cells.
     `lean/Gp8/ConsoleCtl.lean` adds the control codes NUL, BEL, CR, BS and
-    TAB and the escape sequences (ESC Y clamps the cursor to the screen);
+    TAB and the escape sequences (ESC Y clamps the cursor to the screen),
+    and `ConsoleNewline.lean` the newline above the last row;
   - the program start `u_start` (`lean/Gp8/Ustart.lean`): it enters user
     mode at the program's start with the kernel stack empty and the exit
     gate on the program's stack;

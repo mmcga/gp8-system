@@ -11,7 +11,7 @@ import Gp8.Ticks
 import Gp8.Checksum
 import Gp8.Fs
 import Gp8.EntryTicks
-import Gp8.ConsoleCtl
+import Gp8.ConsoleNewline
 
 /-!
 # The axioms the headline theorems rest on
@@ -197,3 +197,12 @@ here.
 
 /-- info: 'Devices.conbyte_esc_col' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Devices.conbyte_esc_col
+
+/-- info: 'Devices.conbyte_lf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_lf
+
+/-- info: 'Devices.conbyte_tab_wrap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_tab_wrap
+
+/-- info: 'Devices.conbyte_plain_wrap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Devices.conbyte_plain_wrap
